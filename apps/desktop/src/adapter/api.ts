@@ -76,6 +76,23 @@ export const api = {
     opacity?: number;
   }) => invoke<void>("set_widget_window_options", { options }),
   showMainWindow: () => invoke<void>("show_main_window"),
+  getRuntimePlatform: () =>
+    invoke<{ os: "windows" | "macos" | "linux"; arch: "x64" | "arm64"; installKind: "installer" | "portable" | "dmg" | "appimage" | "deb" }>(
+      "get_runtime_platform",
+    ),
+  checkLatestRelease: () => invoke<unknown>("check_latest_release"),
+  downloadUpdateAsset: (req: {
+    downloadUrl: string;
+    fileName: string;
+    checksumsUrl?: string;
+    launchInstaller: boolean;
+  }) =>
+    invoke<{
+      path: string;
+      sha256: string;
+      verified: boolean;
+      launched: boolean;
+    }>("download_update_asset", { req }),
   logWrite: (level: string, scope: string, message: string) =>
     invoke<void>("log_write", { level, scope, message }),
   logFilePath: () => invoke<string>("log_file_path"),

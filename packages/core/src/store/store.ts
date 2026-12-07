@@ -181,6 +181,20 @@ export function normalizeDb(raw: Partial<DB>): DB {
     desktopWidget: raw.settings?.desktopWidget
       ? normalizeDesktopWidgetSettings(raw.settings.desktopWidget)
       : undefined,
+    autoCheckUpdates:
+      typeof raw.settings?.autoCheckUpdates === "boolean"
+        ? raw.settings.autoCheckUpdates
+        : DEFAULT_SETTINGS.autoCheckUpdates,
+    lastUpdateCheckAt:
+      typeof raw.settings?.lastUpdateCheckAt === "number" &&
+      Number.isFinite(raw.settings.lastUpdateCheckAt)
+        ? raw.settings.lastUpdateCheckAt
+        : undefined,
+    skippedUpdateVersion:
+      typeof raw.settings?.skippedUpdateVersion === "string" &&
+      raw.settings.skippedUpdateVersion.trim()
+        ? raw.settings.skippedUpdateVersion.trim()
+        : undefined,
     smartListVisibility: {
       ...DEFAULT_SETTINGS.smartListVisibility,
       ...(raw.settings?.smartListVisibility ?? {}),

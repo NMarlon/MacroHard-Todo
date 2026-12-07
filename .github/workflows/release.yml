@@ -98,7 +98,7 @@ jobs:
 
           - **Windows**：下载 `*_x64-setup.exe`（NSIS 中文安装向导，无需管理员权限）或 `*_windows_x64_portable.zip`（免安装压缩包）
           - **macOS**：Apple Silicon（M1–M4）下载 `*_aarch64.dmg`，Intel 机型下载 `*_x64.dmg`
-          - **Linux**：下载 `*.AppImage`（通用）或 `*.deb`（Debian / Ubuntu）
+          - **Linux**：下载 `*.AppImage`（通用，内置 `AppImageUpdate` `.zsync` 增量更新元数据）或 `*.deb`（Debian / Ubuntu）
           - **Android**：下载 `*_android.apk` 直接安装
           - **iOS**：下载 `*_ios_unsigned.ipa`，使用 Sideloadly / AltStore 免费签名侧载（详见 [docs/ios-sideload.zh-CN.md](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md)）
 
@@ -153,7 +153,7 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsecret-1-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsecret-1-dev zsync
 
       - uses: actions/setup-node@v4
         with:
@@ -180,6 +180,34 @@ jobs:
           projectPath: apps/desktop
           releaseId: ${{ needs.create-release.outputs.release_id }}
           args: ${{ matrix.args }}
+
+      - name: Embed AppImage update info and generate .zsync
+        if: matrix.platform == 'ubuntu-22.04'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VER="${{ needs.create-release.outputs.version }}"
+          TAG="${{ needs.create-release.outputs.tag }}"
+          APPDIR=$(find apps/desktop/src-tauri/target/release/bundle/appimage -maxdepth 1 -type d -name "*.AppDir" | head -1)
+          if [ -z "${APPDIR}" ]; then
+            echo "No .AppDir found under bundle/appimage"
+            exit 1
+          fi
+          curl -fsSL -o appimagetool-x86_64.AppImage \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool-x86_64.AppImage
+          OUT="MacroHard.Todo_${VER}_amd64.AppImage"
+          UPD_INFO="gh-releases-zsync|${{ github.repository_owner }}|MacroHardTodo|latest|MacroHard.Todo_*_amd64.AppImage.zsync"
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run \
+            -u "${UPD_INFO}" "${APPDIR}" "${OUT}"
+          test -f "${OUT}"
+          test -f "${OUT}.zsync"
+          if ! strings "${OUT}" | grep -q "gh-releases-zsync|"; then
+            echo "Embedded AppImage update info not found in ${OUT}"
+            exit 1
+          fi
+          gh release upload "${TAG}" "${OUT}" "${OUT}.zsync" -R "${{ github.repository }}" --clobber
 
       - name: Package and upload Windows portable zip
         if: matrix.portable

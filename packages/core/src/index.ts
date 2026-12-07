@@ -18,4 +18,5 @@ export * from "./sync/cryptoSpec";
 export * from "./sync/graphImport";
 export * from "./sync/merge";
 export * from "./sync/syncClient";
+export * from "./sync/updater";
 export * from "./theme/themes";

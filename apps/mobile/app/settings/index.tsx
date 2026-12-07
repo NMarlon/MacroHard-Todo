@@ -59,6 +59,10 @@ import { useMobileStore } from "../../src/store/useMobileStore";
 import { useAvatar } from "../../src/hooks/useAvatar";
 import { APP_LOGO } from "../../src/theme/backgrounds";
 import { usePalette } from "../../src/theme/colors";
+import {
+  checkForMobileUpdate,
+  showMobileUpdateAlert,
+} from "../../src/utils/updater";
 
 const THEME_OPTIONS: readonly {
   value: "light" | "dark" | "system";
@@ -84,7 +88,6 @@ const SMART_LIST_ITEMS: {
 
 const APP_VERSION = Constants.expoConfig?.version ?? "0.1.0";
 const REPO_URL = "https://github.com/lei-ctyh/MacroHardTodo";
-const RELEASES_URL = `${REPO_URL}/releases`;
 const CHANGELOG_URL = `${REPO_URL}/blob/master/CHANGELOG.md`;
 const BUG_REPORT_URL = `${REPO_URL}/issues/new?template=bug_report.yml`;
 const FEATURE_REQUEST_URL = `${REPO_URL}/issues/new?template=feature_request.yml`;
@@ -125,6 +128,44 @@ export default function SettingsScreen() {
 
   const profile = useMemo(() => profileDisplay(db), [db]);
   const [starBannerVisible, setStarBannerVisible] = useState(true);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<{
+    kind: "ok" | "err" | "available";
+    text: string;
+  } | null>(null);
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    setUpdateStatus(null);
+    try {
+      const res = await checkForMobileUpdate();
+      updateSettings({ lastUpdateCheckAt: Date.now() });
+      if (res.hasUpdate) {
+        setUpdateStatus({
+          kind: "available",
+          text: t("updater.availableShort", { version: res.release.version }),
+        });
+        showMobileUpdateAlert(res, {
+          t,
+          onSkip: (version) =>
+            updateSettings({ skippedUpdateVersion: version }),
+        });
+      } else {
+        setUpdateStatus({
+          kind: "ok",
+          text: t("updater.upToDate", { version: res.currentVersion }),
+        });
+      }
+    } catch (err) {
+      setUpdateStatus({
+        kind: "err",
+        text: t("updater.checkFailed", { err: String(err) }),
+      });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
   const [rolloverSheetOpen, setRolloverSheetOpen] = useState(false);
   const [notifPerm, setNotifPerm] =
     useState<NotificationPermissionState>("undetermined");
@@ -589,13 +630,57 @@ export default function SettingsScreen() {
                 styles.checkBtn,
                 { borderColor: palette.border, backgroundColor: palette.bgGrouped },
               ]}
-              onPress={() => openExternal(RELEASES_URL)}
+              disabled={checkingUpdate}
+              onPress={() => void handleCheckUpdate()}
             >
-              <RefreshCw size={13} color={palette.text} />
+              {checkingUpdate ? (
+                <ActivityIndicator size="small" color={palette.accent} />
+              ) : (
+                <RefreshCw size={13} color={palette.text} />
+              )}
               <Text style={{ color: palette.text, fontSize: 13, fontWeight: "500" }}>
-                {t("settings.checkUpdate")}
+                {checkingUpdate ? t("updater.checking") : t("settings.checkUpdate")}
               </Text>
             </Pressable>
+          </View>
+
+          {updateStatus ? (
+            <Text
+              style={{
+                fontSize: 12.5,
+                marginBottom: 8,
+                color:
+                  updateStatus.kind === "err"
+                    ? palette.danger
+                    : updateStatus.kind === "available"
+                      ? palette.accent
+                      : palette.textSecondary,
+              }}
+            >
+              {updateStatus.text}
+            </Text>
+          ) : null}
+
+          <View
+            style={[
+              styles.switchRow,
+              {
+                paddingHorizontal: 0,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: palette.border,
+                borderBottomWidth: 0,
+                marginBottom: 8,
+              },
+            ]}
+          >
+            <Text style={[styles.rowLabel, { color: palette.text }]}>
+              {t("settings.autoCheckUpdates")}
+            </Text>
+            <Switch
+              value={settings.autoCheckUpdates}
+              onValueChange={(v) => updateSettings({ autoCheckUpdates: v })}
+              trackColor={{ false: palette.border, true: palette.accent }}
+            />
           </View>
 
           <View style={styles.aboutGrid}>

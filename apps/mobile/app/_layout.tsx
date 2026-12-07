@@ -5,6 +5,12 @@ import { router, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import {
+  createLogger,
+  formatLogError,
+  isVersionSkipped,
+  shouldAutoCheckUpdate,
+} from "@macrohard-todo/core";
 import { applyMobileSystemLocale, useI18n } from "../src/hooks/useI18n";
 import {
   extractTaskIdFromResponse,
@@ -13,9 +19,15 @@ import {
 import { syncBackgroundRegistration } from "../src/sync/backgroundSync";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
+import {
+  checkForMobileUpdate,
+  showMobileUpdateAlert,
+} from "../src/utils/updater";
+
+const mobileUpdaterLog = createLogger("mobile.updater");
 
 export default function RootLayout() {
-  useI18n();
+  const { t } = useI18n();
   const palette = usePalette();
   const ready = useMobileStore((s) => s.ready);
   const webdavUrl = useMobileStore((s) => s.db.settings.webdavUrl);
@@ -49,6 +61,43 @@ export default function RootLayout() {
     if (!ready) return;
     void syncBackgroundRegistration(Boolean(webdavUrl && webdavUser));
   }, [ready, webdavUrl, webdavUser]);
+
+  // 启动静默检查更新（24 小时节流、离线静默忽略）
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      const st = useMobileStore.getState();
+      if (!shouldAutoCheckUpdate(st.db.settings)) return;
+      void checkForMobileUpdate()
+        .then((res) => {
+          if (!alive) return;
+          const latestState = useMobileStore.getState();
+          latestState.updateSettings({ lastUpdateCheckAt: Date.now() });
+          if (
+            res.hasUpdate &&
+            !isVersionSkipped(latestState.db.settings, res.release.version)
+          ) {
+            showMobileUpdateAlert(res, {
+              t,
+              onSkip: (version) =>
+                useMobileStore
+                  .getState()
+                  .updateSettings({ skippedUpdateVersion: version }),
+            });
+          }
+        })
+        .catch((err) => {
+          mobileUpdaterLog.warn("Silent startup update check failed", {
+            error: formatLogError(err),
+          });
+        });
+    }, 6000);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [ready, t]);
 
   // 启动就绪后同步通知/角标，并处理冷启动及运行中点击通知直达任务详情
   useEffect(() => {

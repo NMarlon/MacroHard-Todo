@@ -22,7 +22,12 @@ import { useStore } from "../../store/useStore";
 import { useAvatar } from "../../hooks/useAvatar";
 import { assetUrl } from "../../theme/themes";
 import { Modal } from "../dialogs/Modal";
+import { UpdateDialog } from "../dialogs/UpdateDialog";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
+import {
+  checkForDesktopUpdate,
+  type DesktopUpdateCheckResult,
+} from "../../utils/updater";
 import {
   AllIcon,
   BackIcon,
@@ -129,7 +134,6 @@ const PURGE_DAY_PRESETS = [0, 7, 14, 30, 90, 180, 365] as const;
 const APP_VERSION =
   typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "0.1.0";
 const REPO_URL = "https://github.com/lei-ctyh/MacroHardTodo";
-const RELEASES_URL = `${REPO_URL}/releases`;
 const CHANGELOG_URL = `${REPO_URL}/blob/master/CHANGELOG.md`;
 const BUG_REPORT_URL = `${REPO_URL}/issues/new?template=bug_report.yml`;
 const FEATURE_REQUEST_URL = `${REPO_URL}/issues/new?template=feature_request.yml`;
@@ -165,6 +169,14 @@ export function SettingsPage() {
   const [message, setMessage] = useState<
     { kind: "ok" | "err" | "info"; text: string } | null
   >(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<
+    { kind: "ok" | "err" | "available"; text: string } | null
+  >(null);
+  const [updateInfo, setUpdateInfo] = useState<DesktopUpdateCheckResult | null>(
+    null,
+  );
+  const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -242,6 +254,37 @@ export function SettingsPage() {
       setTimeout(() => setCopiedPath(false), 1800);
     } catch {
       setMessage({ kind: "err", text: t("settings.copyPathFailed") });
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    if (updateChecking) return;
+    setUpdateChecking(true);
+    setUpdateStatus(null);
+    try {
+      const res = await checkForDesktopUpdate();
+      updateSettings({ lastUpdateCheckAt: Date.now() });
+      if (res.hasUpdate) {
+        setUpdateInfo(res);
+        setUpdateStatus({
+          kind: "available",
+          text: t("updater.availableShort", { version: res.release.version }),
+        });
+        setUpdateDialogOpen(true);
+      } else {
+        setUpdateInfo(null);
+        setUpdateStatus({
+          kind: "ok",
+          text: t("updater.upToDate", { version: res.currentVersion }),
+        });
+      }
+    } catch (err) {
+      setUpdateStatus({
+        kind: "err",
+        text: t("updater.checkFailed", { err: String(err) }),
+      });
+    } finally {
+      setUpdateChecking(false);
     }
   };
 
@@ -930,12 +973,40 @@ export function SettingsPage() {
                 <button
                   type="button"
                   className="btn small settings-about-check-btn"
-                  onClick={() => void openExternal(RELEASES_URL)}
+                  disabled={updateChecking}
+                  onClick={() => void handleCheckUpdate()}
                 >
-                  <RefreshIcon size={13} />
-                  <span>{t("settings.checkUpdate")}</span>
+                  <RefreshIcon size={13} className={updateChecking ? "spin" : undefined} />
+                  <span>
+                    {updateChecking
+                      ? t("updater.checking")
+                      : t("settings.checkUpdate")}
+                  </span>
                 </button>
               </div>
+
+              {updateStatus ? (
+                <div
+                  className={`settings-update-status ${updateStatus.kind}`}
+                >
+                  <span>{updateStatus.text}</span>
+                  {updateStatus.kind === "available" && updateInfo ? (
+                    <button
+                      type="button"
+                      className="btn small primary"
+                      onClick={() => setUpdateDialogOpen(true)}
+                    >
+                      {t("updater.viewUpdate")}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <SettingToggleItem
+                label={t("settings.autoCheckUpdates")}
+                checked={settings.autoCheckUpdates}
+                onChange={(v) => updateSettings({ autoCheckUpdates: v })}
+              />
 
               <div className="settings-card-actions">
                 <button
@@ -1092,6 +1163,12 @@ export function SettingsPage() {
             </div>
           </div>
         </Modal>
+      ) : null}
+      {updateDialogOpen && updateInfo ? (
+        <UpdateDialog
+          info={updateInfo}
+          onClose={() => setUpdateDialogOpen(false)}
+        />
       ) : null}
     </div>
   );

@@ -16,9 +16,13 @@ import { api } from "./adapter/api";
 import { applyDesktopSystemLocale, useI18n } from "./hooks/useI18n";
 import {
   computeAppBadgeCount,
+  createLogger,
   displayListName,
   dueLabel,
+  formatLogError,
+  isVersionSkipped,
   normalizeDesktopWidgetSettings,
+  shouldAutoCheckUpdate,
   t as coreT,
   todayISO,
 } from "@macrohard-todo/core";
@@ -42,8 +46,20 @@ import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
 import { SyncDialog } from "./components/dialogs/SyncDialog";
 import { AgentBridgeDialog } from "./components/dialogs/AgentBridgeDialog";
 import { MigrationWizard } from "./components/dialogs/MigrationWizard";
-import { CloseSmallIcon, MenuIcon, WarningIcon } from "./components/ui/icons";
+import { UpdateDialog } from "./components/dialogs/UpdateDialog";
+import {
+  CloseSmallIcon,
+  DownloadIcon,
+  MenuIcon,
+  WarningIcon,
+} from "./components/ui/icons";
 import { assetUrl } from "./theme/themes";
+import {
+  checkForDesktopUpdate,
+  type DesktopUpdateCheckResult,
+} from "./utils/updater";
+
+const updaterLog = createLogger("desktop.updater");
 
 const notified = new Set<string>();
 const NARROW_QUERY = "(max-width: 760px)";
@@ -61,6 +77,10 @@ export default function App() {
   const [warningDismissed, setWarningDismissed] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [availableUpdate, setAvailableUpdate] =
+    useState<DesktopUpdateCheckResult | null>(null);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
 
   const savedSidebarWidth = db.settings.sidebarWidth;
   const [sidebarWidth, setSidebarWidth] = useState(savedSidebarWidth ?? 240);
@@ -563,6 +583,37 @@ export default function App() {
     };
   }, [ready]);
 
+  // 启动静默检查更新（遵循 24 小时节流与跳过版本设置，离线静默降级）
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      const st = useStore.getState();
+      if (!shouldAutoCheckUpdate(st.db.settings)) return;
+      void checkForDesktopUpdate()
+        .then((res) => {
+          if (!alive) return;
+          const latestState = useStore.getState();
+          latestState.updateSettings({ lastUpdateCheckAt: Date.now() });
+          if (
+            res.hasUpdate &&
+            !isVersionSkipped(latestState.db.settings, res.release.version)
+          ) {
+            setAvailableUpdate(res);
+          }
+        })
+        .catch((err) => {
+          updaterLog.warn("Silent startup update check failed", {
+            error: formatLogError(err),
+          });
+        });
+    }, 8000);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [ready]);
+
   if (!ready) {
     return (
       <div
@@ -624,7 +675,43 @@ export default function App() {
       {dialog === "sync" ? <SyncDialog /> : null}
       {dialog === "agent" ? <AgentBridgeDialog /> : null}
       {dialog === "migration" ? <MigrationWizard /> : null}
+      {updateDialogOpen && availableUpdate ? (
+        <UpdateDialog
+          info={availableUpdate}
+          onClose={() => setUpdateDialogOpen(false)}
+        />
+      ) : null}
       <ConfirmDialog />
+
+      {availableUpdate && !updateBannerDismissed && !updateDialogOpen ? (
+        <div className="update-toast-banner">
+          <DownloadIcon size={15} />
+          <span className="update-toast-text">
+            {t("updater.bannerText", {
+              version: availableUpdate.release.version,
+            })}
+          </span>
+          <button
+            type="button"
+            className="btn small primary"
+            onClick={() => {
+              setUpdateDialogOpen(true);
+              setUpdateBannerDismissed(true);
+            }}
+          >
+            {t("updater.viewUpdate")}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            style={{ width: 24, height: 24 }}
+            onClick={() => setUpdateBannerDismissed(true)}
+            aria-label={t("settings.closeNotice")}
+          >
+            <CloseSmallIcon size={14} />
+          </button>
+        </div>
+      ) : null}
 
       {loadWarning && !warningDismissed ? (
         <div

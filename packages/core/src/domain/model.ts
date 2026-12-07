@@ -429,6 +429,12 @@ export interface Settings {
   myDayRolloverWatermark?: string;
   /** PC 桌面悬浮小组件配置（仅本地保存） */
   desktopWidget?: DesktopWidgetSettings;
+  /** 启动时自动检查应用更新（默认 true，每 24 小时最多一次，仅本地保存） */
+  autoCheckUpdates: boolean;
+  /** 上次检查更新的时间戳（epoch ms，仅本地保存） */
+  lastUpdateCheckAt?: number;
+  /** 用户选择跳过的版本号（如 `0.3.0`，仅本地保存） */
+  skippedUpdateVersion?: string;
 }
 
 export interface DB {
@@ -562,6 +568,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showDueTodayInMyDay: true,
   showOverdueInMyDay: false,
   myDayRollover: "off",
+  autoCheckUpdates: true,
 };
 
 export function nowMs(): number {

@@ -130,6 +130,15 @@ function renderBlock(
   }
 }
 
+export function MarkdownReadonly({ value }: { value: string }) {
+  const blocks = useMemo(() => (value.trim() ? parseMarkdown(value) : []), [value]);
+  return (
+    <div className="md-notes-preview md-readonly">
+      {blocks.map((block, idx) => renderBlock(block, idx, () => {}))}
+    </div>
+  );
+}
+
 export function MarkdownNotes({ taskId, value, onChange }: MarkdownNotesProps) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);

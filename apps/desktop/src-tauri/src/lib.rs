@@ -4,6 +4,7 @@ mod logging;
 mod secret;
 mod storage;
 mod sync;
+mod updater;
 
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -994,6 +995,9 @@ pub fn run() {
             graph::graph_refresh,
             graph::graph_list_lists,
             graph::graph_list_tasks,
+            updater::get_runtime_platform,
+            updater::check_latest_release,
+            updater::download_update_asset,
         ])
         .run(tauri::generate_context!())
     {
