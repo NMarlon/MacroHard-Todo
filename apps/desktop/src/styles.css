@@ -4770,3 +4770,152 @@ button.detail-row:hover {
   opacity: 0.92;
   color: #fff;
 }
+
+/* Markdown task notes */
+.md-notes-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.md-notes-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px 2px;
+}
+
+.md-notes-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.md-notes-toggle {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.md-notes-toggle:hover {
+  background: var(--hover);
+}
+
+.md-notes-preview {
+  padding: 6px 12px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+  cursor: text;
+  word-break: break-word;
+}
+
+.md-notes-preview > :first-child {
+  margin-top: 0;
+}
+
+.md-notes-preview > :last-child {
+  margin-bottom: 0;
+}
+
+.md-h {
+  font-weight: 600;
+  margin: 8px 0 4px;
+  line-height: 1.35;
+}
+
+.md-h1 {
+  font-size: 16px;
+}
+
+.md-h2 {
+  font-size: 14.5px;
+}
+
+.md-h3 {
+  font-size: 13.5px;
+}
+
+.md-p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+
+.md-quote {
+  margin: 6px 0;
+  padding: 2px 10px;
+  border-left: 3px solid var(--accent);
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}
+
+.md-inline-code {
+  font-family: Consolas, "Cascadia Code", ui-monospace, monospace;
+  font-size: 12px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--text);
+}
+
+.md-pre {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--hover);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  font-family: Consolas, "Cascadia Code", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.md-list {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+.md-list-item {
+  margin: 2px 0;
+}
+
+.md-task-item {
+  list-style: none;
+  margin: 3px 0 3px -18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.md-task-check {
+  margin-top: 3px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.md-task-done {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.md-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.md-link:hover {
+  opacity: 0.85;
+}
+
+.md-hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 8px 0;
+}

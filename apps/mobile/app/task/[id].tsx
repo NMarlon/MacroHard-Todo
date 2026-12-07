@@ -62,6 +62,7 @@ import {
 import { ActionSheet } from "../../src/components/ActionSheet";
 import { DatePickerSheet } from "../../src/components/DatePickerSheet";
 import { DraggableStepList } from "../../src/components/DraggableStepList";
+import { MarkdownView } from "../../src/components/MarkdownView";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import { NotesSheetModal } from "../../src/components/NotesSheetModal";
 import { ReminderPickerSheet } from "../../src/components/ReminderPickerSheet";
@@ -698,15 +699,7 @@ export default function TaskDetailScreen() {
         >
           {task.notes?.trim() ? (
             <>
-              <Text
-                numberOfLines={6}
-                style={[
-                  styles.notesPreviewText,
-                  { color: palette.textSecondary },
-                ]}
-              >
-                {task.notes}
-              </Text>
+              <MarkdownView content={task.notes} compact />
               <View style={styles.notesOpenRow}>
                 <Text style={[styles.notesOpenText, { color: palette.accent }]}>
                   {t("common.open")}

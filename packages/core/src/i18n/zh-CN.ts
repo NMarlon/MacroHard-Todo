@@ -252,6 +252,8 @@ export const zhCN = {
   "task.attachmentNotSynced": "该附件尚未下载到本地，请先完成一次 WebDAV 同步后再试。",
   "task.shareFailed": "分享失败",
   "task.notes": "备注",
+  "task.notesPreview": "预览",
+  "task.notesEdit": "编辑",
   "task.addNotes": "添加备注",
   "task.tags": "标签",
   "task.addTagPlaceholder": "添加标签，回车确认",

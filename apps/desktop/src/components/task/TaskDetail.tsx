@@ -30,6 +30,7 @@ import {
 import { smartTheme, themeAccent } from "../../theme/themes";
 import { DateTimePicker } from "../ui/DateTimePicker";
 import { RepeatDialog } from "../dialogs/RepeatDialog";
+import { MarkdownNotes } from "./MarkdownNotes";
 import {
   dateToISO,
   dayLabel,
@@ -917,13 +918,10 @@ export function TaskDetail() {
         </div>
 
         <div className="detail-block">
-          <textarea
-            className="notes-area"
-            placeholder={t("task.addNotes")}
+          <MarkdownNotes
+            taskId={task.id}
             value={task.notes ?? ""}
-            onChange={(e) =>
-              updateTask(task.id, { notes: e.target.value || undefined })
-            }
+            onChange={(notes) => updateTask(task.id, { notes })}
           />
         </div>
 

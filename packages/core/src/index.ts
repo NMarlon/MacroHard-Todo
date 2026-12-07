@@ -1,6 +1,7 @@
 export * from "./domain/cnHolidays";
 export * from "./domain/dates";
 export * from "./domain/emoji";
+export * from "./domain/markdown";
 export * from "./domain/model";
 export * from "./domain/notifications";
 export * from "./domain/recurrence";

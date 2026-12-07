@@ -12,8 +12,10 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { toggleMarkdownCheckbox } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
+import { MarkdownView } from "./MarkdownView";
 
 interface NotesSheetModalProps {
   visible: boolean;
@@ -64,6 +66,14 @@ export function NotesSheetModal({
     onClose();
   };
 
+  const handleToggleCheckbox = (lineIndex: number) => {
+    const next = toggleMarkdownCheckbox(draft, lineIndex);
+    if (next !== draft) {
+      setDraft(next);
+      onSave(next);
+    }
+  };
+
   return (
     <Modal
       visible={visible}
@@ -90,7 +100,20 @@ export function NotesSheetModal({
             {!editing ? (
               <Pressable onPress={enterEditMode} hitSlop={10}>
                 <Text style={[styles.actionText, { color: palette.accent }]}>
-                  {t("common.edit")}
+                  {t("task.notesEdit")}
+                </Text>
+              </Pressable>
+            ) : draft.trim().length > 0 ? (
+              <Pressable
+                onPress={() => {
+                  Keyboard.dismiss();
+                  if (draft !== value) onSave(draft);
+                  setEditing(false);
+                }}
+                hitSlop={10}
+              >
+                <Text style={[styles.actionText, { color: palette.accent }]}>
+                  {t("task.notesPreview")}
                 </Text>
               </Pressable>
             ) : null}
@@ -152,12 +175,10 @@ export function NotesSheetModal({
             ]}
             keyboardShouldPersistTaps="handled"
           >
-            <Text
-              selectable
-              style={[styles.readText, { color: palette.text }]}
-            >
-              {draft}
-            </Text>
+            <MarkdownView
+              content={draft}
+              onToggleCheckbox={handleToggleCheckbox}
+            />
             <Pressable
               style={styles.readTapArea}
               onPress={enterEditMode}

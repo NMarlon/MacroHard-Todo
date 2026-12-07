@@ -254,6 +254,8 @@ export const en: MessageDictionary = {
   "task.attachmentNotSynced": "This file is not downloaded yet. Please run WebDAV sync first.",
   "task.shareFailed": "Failed to share",
   "task.notes": "Note",
+  "task.notesPreview": "Preview",
+  "task.notesEdit": "Edit",
   "task.addNotes": "Add note",
   "task.tags": "Tags",
   "task.addTagPlaceholder": "Add tag, press Enter",
