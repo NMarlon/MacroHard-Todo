@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LIST_ID,
   addDaysISO,
@@ -66,6 +66,10 @@ function makeMemoryAdapter(initialDb?: Partial<DB>): PlatformAdapter {
 describe("Tomorrow view, overdue auto-include & My Day rollover (#11)", () => {
   beforeEach(() => {
     setActiveLocale("zh-CN");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("normalizeDb preserves backward compatibility with legacy todo-data.json", () => {
@@ -206,6 +210,8 @@ describe("Tomorrow view, overdue auto-include & My Day rollover (#11)", () => {
   });
 
   it("supports cross-weekend rollover with watermark safety across off / prompt / auto modes", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 7, 9, 0, 0));
     const mon = "2026-12-07";
     const tue = "2026-12-08";
     const fri = "2026-12-04";
@@ -265,6 +271,8 @@ describe("Tomorrow view, overdue auto-include & My Day rollover (#11)", () => {
   });
 
   it("auto mode rolls over Friday tasks on Monday and updates watermark automatically", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 7, 9, 0, 0));
     const mon = "2026-12-07";
     const fri = "2026-12-04";
     const db = createDB("dev_1");
