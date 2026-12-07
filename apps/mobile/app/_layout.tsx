@@ -71,7 +71,8 @@ export default function RootLayout() {
       if (state !== "active") return;
       applyMobileSystemLocale();
       const st = useMobileStore.getState();
-      void syncNotificationsAndBadgeNow(st.db);
+      st.checkMyDayRollover();
+      void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
       const s = st.db.settings;
       if (!s.webdavUrl || !s.webdavUser || st.sync.running) return;
       if (Date.now() - (s.lastSyncAt ?? 0) > 60 * 1000) {

@@ -33,6 +33,7 @@ import {
   Share2,
   Star,
   Sun,
+  Sunrise,
   Trash2,
   X,
 } from "lucide-react-native";
@@ -42,11 +43,15 @@ import {
   dueLabel,
   formatShortMonthDayWeekday,
   isOverdue,
+  isTaskInMyDay,
+  isTaskInTomorrow,
   listById,
+  myDayOptionsFromSettings,
   nextOccurrenceOnOrAfter,
   reminderLabel,
   taskById,
   todayISO,
+  tomorrowISO,
   type Attachment,
 } from "@macrohard-todo/core";
 import {
@@ -142,7 +147,19 @@ export default function TaskDetailScreen() {
   }
 
   const today = todayISO();
-  const inMyDay = task.myDay === today;
+  const tomorrow = tomorrowISO(today);
+  const manuallyInMyDay = task.myDay === today;
+  const inMyDay = isTaskInMyDay(
+    task,
+    today,
+    myDayOptionsFromSettings(db.settings),
+  );
+  const manuallyInTomorrow = task.myDay === tomorrow;
+  const inTomorrow = isTaskInTomorrow(
+    task,
+    tomorrow,
+    db.settings.showDueTodayInMyDay ?? true,
+  );
   const overdue = !task.completed && isOverdue(task.dueDate, task.dueTime);
   const activeSteps = task.steps
     .filter((s) => !s.deletedAt)
@@ -435,7 +452,7 @@ export default function TaskDetailScreen() {
         {/* 添加到我的一天 */}
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={() => setMyDay(task.id, inMyDay ? null : today)}
+          onPress={() => setMyDay(task.id, manuallyInMyDay ? null : today)}
         >
           <Sun size={20} color={inMyDay ? palette.accent : palette.textSecondary} />
           <Text
@@ -446,7 +463,31 @@ export default function TaskDetailScreen() {
           >
             {inMyDay ? t("task.addedToMyDay") : t("task.addToMyDay")}
           </Text>
-          {inMyDay ? (
+          {manuallyInMyDay ? (
+            <Pressable onPress={() => setMyDay(task.id, null)} hitSlop={10}>
+              <X size={17} color={palette.textMuted} />
+            </Pressable>
+          ) : null}
+        </Pressable>
+
+        {/* 添加到明天的我的一天 */}
+        <Pressable
+          style={[styles.attrRow, { borderBottomColor: palette.border }]}
+          onPress={() => setMyDay(task.id, manuallyInTomorrow ? null : tomorrow)}
+        >
+          <Sunrise
+            size={20}
+            color={inTomorrow ? palette.accent : palette.textSecondary}
+          />
+          <Text
+            style={[
+              styles.attrText,
+              { color: inTomorrow ? palette.accent : palette.textSecondary },
+            ]}
+          >
+            {inTomorrow ? t("task.addedToTomorrow") : t("task.addToTomorrow")}
+          </Text>
+          {manuallyInTomorrow ? (
             <Pressable onPress={() => setMyDay(task.id, null)} hitSlop={10}>
               <X size={17} color={palette.textMuted} />
             </Pressable>

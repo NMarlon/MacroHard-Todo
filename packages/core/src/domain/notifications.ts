@@ -7,7 +7,7 @@ import {
   type AppBadgeMode,
   type DB,
 } from "./model";
-import { isTaskInMyDay } from "./views";
+import { isTaskInMyDay, myDayOptionsFromSettings } from "./views";
 
 /** iOS restricts local scheduled notifications to 64 per app; keep a 4-slot safety margin */
 export const MAX_SCHEDULED_REMINDERS = 60;
@@ -95,10 +95,8 @@ export function computeAppBadgeCount(
   const today = options?.today ?? todayISO();
   const incomplete = activeTasks(db).filter((task) => !task.completed);
   if (mode === "myday") {
-    const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
-    return incomplete.filter((task) =>
-      isTaskInMyDay(task, today, includeDueToday),
-    ).length;
+    const myDayOpts = myDayOptionsFromSettings(db.settings);
+    return incomplete.filter((task) => isTaskInMyDay(task, today, myDayOpts)).length;
   }
   return incomplete.filter(
     (task) => Boolean(task.dueDate && task.dueDate <= today),

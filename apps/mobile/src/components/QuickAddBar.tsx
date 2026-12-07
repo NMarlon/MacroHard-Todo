@@ -33,6 +33,7 @@ import {
   dueDateLabel,
   formatTimestamp,
   todayISO,
+  tomorrowISO,
   type RecurrenceRule,
   type View as TodoView,
 } from "@macrohard-todo/core";
@@ -199,7 +200,10 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       const createdId = addTask({
         listId: targetListId,
         title: trimmed,
-        myDay: quickMyDay,
+        myDay:
+          view.type === "smart" && view.id === "tomorrow"
+            ? tomorrowISO()
+            : quickMyDay,
         importance: quickImportant ? "high" : "normal",
         dueDate: effectiveDueDate,
       });

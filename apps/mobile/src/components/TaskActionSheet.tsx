@@ -5,6 +5,7 @@ import {
   FolderInput,
   Star,
   Sun,
+  Sunrise,
   Trash2,
 } from "lucide-react-native";
 import { addDaysISO, todayISO, type Task } from "@macrohard-todo/core";
@@ -17,6 +18,7 @@ interface TaskActionSheetProps {
   listName?: string;
   onClose: () => void;
   onToggleMyDay: (task: Task) => void;
+  onToggleTomorrow?: (task: Task) => void;
   onToggleStar: (task: Task) => void;
   onToggleComplete: (task: Task) => void;
   onSetDueDate: (task: Task, dueDate: string) => void;
@@ -32,6 +34,7 @@ export function TaskActionSheet({
   listName,
   onClose,
   onToggleMyDay,
+  onToggleTomorrow,
   onToggleStar,
   onToggleComplete,
   onSetDueDate,
@@ -59,6 +62,29 @@ export function TaskActionSheet({
           accent: task.myDay === today,
           onPress: () => onToggleMyDay(task),
         },
+        ...(onToggleTomorrow
+          ? [
+              {
+                key: "tomorrow",
+                label:
+                  task.myDay === tomorrow
+                    ? t("task.removeFromTomorrow")
+                    : t("task.addToTomorrow"),
+                icon: (
+                  <Sunrise
+                    size={19}
+                    color={
+                      task.myDay === tomorrow
+                        ? palette.accent
+                        : palette.textSecondary
+                    }
+                  />
+                ),
+                accent: task.myDay === tomorrow,
+                onPress: () => onToggleTomorrow(task),
+              },
+            ]
+          : []),
         {
           key: "star",
           label: task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant"),

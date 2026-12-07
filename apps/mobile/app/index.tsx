@@ -26,6 +26,7 @@ import {
   Search,
   Star,
   Sun,
+  Sunrise,
   Trash2,
 } from "lucide-react-native";
 import {
@@ -61,6 +62,7 @@ const SMART_ITEMS: {
   toggleable?: ToggleableSmartViewId;
 }[] = [
   { id: "myday", labelKey: "view.myday", color: "#d9534f" },
+  { id: "tomorrow", labelKey: "view.tomorrow", color: "#2564cf", toggleable: "tomorrow" },
   { id: "important", labelKey: "view.important", color: "#c239b3", toggleable: "important" },
   { id: "planned", labelKey: "view.planned", color: "#0f766e", toggleable: "planned" },
   { id: "all", labelKey: "view.all", color: "#4f46e5", toggleable: "all" },
@@ -71,6 +73,8 @@ function SmartIcon({ id, color }: { id: SmartViewId; color: string }) {
   switch (id) {
     case "myday":
       return <Sun size={21} color={color} />;
+    case "tomorrow":
+      return <Sunrise size={21} color={color} />;
     case "important":
       return <Star size={21} color={color} />;
     case "planned":

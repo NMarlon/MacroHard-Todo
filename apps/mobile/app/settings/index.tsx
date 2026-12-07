@@ -33,6 +33,7 @@ import {
   RefreshCw,
   Sparkles,
   Star,
+  Sunrise,
   X,
 } from "lucide-react-native";
 import {
@@ -42,8 +43,10 @@ import {
   profileDisplay,
   weekStartsOnLabel,
   type MessageKey,
+  type MyDayRolloverMode,
   type ToggleableSmartViewId,
 } from "@macrohard-todo/core";
+import { ActionSheet } from "../../src/components/ActionSheet";
 import { useI18n } from "../../src/hooks/useI18n";
 import {
   ensureNotificationPermissionWithAlert,
@@ -70,6 +73,7 @@ const SMART_LIST_ITEMS: {
   labelKey: MessageKey;
   color: string;
 }[] = [
+  { id: "tomorrow", labelKey: "view.tomorrow", color: "#2564cf" },
   { id: "important", labelKey: "view.important", color: "#c239b3" },
   { id: "planned", labelKey: "view.planned", color: "#0f766e" },
   { id: "completed", labelKey: "view.completed", color: "#64748b" },
@@ -91,6 +95,8 @@ function SmartListIcon({
   color: string;
 }) {
   switch (id) {
+    case "tomorrow":
+      return <Sunrise size={18} color={color} />;
     case "important":
       return <Star size={18} color={color} />;
     case "planned":
@@ -115,8 +121,16 @@ export default function SettingsScreen() {
 
   const profile = useMemo(() => profileDisplay(db), [db]);
   const [starBannerVisible, setStarBannerVisible] = useState(true);
+  const [rolloverSheetOpen, setRolloverSheetOpen] = useState(false);
   const [notifPerm, setNotifPerm] =
     useState<NotificationPermissionState>("undetermined");
+
+  const rolloverLabel =
+    settings.myDayRollover === "auto"
+      ? t("settings.myDayRolloverAuto")
+      : settings.myDayRollover === "prompt"
+        ? t("settings.myDayRolloverPrompt")
+        : t("settings.myDayRolloverOff");
 
   useEffect(() => {
     let alive = true;
@@ -387,8 +401,26 @@ export default function SettingsScreen() {
             label={t("settings.showDueTodayInMyDay")}
             value={settings.showDueTodayInMyDay}
             onValueChange={(v) => updateSettings({ showDueTodayInMyDay: v })}
-            last
           />
+          <SwitchRow
+            label={t("settings.showOverdueInMyDay")}
+            value={settings.showOverdueInMyDay}
+            onValueChange={(v) => updateSettings({ showOverdueInMyDay: v })}
+          />
+          <Pressable
+            style={[styles.linkRow, { borderBottomWidth: 0 }]}
+            onPress={() => setRolloverSheetOpen(true)}
+          >
+            <Text style={[styles.rowLabel, { color: palette.text }]}>
+              {t("settings.myDayRollover")}
+            </Text>
+            <View style={styles.rowRight}>
+              <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
+                {rolloverLabel}
+              </Text>
+              <ChevronRight size={18} color={palette.textMuted} />
+            </View>
+          </Pressable>
         </View>
 
         {/* 5. 通知 */}
@@ -643,6 +675,24 @@ export default function SettingsScreen() {
           ) : null}
         </View>
       </ScrollView>
+
+      <ActionSheet
+        visible={rolloverSheetOpen}
+        title={t("settings.myDayRollover")}
+        subtitle={t("settings.myDayRolloverHint")}
+        items={(["off", "prompt", "auto"] as MyDayRolloverMode[]).map((mode) => ({
+          key: mode,
+          label:
+            mode === "auto"
+              ? t("settings.myDayRolloverAuto")
+              : mode === "prompt"
+                ? t("settings.myDayRolloverPrompt")
+                : t("settings.myDayRolloverOff"),
+          accent: settings.myDayRollover === mode,
+          onPress: () => updateSettings({ myDayRollover: mode }),
+        }))}
+        onClose={() => setRolloverSheetOpen(false)}
+      />
     </View>
   );
 }

@@ -2,7 +2,11 @@ import { dueDateLabel, isOverdue, todayISO } from "../domain/dates";
 import { resolveLocale, type Locale } from "../i18n";
 import { activeLists, activeTasks, displayListName, type DB } from "../domain/model";
 import { myDayTheme, themeAccent } from "../theme/themes";
-import { isTaskInMyDay, sortTasks } from "../domain/views";
+import {
+  isTaskInMyDay,
+  myDayOptionsFromSettings,
+  sortTasks,
+} from "../domain/views";
 
 export interface WidgetTaskItem {
   id: string;
@@ -35,12 +39,12 @@ export function buildMyDayWidgetSnapshot(
   const today = options?.today ?? todayISO();
   const maxItems = options?.maxItems ?? 8;
   const locale = options?.locale ?? resolveLocale(db.settings.language);
-  const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
+  const myDayOpts = myDayOptionsFromSettings(db.settings);
   const listById = new Map(activeLists(db).map((l) => [l.id, l]));
 
   const active = activeTasks(db).filter((t) => !t.completed);
   const myDayRaw = active
-    .filter((t) => isTaskInMyDay(t, today, includeDueToday))
+    .filter((t) => isTaskInMyDay(t, today, myDayOpts))
     .sort((a, b) => a.order - b.order);
 
   const sort = db.settings.sortBy?.["smart:myday"] ?? "manual";

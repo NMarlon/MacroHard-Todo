@@ -48,6 +48,7 @@ export default function SearchScreen() {
 
   const today = todayISO();
   const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
+  const includeOverdue = db.settings.showOverdueInMyDay ?? false;
 
   const handleDelete = useCallback(
     (task: Task) => {
@@ -111,6 +112,7 @@ export default function SearchScreen() {
         showListName
         showMyDay
         includeDueToday={includeDueToday}
+        includeOverdue={includeOverdue}
         onPress={handlePressTask}
         onLongPress={setMenuTask}
         onToggleComplete={toggleComplete}
@@ -125,6 +127,7 @@ export default function SearchScreen() {
       today,
       listNames,
       includeDueToday,
+      includeOverdue,
       handlePressTask,
       toggleComplete,
       toggleImportance,

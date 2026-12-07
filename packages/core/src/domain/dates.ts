@@ -46,6 +46,14 @@ export function todayISO(): string {
   return format(new Date(), "yyyy-MM-dd");
 }
 
+export function tomorrowISO(today = todayISO()): string {
+  return addDaysISO(today, 1);
+}
+
+export function yesterdayISO(today = todayISO()): string {
+  return addDaysISO(today, -1);
+}
+
 export function dateToISO(d: Date): string {
   return format(d, "yyyy-MM-dd");
 }

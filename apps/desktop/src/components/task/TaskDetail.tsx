@@ -35,7 +35,11 @@ import {
   dayLabel,
   daysBetweenISO,
   isOverdue,
+  isTaskInMyDay,
+  isTaskInTomorrow,
+  myDayOptionsFromSettings,
   todayISO,
+  tomorrowISO,
 } from "@macrohard-todo/core";
 import {
   describeRecurrence,
@@ -67,6 +71,7 @@ import {
   StarFilledIcon,
   StarOutlineIcon,
   SunIcon,
+  SunriseIcon,
   TrashIcon,
 } from "../ui/icons";
 
@@ -244,12 +249,19 @@ export function TaskDetail() {
   const steps = task.steps.filter((s) => !s.deletedAt).sort((a, b) => a.order - b.order);
   const attachments = (task.attachments ?? []).filter((a) => !a.deletedAt);
   const today = todayISO();
+  const tomorrow = tomorrowISO(today);
   const manuallyInMyDay = task.myDay === today;
-  const autoInMyDay =
-    !manuallyInMyDay &&
-    (db.settings.showDueTodayInMyDay ?? true) &&
-    task.dueDate === today;
-  const inMyDay = manuallyInMyDay || autoInMyDay;
+  const inMyDay = isTaskInMyDay(
+    task,
+    today,
+    myDayOptionsFromSettings(db.settings),
+  );
+  const manuallyInTomorrow = task.myDay === tomorrow;
+  const inTomorrow = isTaskInTomorrow(
+    task,
+    tomorrow,
+    db.settings.showDueTodayInMyDay ?? true,
+  );
   const reminderUpcoming = Boolean(
     task.reminderAt && task.reminderAt > Date.now(),
   );
@@ -492,6 +504,33 @@ export function TaskDetail() {
                 className="clear-btn"
                 role="button"
                 aria-label={t("task.removeFromMyDayShort")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMyDay(task.id, null);
+                }}
+              >
+                <CloseIcon />
+              </span>
+            ) : null}
+          </button>
+          <button
+            className="detail-row"
+            onClick={() => {
+              if (!manuallyInTomorrow) setMyDay(task.id, tomorrow);
+              else setMyDay(task.id, null);
+            }}
+          >
+            <span className={`row-icon ${inTomorrow ? "accent" : ""}`}>
+              <SunriseIcon />
+            </span>
+            <span className={`row-value ${inTomorrow ? "accent" : "muted"}`}>
+              {inTomorrow ? t("task.addedToTomorrow") : t("task.addToTomorrow")}
+            </span>
+            {manuallyInTomorrow ? (
+              <span
+                className="clear-btn"
+                role="button"
+                aria-label={t("task.removeFromTomorrow")}
                 onClick={(e) => {
                   e.stopPropagation();
                   setMyDay(task.id, null);

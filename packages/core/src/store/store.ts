@@ -22,6 +22,7 @@ import {
   displayListName,
   ensureDefaultList,
   isValidAppBadgeMode,
+  isValidMyDayRolloverMode,
   isValidWeekStartsOn,
   newDeviceId,
   nowMs,
@@ -38,8 +39,12 @@ import {
 import { buildNextTask, nextDateForTask } from "../domain/recurrence";
 import { mergeDB } from "../sync/merge";
 import { doSyncWith, resolveDataUrl, type SyncConfig } from "../sync/syncClient";
-import { defaultCollapsedSections, type View } from "../domain/views";
-import { todayISO } from "../domain/dates";
+import {
+  defaultCollapsedSections,
+  eligibleMyDayRolloverTasks,
+  type View,
+} from "../domain/views";
+import { todayISO, yesterdayISO } from "../domain/dates";
 
 const LS_KEY = "macrohard-todo-db";
 const DEVICE_KEY = "mht-device-id";
@@ -75,8 +80,12 @@ export interface StoreState {
   confirm: ConfirmRequest | null;
   quickAddNonce: number;
   loadWarning: string | null;
+  pendingRolloverTaskIds: string[];
 
   init: () => Promise<void>;
+  checkMyDayRollover: (today?: string) => void;
+  acceptMyDayRollover: (today?: string) => void;
+  dismissMyDayRollover: (today?: string) => void;
   setView: (view: View) => void;
   selectTask: (id: string | null) => void;
   setQuery: (q: string) => void;
@@ -105,7 +114,7 @@ export interface StoreState {
     listId: string;
     title: string;
     dueDate?: string;
-    myDay?: boolean;
+    myDay?: boolean | string;
     importance?: "normal" | "high";
   }) => string | null;
   updateTask: (id: string, patch: Partial<Task>) => void;
@@ -156,6 +165,18 @@ export function normalizeDb(raw: Partial<DB>): DB {
     weekStartsOn: isValidWeekStartsOn(raw.settings?.weekStartsOn)
       ? raw.settings.weekStartsOn
       : DEFAULT_SETTINGS.weekStartsOn,
+    showOverdueInMyDay:
+      typeof raw.settings?.showOverdueInMyDay === "boolean"
+        ? raw.settings.showOverdueInMyDay
+        : DEFAULT_SETTINGS.showOverdueInMyDay,
+    myDayRollover: isValidMyDayRolloverMode(raw.settings?.myDayRollover)
+      ? raw.settings.myDayRollover
+      : DEFAULT_SETTINGS.myDayRollover,
+    myDayRolloverWatermark:
+      typeof raw.settings?.myDayRolloverWatermark === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(raw.settings.myDayRolloverWatermark)
+        ? raw.settings.myDayRolloverWatermark
+        : undefined,
     smartListVisibility: {
       ...DEFAULT_SETTINGS.smartListVisibility,
       ...(raw.settings?.smartListVisibility ?? {}),
@@ -274,6 +295,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
       confirm: null,
       quickAddNonce: 0,
       loadWarning: null,
+      pendingRolloverTaskIds: [],
 
       init: async () => {
         if (get().ready || initializing) return;
@@ -326,6 +348,100 @@ export function createTodoStore(adapter: PlatformAdapter) {
           }
         }
         initializing = false;
+        get().checkMyDayRollover();
+      },
+
+      checkMyDayRollover: (today = todayISO()) => {
+        const db = get().db;
+        const mode = db.settings.myDayRollover ?? "off";
+        if (mode === "off") {
+          if (get().pendingRolloverTaskIds.length > 0) {
+            set({ pendingRolloverTaskIds: [] });
+          }
+          return;
+        }
+        const eligible = eligibleMyDayRolloverTasks(db, today);
+        if (mode === "auto") {
+          if (eligible.length > 0) {
+            const ids = new Set(eligible.map((item) => item.id));
+            commit(
+              (d) => ({
+                ...d,
+                tasks: d.tasks.map((item) =>
+                  ids.has(item.id)
+                    ? { ...item, myDay: today, ...touch(d.deviceId) }
+                    : item,
+                ),
+                settings: {
+                  ...d.settings,
+                  myDayRolloverWatermark: today,
+                },
+              }),
+              true,
+            );
+          } else if (db.settings.myDayRolloverWatermark !== today) {
+            commit(
+              (d) => ({
+                ...d,
+                settings: {
+                  ...d.settings,
+                  myDayRolloverWatermark: today,
+                },
+              }),
+              true,
+            );
+          }
+          if (get().pendingRolloverTaskIds.length > 0) {
+            set({ pendingRolloverTaskIds: [] });
+          }
+          return;
+        }
+        // mode === "prompt"
+        const nextIds = eligible.map((item) => item.id);
+        const prevIds = get().pendingRolloverTaskIds;
+        if (
+          nextIds.length !== prevIds.length ||
+          nextIds.some((id, idx) => id !== prevIds[idx])
+        ) {
+          set({ pendingRolloverTaskIds: nextIds });
+        }
+      },
+
+      acceptMyDayRollover: (today = todayISO()) => {
+        const pending = new Set(get().pendingRolloverTaskIds);
+        commit(
+          (d) => ({
+            ...d,
+            tasks:
+              pending.size > 0
+                ? d.tasks.map((item) =>
+                    pending.has(item.id) && !item.deletedAt && !item.completed
+                      ? { ...item, myDay: today, ...touch(d.deviceId) }
+                      : item,
+                  )
+                : d.tasks,
+            settings: {
+              ...d.settings,
+              myDayRolloverWatermark: today,
+            },
+          }),
+          true,
+        );
+        set({ pendingRolloverTaskIds: [] });
+      },
+
+      dismissMyDayRollover: (today = todayISO()) => {
+        commit(
+          (d) => ({
+            ...d,
+            settings: {
+              ...d.settings,
+              myDayRolloverWatermark: today,
+            },
+          }),
+          true,
+        );
+        set({ pendingRolloverTaskIds: [] });
       },
 
       setView: (view) => set({ view, selectedTaskId: null, query: "" }),
@@ -579,11 +695,13 @@ export function createTodoStore(adapter: PlatformAdapter) {
             : db.settings.addTasksOnTop
               ? Math.min(...existingOrders) - 1
               : Math.max(...existingOrders) + 1;
+        const resolvedMyDay =
+          typeof myDay === "string" ? myDay : myDay ? todayISO() : null;
         const task = createTask(db.deviceId, {
           listId,
           title: trimmed,
           dueDate,
-          myDay: myDay ? todayISO() : null,
+          myDay: resolvedMyDay,
           importance: importance ?? "normal",
           order,
         });
@@ -903,7 +1021,33 @@ export function createTodoStore(adapter: PlatformAdapter) {
         if (patch.language !== undefined) {
           setActiveLocale(resolveLocale(patch.language));
         }
-        commit((db) => ({ ...db, settings: { ...db.settings, ...patch } }), true);
+        const prevSettings = get().db.settings;
+        const nextPatch: Partial<Settings> = { ...patch };
+        if (
+          patch.myDayRollover &&
+          patch.myDayRollover !== "off" &&
+          prevSettings.myDayRollover === "off" &&
+          patch.myDayRolloverWatermark === undefined
+        ) {
+          const yesterday = yesterdayISO();
+          if (
+            !prevSettings.myDayRolloverWatermark ||
+            prevSettings.myDayRolloverWatermark < yesterday
+          ) {
+            nextPatch.myDayRolloverWatermark = yesterday;
+          }
+        }
+        commit(
+          (db) => ({ ...db, settings: { ...db.settings, ...nextPatch } }),
+          true,
+        );
+        if (
+          patch.myDayRollover !== undefined ||
+          patch.showDueTodayInMyDay !== undefined ||
+          patch.showOverdueInMyDay !== undefined
+        ) {
+          get().checkMyDayRollover();
+        }
       },
 
       updateProfile: (patch) => {
@@ -1202,6 +1346,9 @@ export function createTodoStore(adapter: PlatformAdapter) {
         setActiveLocale(resolveLocale(db.settings.language));
         set({ db });
         schedule(db, true);
+        if (get().ready) {
+          get().checkMyDayRollover();
+        }
       },
     };
   });

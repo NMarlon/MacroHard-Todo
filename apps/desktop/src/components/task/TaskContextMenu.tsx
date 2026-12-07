@@ -27,6 +27,7 @@ import {
   StarOffIcon,
   StarOutlineIcon,
   SunIcon,
+  SunriseIcon,
   TrashIcon,
 } from "../ui/icons";
 
@@ -125,7 +126,7 @@ export function TaskContextMenu({
   }, [onClose, task.id, task.title]);
 
   const menuWidth = 264;
-  const estHeight = task.dueDate ? 430 : 392;
+  const estHeight = task.dueDate ? 468 : 430;
   const left = Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8));
   const top = Math.max(8, Math.min(y, window.innerHeight - estHeight - 8));
   const flipLeft = left + menuWidth + 216 > window.innerWidth;
@@ -133,6 +134,7 @@ export function TaskContextMenu({
   const today = todayISO();
   const tomorrow = addDaysISO(today, 1);
   const inMyDay = task.myDay === today;
+  const inTomorrow = task.myDay === tomorrow;
   const isImportant = task.importance === "high";
 
   return createPortal(
@@ -157,6 +159,18 @@ export function TaskContextMenu({
         <SunIcon size={18} strokeWidth={1.4} />
         <span>{inMyDay ? t("task.removeFromMyDay") : t("task.addToMyDay")}</span>
         <span className="menu-hint">Ctrl+T</span>
+      </button>
+      <button
+        role="menuitem"
+        onClick={() => {
+          setMyDay(task.id, inTomorrow ? null : tomorrow);
+          onClose();
+        }}
+      >
+        <SunriseIcon size={18} strokeWidth={1.4} />
+        <span>
+          {inTomorrow ? t("task.removeFromTomorrow") : t("task.addToTomorrow")}
+        </span>
       </button>
 
       <button

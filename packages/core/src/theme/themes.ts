@@ -49,7 +49,14 @@ export function smartThemeKey(id: SmartViewId): string {
 
 export function smartTheme(db: DB, id: SmartViewId): ListTheme | undefined {
   const value = db.shared[smartThemeKey(id)]?.value;
-  return (value ?? undefined) as ListTheme | undefined;
+  if (value !== undefined && value !== null) {
+    return value as ListTheme;
+  }
+  if (id === "tomorrow") {
+    const fallback = db.shared[smartThemeKey("myday")]?.value;
+    return (fallback ?? undefined) as ListTheme | undefined;
+  }
+  return undefined;
 }
 
 export function myDayTheme(db: DB): ListTheme | undefined {

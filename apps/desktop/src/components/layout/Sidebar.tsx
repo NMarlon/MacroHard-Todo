@@ -26,6 +26,7 @@ import {
   type MessageKey,
   type TaskGroup,
   type TaskList,
+  type ToggleableSmartViewId,
 } from "@macrohard-todo/core";
 import {
   isSmartViewVisible,
@@ -59,17 +60,24 @@ import {
   SettingsIcon,
   StarOutlineIcon,
   SunIcon,
+  SunriseIcon,
   TrashIcon,
   UngroupIcon,
 } from "../ui/icons";
 import { GroupRow } from "./GroupRow";
 
 const SMART_ITEMS: readonly {
-  id: "important" | "planned" | "all" | "completed";
+  id: ToggleableSmartViewId;
   labelKey: MessageKey;
   Icon: typeof StarOutlineIcon;
   color: string;
 }[] = [
+  {
+    id: "tomorrow",
+    labelKey: "view.tomorrow",
+    Icon: SunriseIcon,
+    color: "var(--accent)",
+  },
   {
     id: "important",
     labelKey: "view.important",

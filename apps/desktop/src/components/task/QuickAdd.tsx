@@ -11,7 +11,7 @@ export function QuickAdd({
   dueToday,
 }: {
   listId?: string;
-  myDay?: boolean;
+  myDay?: boolean | string;
   important?: boolean;
   dueToday?: boolean;
 }) {

@@ -5,9 +5,21 @@ export type ID = string;
 /** 列表排序方式：我的顺序 / 重要 / 截止日期 / 已添加 / 字母顺序 */
 export type SortKey = "manual" | "importance" | "due" | "added" | "alpha";
 
-export const SMART_VIEWS = ["myday", "important", "planned", "all", "completed"] as const;
+export const SMART_VIEWS = [
+  "myday",
+  "tomorrow",
+  "important",
+  "planned",
+  "all",
+  "completed",
+] as const;
 export type SmartViewId = (typeof SMART_VIEWS)[number];
-export type ToggleableSmartViewId = "important" | "planned" | "all" | "completed";
+export type ToggleableSmartViewId =
+  | "tomorrow"
+  | "important"
+  | "planned"
+  | "all"
+  | "completed";
 
 /** 固定默认清单：不属于任何清单的新任务都进入这里 */
 export const DEFAULT_LIST_ID = "list_default";
@@ -234,6 +246,13 @@ export function isValidAppBadgeMode(value: unknown): value is AppBadgeMode {
   return value === "off" || value === "myday" || value === "overdue_and_today";
 }
 
+/** 「我的一天」未完成任务次日顺延策略（仅本地保存） */
+export type MyDayRolloverMode = "off" | "prompt" | "auto";
+
+export function isValidMyDayRolloverMode(value: unknown): value is MyDayRolloverMode {
+  return value === "off" || value === "prompt" || value === "auto";
+}
+
 export interface Settings {
   theme: "light" | "dark" | "system";
   /** 界面语言：system（跟随系统，非中文默认英文）| en | zh-CN */
@@ -279,6 +298,12 @@ export interface Settings {
   autoHideEmptySmartLists: boolean;
   /** 在「我的一天」中自动显示今天截止的任务 */
   showDueTodayInMyDay: boolean;
+  /** 在「我的一天」中自动显示已逾期的未完成任务 */
+  showOverdueInMyDay: boolean;
+  /** 「我的一天」未完成任务顺延策略：off | prompt | auto */
+  myDayRollover: MyDayRolloverMode;
+  /** 顺延水位线（YYYY-MM-DD，仅本地保存）：用于跨周末/休假顺延并防止反复提示或拉出陈旧任务 */
+  myDayRolloverWatermark?: string;
 }
 
 export interface DB {
@@ -401,6 +426,7 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmBeforeDelete: true,
   weekStartsOn: 1,
   smartListVisibility: {
+    tomorrow: false,
     important: true,
     planned: true,
     all: true,
@@ -408,6 +434,8 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   autoHideEmptySmartLists: false,
   showDueTodayInMyDay: true,
+  showOverdueInMyDay: false,
+  myDayRollover: "off",
 };
 
 export function nowMs(): number {

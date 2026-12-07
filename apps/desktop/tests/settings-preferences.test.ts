@@ -76,6 +76,7 @@ describe("normalizeDb settings backward compatibility", () => {
     const db = normalizeDb(partial);
     expect(db.settings.weekStartsOn).toBe(0);
     expect(db.settings.smartListVisibility).toEqual({
+      tomorrow: false,
       important: false,
       planned: true,
       all: true,
@@ -186,8 +187,16 @@ describe("confirmDelete", () => {
 describe("isSmartViewVisible", () => {
   it("遵守单独显隐开关、自动隐藏空列表与当前视图保护", () => {
     const db = createDB("dev");
-    const counts = { myday: 0, important: 0, planned: 2, all: 2, completed: 0 };
+    const counts = {
+      myday: 0,
+      tomorrow: 0,
+      important: 0,
+      planned: 2,
+      all: 2,
+      completed: 0,
+    };
 
+    expect(isSmartViewVisible(db, "tomorrow", counts)).toBe(false);
     expect(isSmartViewVisible(db, "important", counts)).toBe(true);
 
     const hiddenDb: DB = {

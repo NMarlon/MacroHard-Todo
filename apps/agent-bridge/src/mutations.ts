@@ -319,6 +319,7 @@ export function listGroups(db: DB): OperationResult<TaskGroup[]> {
 export function listTasks(db: DB, filters: TaskFilters = {}): OperationResult<Task[]> {
   const today = todayISO();
   const includeDueToday = db.settings.showDueTodayInMyDay !== false;
+  const includeOverdue = db.settings.showOverdueInMyDay === true;
   const mode = filters.filter ?? "all";
 
   let result = db.tasks.filter((task) => !task.deletedAt);
@@ -339,7 +340,9 @@ export function listTasks(db: DB, filters: TaskFilters = {}): OperationResult<Ta
         .filter(
           (task) =>
             !task.completed &&
-            (task.myDay === today || (includeDueToday && task.dueDate === today)),
+            (task.myDay === today ||
+              (includeDueToday && task.dueDate === today) ||
+              (includeOverdue && Boolean(task.dueDate && task.dueDate < today))),
         )
         .sort((a, b) => a.order - b.order);
       break;

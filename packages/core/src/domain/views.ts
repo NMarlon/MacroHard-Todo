@@ -7,6 +7,7 @@ import {
   displayListName,
   taskById,
   type DB,
+  type Settings,
   type SmartViewId,
   type SortKey,
   type Task,
@@ -14,7 +15,14 @@ import {
   type TaskList,
   type ToggleableSmartViewId,
 } from "./model";
-import { addDaysISO, dateToISO, isOverdue, isoToDate, todayISO } from "./dates";
+import {
+  addDaysISO,
+  dateToISO,
+  isOverdue,
+  isoToDate,
+  todayISO,
+  tomorrowISO,
+} from "./dates";
 
 export type View =
   | { type: "smart"; id: SmartViewId }
@@ -91,13 +99,71 @@ function compareBySort(a: Task, b: Task, sort: SortKey): number {
   }
 }
 
-/** 判断任务是否属于「我的一天」：手动加入今天，或开启“今天截止自动显示”且今天到期 */
+export interface MyDayOptions {
+  includeDueToday?: boolean;
+  includeOverdue?: boolean;
+}
+
+export function myDayOptionsFromSettings(
+  settings: Pick<Settings, "showDueTodayInMyDay" | "showOverdueInMyDay">,
+): MyDayOptions {
+  return {
+    includeDueToday: settings.showDueTodayInMyDay ?? true,
+    includeOverdue: settings.showOverdueInMyDay ?? false,
+  };
+}
+
+/** 判断任务是否属于「我的一天」：手动加入今天、今天到期（可选）或未完成已逾期（可选） */
 export function isTaskInMyDay(
   task: Task,
   today = todayISO(),
-  includeDueToday = true,
+  options: boolean | MyDayOptions = true,
 ): boolean {
-  return task.myDay === today || (includeDueToday && task.dueDate === today);
+  const includeDueToday =
+    typeof options === "boolean" ? options : (options.includeDueToday ?? true);
+  const includeOverdue =
+    typeof options === "boolean" ? false : (options.includeOverdue ?? false);
+  if (task.myDay === today) return true;
+  if (includeDueToday && task.dueDate === today) return true;
+  if (
+    includeOverdue &&
+    !task.completed &&
+    Boolean(task.dueDate && task.dueDate < today)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** 判断任务是否属于「明天」规划视图：手动加入明天，或开启“今天到期自动显示”且明天到期 */
+export function isTaskInTomorrow(
+  task: Task,
+  tomorrow = tomorrowISO(),
+  includeDueTomorrow = true,
+): boolean {
+  return task.myDay === tomorrow || (includeDueTomorrow && task.dueDate === tomorrow);
+}
+
+/** 返回满足顺延条件的历史未完成 My Day 任务（支持跨周末/休假 + 水位线保护） */
+export function eligibleMyDayRolloverTasks(
+  db: DB,
+  today = todayISO(),
+): Task[] {
+  const mode = db.settings.myDayRollover ?? "off";
+  if (mode === "off") return [];
+  const watermark = db.settings.myDayRolloverWatermark;
+  if (watermark && watermark >= today) return [];
+  const myDayOpts = myDayOptionsFromSettings(db.settings);
+  return activeTasks(db)
+    .filter(
+      (t) =>
+        !t.completed &&
+        Boolean(t.myDay) &&
+        t.myDay! < today &&
+        (!watermark || t.myDay! >= watermark) &&
+        !isTaskInMyDay(t, today, myDayOpts),
+    )
+    .sort((a, b) => a.order - b.order);
 }
 
 /** 侧栏智能列表是否显示（兼顾逐项开关与“自动隐藏空列表”，当前激活视图保持可见） */
@@ -125,9 +191,16 @@ export function tasksForView(db: DB, view: View): Task[] {
   switch (view.id) {
     case "myday": {
       const today = todayISO();
-      const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
+      const myDayOpts = myDayOptionsFromSettings(db.settings);
       return all
-        .filter((t) => !t.completed && isTaskInMyDay(t, today, includeDueToday))
+        .filter((t) => !t.completed && isTaskInMyDay(t, today, myDayOpts))
+        .sort((a, b) => a.order - b.order);
+    }
+    case "tomorrow": {
+      const tomorrow = tomorrowISO();
+      const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
+      return all
+        .filter((t) => !t.completed && isTaskInTomorrow(t, tomorrow, includeDueTomorrow))
         .sort((a, b) => a.order - b.order);
     }
     case "important":
@@ -328,6 +401,7 @@ export function sectionsForView(
 export function defaultCollapsedSections(viewKey: string): string[] {
   return viewKey.startsWith("list:") ||
     viewKey === "smart:myday" ||
+    viewKey === "smart:tomorrow" ||
     viewKey === "smart:important"
     ? ["completed"]
     : [];
@@ -344,9 +418,16 @@ export function completedTasksForView(db: DB, view: View): Task[] {
   switch (view.id) {
     case "myday": {
       const today = todayISO();
-      const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
+      const myDayOpts = myDayOptionsFromSettings(db.settings);
       return all
-        .filter((t) => t.completed && isTaskInMyDay(t, today, includeDueToday))
+        .filter((t) => t.completed && isTaskInMyDay(t, today, myDayOpts))
+        .sort(byCompletedAtDesc);
+    }
+    case "tomorrow": {
+      const tomorrow = tomorrowISO();
+      const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
+      return all
+        .filter((t) => t.completed && isTaskInTomorrow(t, tomorrow, includeDueTomorrow))
         .sort(byCompletedAtDesc);
     }
     case "important":
@@ -364,10 +445,15 @@ export function completedTasksForView(db: DB, view: View): Task[] {
 export function smartCounts(db: DB): Record<SmartViewId, number> {
   const all = activeTasks(db);
   const today = todayISO();
-  const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
+  const tomorrow = tomorrowISO(today);
+  const myDayOpts = myDayOptionsFromSettings(db.settings);
+  const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
   return {
-    myday: all.filter((t) => !t.completed && isTaskInMyDay(t, today, includeDueToday))
+    myday: all.filter((t) => !t.completed && isTaskInMyDay(t, today, myDayOpts))
       .length,
+    tomorrow: all.filter(
+      (t) => !t.completed && isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
+    ).length,
     important: all.filter((t) => !t.completed && t.importance === "high").length,
     planned: all.filter((t) => !t.completed && (t.dueDate || t.reminderAt)).length,
     all: all.filter((t) => !t.completed).length,
@@ -480,12 +566,12 @@ export function moveGroupId(
 /** 我的一天建议：昨天未完成 + 今天到期，排除已在 My Day 中的任务 */
 export function myDaySuggestions(db: DB): Task[] {
   const today = todayISO();
-  const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
+  const myDayOpts = myDayOptionsFromSettings(db.settings);
   return activeTasks(db)
     .filter(
       (t) =>
         !t.completed &&
-        !isTaskInMyDay(t, today, includeDueToday) &&
+        !isTaskInMyDay(t, today, myDayOpts) &&
         (t.dueDate === today || isOverdue(t.dueDate, t.dueTime)),
     )
     .sort((a, b) => compareDueDate(a, b) || a.order - b.order);
@@ -503,6 +589,8 @@ export function headerInfo(
   switch (view.id) {
     case "myday":
       return { title: t("view.myday", undefined, locale), subtitle: todayISO() };
+    case "tomorrow":
+      return { title: t("view.tomorrow", undefined, locale), subtitle: tomorrowISO() };
     case "important":
       return { title: t("view.important", undefined, locale) };
     case "planned":
@@ -529,9 +617,9 @@ export interface SuggestionGroup {
 /** 「我的一天」右侧建议：按逾期、今天、稍后、最近添加、其他分组 */
 export function myDaySuggestionGroups(db: DB, locale?: Locale): SuggestionGroup[] {
   const today = todayISO();
-  const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
+  const myDayOpts = myDayOptionsFromSettings(db.settings);
   const all = activeTasks(db).filter(
-    (t) => !t.completed && !isTaskInMyDay(t, today, includeDueToday),
+    (t) => !t.completed && !isTaskInMyDay(t, today, myDayOpts),
   );
   const used = new Set<string>();
 

@@ -8,6 +8,7 @@ export {
   Search as SearchIcon,
   Settings as SettingsIcon,
   Sun as SunIcon,
+  Sunrise as SunriseIcon,
   Star as StarOutlineIcon,
   StarOff as StarOffIcon,
   Circle as CircleIcon,

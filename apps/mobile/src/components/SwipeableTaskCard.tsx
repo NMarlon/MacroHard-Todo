@@ -15,6 +15,7 @@ import {
   Repeat,
   Star,
   Sun,
+  Sunrise,
   Trash2,
 } from "lucide-react-native";
 import {
@@ -22,6 +23,7 @@ import {
   isOverdue,
   isTaskInMyDay,
   todayISO,
+  tomorrowISO,
   type Task,
 } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
@@ -35,6 +37,7 @@ interface SwipeableTaskCardProps {
   showListName?: boolean;
   showMyDay?: boolean;
   includeDueToday?: boolean;
+  includeOverdue?: boolean;
   onPress: (task: Task) => void;
   onLongPress?: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
@@ -52,6 +55,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   showListName,
   showMyDay = true,
   includeDueToday = true,
+  includeOverdue = false,
   onPress,
   onLongPress,
   onToggleComplete,
@@ -91,7 +95,12 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   const overdue = !task.completed && pastDue;
   const recurringOverdue = overdue && Boolean(task.recurrence);
   const manuallyInMyDay = task.myDay === today;
-  const inMyDay = isTaskInMyDay(task, today, includeDueToday);
+  const inMyDay = isTaskInMyDay(task, today, {
+    includeDueToday,
+    includeOverdue,
+  });
+  const tomorrow = tomorrowISO(today);
+  const inTomorrow = task.myDay === tomorrow;
 
   const handlePress = useCallback(() => onPress(task), [onPress, task]);
   const handleLongPress = useMemo(
@@ -202,6 +211,18 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
           <Sun size={12} color={palette.textSecondary} />
           <Text style={[styles.metaText, { color: palette.textSecondary }]}>
             {t("view.myday")}
+          </Text>
+        </View>
+      ),
+    });
+  } else if (showMyDay && inTomorrow) {
+    metaItems.push({
+      key: "tomorrow",
+      node: (
+        <View style={styles.metaChip}>
+          <Sunrise size={12} color={palette.textSecondary} />
+          <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+            {t("view.tomorrow")}
           </Text>
         </View>
       ),

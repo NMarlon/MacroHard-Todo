@@ -5,7 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Task } from "@macrohard-todo/core";
-import { dateToISO, dueDateLabel, todayISO } from "@macrohard-todo/core";
+import { dateToISO, dueDateLabel, todayISO, tomorrowISO } from "@macrohard-todo/core";
 import { stepProgress } from "@macrohard-todo/core";
 import { useI18n } from "../../hooks/useI18n";
 import {
@@ -18,6 +18,7 @@ import {
   StarFilledIcon,
   StarOutlineIcon,
   SunIcon,
+  SunriseIcon,
 } from "../ui/icons";
 
 export interface TaskRowProps {
@@ -51,6 +52,7 @@ export function TaskRow({
 }: TaskRowProps) {
   const { locale, t } = useI18n();
   const today = todayISO();
+  const tomorrow = tomorrowISO(today);
   const { done, total } = stepProgress(task);
   const overdue = !task.completed && Boolean(task.dueDate && task.dueDate < today);
   const dueToday = !task.completed && task.dueDate === today;
@@ -66,6 +68,16 @@ export function TaskRow({
         <span className="meta" title={t("view.myday")}>
           <SunIcon strokeWidth={1.6} />
           {t("view.myday")}
+        </span>
+      ),
+    });
+  } else if (!hideMyDay && task.myDay === tomorrow) {
+    meta.push({
+      key: "tomorrow",
+      node: (
+        <span className="meta" title={t("view.tomorrow")}>
+          <SunriseIcon strokeWidth={1.6} />
+          {t("view.tomorrow")}
         </span>
       ),
     });

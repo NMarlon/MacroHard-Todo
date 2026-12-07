@@ -29,8 +29,10 @@ import {
   DEFAULT_LIST_ID,
   displayListName,
   formatDateHeader,
+  isoToDate,
   presetTone,
   THEME_COLORS,
+  tomorrowISO,
   type ListTheme,
   type MessageKey,
   type Task,
@@ -71,10 +73,12 @@ import {
   MoreIcon,
   StarOutlineIcon,
   SunIcon,
+  SunriseIcon,
 } from "../ui/icons";
 
 const SMART_TITLE_ICONS = {
   myday: SunIcon,
+  tomorrow: SunriseIcon,
   important: StarOutlineIcon,
   planned: CalendarIcon,
   all: AllIcon,
@@ -91,7 +95,11 @@ export function MainPane({
   const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const view = useStore((s) => s.view);
+  const setView = useStore((s) => s.setView);
   const query = useStore((s) => s.query);
+  const pendingRolloverTaskIds = useStore((s) => s.pendingRolloverTaskIds);
+  const acceptMyDayRollover = useStore((s) => s.acceptMyDayRollover);
+  const dismissMyDayRollover = useStore((s) => s.dismissMyDayRollover);
   const selectedTaskId = useStore((s) => s.selectedTaskId);
   const selectTask = useStore((s) => s.selectTask);
   const toggleComplete = useStore((s) => s.toggleComplete);
@@ -150,6 +158,7 @@ export function MainPane({
   );
   const info = headerInfo(db, view, locale);
   const isMyDay = view.type === "smart" && view.id === "myday";
+  const isTomorrow = view.type === "smart" && view.id === "tomorrow";
   const SmartTitleIcon =
     view.type === "smart" ? SMART_TITLE_ICONS[view.id] : null;
 
@@ -195,13 +204,17 @@ export function MainPane({
     reorderTasks(view.id, next);
   };
 
-  const subtitle = isMyDay ? formatDateHeader(new Date(), locale) : "";
+  const subtitle = isMyDay
+    ? formatDateHeader(new Date(), locale)
+    : isTomorrow
+      ? formatDateHeader(isoToDate(tomorrowISO()), locale)
+      : "";
 
   const rowProps = (task: Task, withListName = view.type === "smart") => ({
     task,
     selected: task.id === selectedTaskId,
     listName: withListName ? listNames.get(task.listId) : undefined,
-    hideMyDay: isMyDay,
+    hideMyDay: isMyDay || isTomorrow,
     onSelect: () => {
       setSkipSuggestAnim(false);
       setSuggestOpen(false);
@@ -299,6 +312,32 @@ export function MainPane({
 
   const actions = (
     <>
+      {isMyDay || isTomorrow ? (
+        <div
+          className="myday-day-switch"
+          role="tablist"
+          aria-label={t("view.myday")}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isMyDay}
+            className={`myday-day-tab ${isMyDay ? "active" : ""}`}
+            onClick={() => setView({ type: "smart", id: "myday" })}
+          >
+            {t("section.today")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isTomorrow}
+            className={`myday-day-tab ${isTomorrow ? "active" : ""}`}
+            onClick={() => setView({ type: "smart", id: "tomorrow" })}
+          >
+            {t("view.tomorrow")}
+          </button>
+        </div>
+      ) : null}
       {isMyDay ? (
         <button
           className={`icon-btn ${suggestVisible ? "active" : ""}`}
@@ -461,6 +500,31 @@ export function MainPane({
           if (taskMenu) setTaskMenu(null);
         }}
       >
+        {isMyDay && pendingRolloverTaskIds.length > 0 ? (
+          <div className="rollover-banner" role="status">
+            <span className="rollover-banner-text">
+              {t("task.rolloverPrompt", {
+                count: pendingRolloverTaskIds.length,
+              })}
+            </span>
+            <div className="rollover-banner-actions">
+              <button
+                type="button"
+                className="rollover-btn primary"
+                onClick={() => acceptMyDayRollover()}
+              >
+                {t("task.rolloverAccept")}
+              </button>
+              <button
+                type="button"
+                className="rollover-btn"
+                onClick={() => dismissMyDayRollover()}
+              >
+                {t("task.rolloverDismiss")}
+              </button>
+            </div>
+          </div>
+        ) : null}
         {groupedView ? (
           sections.map((section) => {
             const isCollapsed = collapsed.includes(section.key);
@@ -538,7 +602,11 @@ export function MainPane({
       {!(view.type === "smart" && view.id === "completed") ? (
         <QuickAdd
           listId={targetListId}
-          myDay={view.type === "smart" && view.id === "myday"}
+          myDay={
+            isTomorrow
+              ? tomorrowISO()
+              : isMyDay
+          }
           important={view.type === "smart" && view.id === "important"}
           dueToday={view.type === "smart" && view.id === "planned"}
         />
@@ -697,6 +765,8 @@ function emptyTitleKey(id: string): MessageKey {
   switch (id) {
     case "myday":
       return "empty.mydayTitle";
+    case "tomorrow":
+      return "task.emptyTomorrowTitle";
     case "important":
       return "empty.importantTitle";
     case "planned":
@@ -714,6 +784,8 @@ function emptyHintKey(id: string): MessageKey {
   switch (id) {
     case "myday":
       return "empty.mydayHint";
+    case "tomorrow":
+      return "task.emptyTomorrowDesc";
     case "important":
       return "task.emptyImportant";
     case "planned":

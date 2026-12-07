@@ -313,6 +313,23 @@ export default function App() {
     };
   }, [ready]);
 
+  // 跨天或窗口恢复可见时检查「我的一天」未完成顺延（不依赖 db，避免写回循环）
+  useEffect(() => {
+    if (!ready) return;
+    const checkRollover = () => {
+      useStore.getState().checkMyDayRollover();
+    };
+    const onVis = () => {
+      if (document.visibilityState === "visible") checkRollover();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    const rolloverTimer = setInterval(checkRollover, 60 * 1000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      clearInterval(rolloverTimer);
+    };
+  }, [ready]);
+
   // 同步任务栏 / Dock / 托盘应用角标计数
   useEffect(() => {
     if (!ready) return;
@@ -322,12 +339,15 @@ export default function App() {
     };
     syncBadge();
     const midnightTimer = setInterval(syncBadge, 60 * 1000);
-    return () => clearInterval(midnightTimer);
+    return () => {
+      clearInterval(midnightTimer);
+    };
   }, [
     ready,
     db.tasks,
     db.settings.appBadgeMode,
     db.settings.showDueTodayInMyDay,
+    db.settings.showOverdueInMyDay,
   ]);
 
   // 定时自动同步

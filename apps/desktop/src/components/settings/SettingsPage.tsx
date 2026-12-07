@@ -12,6 +12,7 @@ import {
   type AppBadgeMode,
   type LanguageSetting,
   type MessageKey,
+  type MyDayRolloverMode,
   type ToggleableSmartViewId,
   type WeekStartsOnSetting,
 } from "@macrohard-todo/core";
@@ -41,6 +42,7 @@ import {
   SparklesIcon,
   StarFilledIcon,
   StarOutlineIcon,
+  SunriseIcon,
   UploadIcon,
 } from "../ui/icons";
 
@@ -55,6 +57,12 @@ const SMART_LIST_SETTINGS: {
   Icon: typeof StarOutlineIcon;
   color: string;
 }[] = [
+  {
+    id: "tomorrow",
+    labelKey: "view.tomorrow",
+    Icon: SunriseIcon,
+    color: "var(--accent)",
+  },
   {
     id: "important",
     labelKey: "view.important",
@@ -552,6 +560,35 @@ export function SettingsPage() {
                   updateSettings({ showDueTodayInMyDay: checked })
                 }
               />
+              <SettingToggleItem
+                label={t("settings.showOverdueInMyDay")}
+                checked={settings.showOverdueInMyDay}
+                onChange={(checked) =>
+                  updateSettings({ showOverdueInMyDay: checked })
+                }
+              />
+              <div className="settings-item">
+                <label className="settings-item-label" htmlFor="myday-rollover-select">
+                  {t("settings.myDayRollover")}
+                </label>
+                <select
+                  id="myday-rollover-select"
+                  className="settings-select"
+                  value={settings.myDayRollover}
+                  onChange={(e) =>
+                    updateSettings({
+                      myDayRollover: e.target.value as MyDayRolloverMode,
+                    })
+                  }
+                >
+                  <option value="off">{t("settings.myDayRolloverOff")}</option>
+                  <option value="prompt">{t("settings.myDayRolloverPrompt")}</option>
+                  <option value="auto">{t("settings.myDayRolloverAuto")}</option>
+                </select>
+                <div className="settings-item-hint">
+                  {t("settings.myDayRolloverHint")}
+                </div>
+              </div>
             </div>
           </section>
 
