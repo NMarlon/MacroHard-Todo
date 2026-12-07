@@ -30,6 +30,7 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - Design tokens in `styles.css`; no hard-coded hex values in components (data-driven colors excepted).
 - New user-facing strings MUST be localized in both `packages/core/src/i18n/zh-CN.ts` and `en.ts` (and `crate::msg(zh, en)` in Rust); code and comments in English or Chinese matching the file (see [i18n.md](./i18n.md)).
 - Optional desktop OS integrations during Tauri `.setup()` (global shortcuts, system tray, titlebar theming) MUST degrade gracefully via `logging::warn` / `log_startup_issue` (writes to rotating `%APPDATA%\com.macrohardtodo.app\logs\app.log`) instead of bubbling `?` errors; only intercept `CloseRequested` to hide-to-tray when `tray_by_id("main-tray").is_some()`.
+- Tauri 2 multi-window creation/management commands (`WebviewWindowBuilder::new(...).build()`, `close`, option updates) MUST be declared `async fn` — running them synchronously blocks Windows WebView2's COM STA thread and leaves the newly created window permanently blank. Secondary windows (e.g. `"widget"`) MUST follow the single-writer pattern: `"main"` remains the sole writer to `todo-data.json` and broadcasts state via events (`widget:state`), while secondary windows emit intent events (`widget:action`) back to `"main"`.
 - Structured logging MUST go through `@macrohard-todo/core` (`createLogger`), Rust `logging::{info,warn,error}`, or `apps/agent-bridge/src/logger.ts` (`stderr`-only) — see [logging.md](./logging.md).
 
 ---
@@ -45,6 +46,7 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - Removing the fixed bottom `QuickAdd` or showing it on the Completed page.
 - Adding explanatory/footnote hint paragraphs under settings items, toggles, or option lists (e.g. `styles.hint` captions below selection cards); keep labels and option names self-explanatory.
 - Propagating `?` errors from optional OS hooks inside Tauri `.setup()` (`apps/desktop/src-tauri/src/lib.rs`): Windows Release builds use `windows_subsystem = "windows"`, so any `.setup()` error silently flashes the main window and terminates with no UI/console error (e.g., when another app like QQ already holds `Ctrl+Alt+T`).
+- Creating or managing secondary Tauri windows inside synchronous `#[tauri::command] fn` handlers (deadlocks Windows WebView2 STA thread and causes blank windows) or calling `save_db` from secondary windows (causes multi-window write races).
 - Logging raw credentials, tokens, or unredacted URLs, using raw `console.*` in core/bridge production paths, or writing any diagnostic log to `stdout` in `apps/agent-bridge` (breaks MCP stdio framing; see [logging.md](./logging.md)).
 - Swallowing persistence, corrupt-file recovery, or backup failures with empty `.catch(() => {})`.
 

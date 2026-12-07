@@ -5344,3 +5344,448 @@ button.detail-row:hover {
     padding: 6px 14px 10px;
   }
 }
+
+/* Desktop Floating Widget Window */
+html[data-window="widget"],
+html[data-window="widget"] body,
+html[data-window="widget"] #root {
+  background: transparent !important;
+  height: 100%;
+  overflow: hidden;
+}
+
+.widget-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid rgba(120, 128, 140, 0.28);
+  background: rgba(255, 255, 255, var(--widget-opacity, 0.9));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--text);
+  overflow: hidden;
+  user-select: none;
+  transition: border-color 160ms ease, background-color 120ms ease;
+}
+
+:root[data-theme="dark"] .widget-shell {
+  background: rgba(30, 32, 36, var(--widget-opacity, 0.9));
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.widget-shell.ultra-transparent {
+  border-color: transparent;
+}
+
+.widget-shell.ultra-transparent:hover,
+.widget-shell.ultra-transparent:focus-within,
+.widget-shell.ultra-transparent.controls-pinned {
+  border-color: rgba(128, 128, 128, 0.26);
+}
+
+.widget-shell.fully-transparent {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.widget-shell.ultra-transparent .widget-header,
+.widget-shell.ultra-transparent .widget-add-bar,
+.widget-shell.ultra-transparent .widget-cal-section {
+  border-color: transparent;
+}
+
+.widget-shell.ultra-transparent .widget-task-row {
+  background: rgba(128, 128, 128, 0.06);
+}
+
+.widget-shell.ultra-transparent .widget-task-row:hover {
+  background: rgba(128, 128, 128, 0.18);
+}
+
+:root[data-theme="dark"] .widget-shell.ultra-transparent {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+:root[data-theme="light"] .widget-shell.ultra-transparent {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
+}
+
+.widget-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  cursor: move;
+}
+
+.widget-shell.locked .widget-header {
+  cursor: default;
+}
+
+.widget-cal-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 2px 4px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-view-select {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.widget-view-select:hover {
+  background: var(--hover);
+}
+
+.widget-view-select option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.widget-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.widget-shell:hover .widget-actions,
+.widget-shell:focus-within .widget-actions,
+.widget-shell.controls-pinned .widget-actions {
+  opacity: 1;
+}
+
+.widget-cal-section {
+  padding: 6px 8px 4px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.widget-cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.widget-cal-nav-btn,
+.widget-cal-today-btn {
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  height: 22px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.widget-cal-nav-btn {
+  width: 22px;
+  padding: 0;
+}
+
+.widget-cal-nav-btn:hover,
+.widget-cal-today-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.widget-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.widget-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.widget-cal-cell {
+  position: relative;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 11.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 100ms ease;
+}
+
+.widget-cal-cell:hover {
+  background: var(--hover);
+}
+
+.widget-cal-cell.outside {
+  color: var(--text-muted);
+  opacity: 0.52;
+}
+
+.widget-cal-cell.today .widget-cal-day-num {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.widget-cal-cell.selected {
+  background: var(--accent);
+  color: #fff;
+}
+
+.widget-cal-cell.selected .widget-cal-day-num {
+  color: #fff;
+  font-weight: 600;
+}
+
+.widget-cal-cn-dot {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  font-size: 8px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.widget-cal-cn-dot.holiday {
+  color: #107c10;
+}
+
+.widget-cal-cn-dot.makeup {
+  color: #d13438;
+}
+
+.widget-cal-cell.selected .widget-cal-cn-dot {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.widget-cal-task-dot {
+  position: absolute;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.widget-cal-task-dot.overdue {
+  background: #d13438;
+}
+
+.widget-cal-cell.selected .widget-cal-task-dot {
+  background: #fff;
+}
+
+.widget-cal-day-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 4px 2px 1px;
+}
+
+.widget-cal-day-count {
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.16);
+}
+
+.widget-icon-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.widget-icon-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.widget-icon-btn.active {
+  color: var(--accent);
+  background: rgba(37, 100, 207, 0.12);
+}
+
+.widget-opacity-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.widget-opacity-label {
+  white-space: nowrap;
+}
+
+.widget-opacity-bar input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.widget-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.widget-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  padding: 24px 8px;
+}
+
+.widget-task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: rgba(128, 128, 128, 0.08);
+  cursor: pointer;
+  transition: background 100ms ease;
+}
+
+.widget-task-row:hover {
+  background: rgba(128, 128, 128, 0.16);
+}
+
+.widget-check-btn {
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-muted);
+  background: transparent;
+  color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+}
+
+.widget-check-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.widget-task-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.widget-task-title {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.widget-task-due {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.widget-task-due.overdue {
+  color: #d13438;
+}
+
+.widget-star-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.widget-star-btn.active,
+.widget-star-btn:hover {
+  color: var(--accent);
+}
+
+.widget-add-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.widget-add-icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.widget-add-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+
+.widget-add-input::placeholder {
+  color: var(--text-muted);
+}

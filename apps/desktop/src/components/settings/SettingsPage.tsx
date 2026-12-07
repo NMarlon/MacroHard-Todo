@@ -7,9 +7,11 @@ import { useI18n } from "../../hooks/useI18n";
 import {
   getAgentBridgeReadiness,
   getWeekStartOptions,
+  normalizeDesktopWidgetSettings,
   profileDisplay,
   resolveProfile,
   type AppBadgeMode,
+  type DesktopWidgetPinMode,
   type LanguageSetting,
   type MessageKey,
   type MyDayRolloverMode,
@@ -460,6 +462,77 @@ export function SettingsPage() {
               checked={autostart}
               onChange={(checked) => void toggleAutostart(checked)}
             />
+            {(() => {
+              const widgetPrefs = normalizeDesktopWidgetSettings(
+                settings.desktopWidget,
+              );
+              const updateWidgetPrefs = (
+                patch: Partial<typeof widgetPrefs>,
+              ) => {
+                const next = normalizeDesktopWidgetSettings({
+                  ...widgetPrefs,
+                  ...patch,
+                });
+                updateSettings({ desktopWidget: next });
+                if (patch.enabled === true) {
+                  void api.openWidgetWindow(next).catch(() => {});
+                } else if (patch.enabled === false) {
+                  void api.closeWidgetWindow().catch(() => {});
+                } else if (
+                  next.enabled &&
+                  (patch.pinMode !== undefined || patch.locked !== undefined)
+                ) {
+                  void api
+                    .setWidgetWindowOptions({
+                      pinMode: next.pinMode,
+                      locked: next.locked,
+                    })
+                    .catch(() => {});
+                }
+              };
+              return (
+                <>
+                  <SettingToggleItem
+                    label={t("settings.desktopWidget")}
+                    checked={widgetPrefs.enabled}
+                    onChange={(checked) =>
+                      updateWidgetPrefs({ enabled: checked })
+                    }
+                  />
+                  {widgetPrefs.enabled ? (
+                    <div className="settings-item">
+                      <label
+                        className="settings-item-label"
+                        htmlFor="widget-pin-select"
+                      >
+                        {t("widget.title")}
+                      </label>
+                      <select
+                        id="widget-pin-select"
+                        className="settings-select"
+                        value={widgetPrefs.pinMode}
+                        onChange={(e) =>
+                          updateWidgetPrefs({
+                            pinMode: e.target.value as DesktopWidgetPinMode,
+                          })
+                        }
+                      >
+                        <option value="normal">
+                          {t("widget.pinNormal")}
+                        </option>
+                        <option value="top">{t("widget.pinTop")}</option>
+                        <option value="bottom">
+                          {t("widget.pinBottom")}
+                        </option>
+                      </select>
+                      <div className="settings-item-hint">
+                        {t("settings.desktopWidgetHint")}
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              );
+            })()}
             <div className="settings-item">
               <label className="settings-item-label" htmlFor="week-start-select">
                 {t("weekStart.label")}

@@ -5,10 +5,11 @@ mod secret;
 mod storage;
 mod sync;
 
+use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 static IS_ZH: AtomicBool = AtomicBool::new(false);
@@ -113,15 +114,241 @@ fn detect_os_locale() -> Option<String> {
 struct TrayMenuItems {
     open: MenuItem<tauri::Wry>,
     quick: MenuItem<tauri::Wry>,
+    widget: MenuItem<tauri::Wry>,
     quit: MenuItem<tauri::Wry>,
 }
 
-fn tray_labels(zh: bool) -> (&'static str, &'static str, &'static str) {
+fn tray_labels(zh: bool) -> (&'static str, &'static str, &'static str, &'static str) {
     if zh {
-        ("打开主界面", "快速添加", "退出")
+        ("打开主界面", "快速添加", "桌面小组件", "退出")
     } else {
-        ("Open MacroHard Todo", "Quick Add", "Quit")
+        ("Open MacroHard Todo", "Quick Add", "Desktop Widget", "Quit")
     }
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct WidgetWindowOptions {
+    x: Option<f64>,
+    y: Option<f64>,
+    width: Option<f64>,
+    height: Option<f64>,
+    pin_mode: Option<String>,
+    locked: Option<bool>,
+    opacity: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WidgetBoundsPayload {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+fn sanitize_widget_size(width: Option<f64>, height: Option<f64>) -> (f64, f64) {
+    let w = width
+        .filter(|v| v.is_finite())
+        .unwrap_or(320.0)
+        .clamp(260.0, 800.0);
+    let h = height
+        .filter(|v| v.is_finite())
+        .unwrap_or(440.0)
+        .clamp(260.0, 1000.0);
+    (w, h)
+}
+
+#[cfg(windows)]
+fn apply_windows_desktop_pin(window: &tauri::WebviewWindow, pin_to_desktop: bool) {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+
+    const GWL_EXSTYLE: i32 = -20;
+    const GWLP_HWNDPARENT: i32 = -8;
+    const WS_EX_TOOLWINDOW: isize = 0x0000_0080;
+    const WS_EX_APPWINDOW: isize = 0x0004_0000;
+    const HWND_BOTTOM: isize = 1;
+    const HWND_NOTOPMOST: isize = -2;
+    const SWP_NOSIZE: u32 = 0x0001;
+    const SWP_NOMOVE: u32 = 0x0002;
+    const SWP_NOACTIVATE: u32 = 0x0010;
+    const SWP_FRAMECHANGED: u32 = 0x0020;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn FindWindowW(lp_class_name: *const u16, lp_window_name: *const u16) -> isize;
+        fn FindWindowExW(
+            hwnd_parent: isize,
+            hwnd_child_after: isize,
+            lpsz_class: *const u16,
+            lpsz_window: *const u16,
+        ) -> isize;
+        fn GetWindowLongPtrW(hwnd: isize, n_index: i32) -> isize;
+        fn SetWindowLongPtrW(hwnd: isize, n_index: i32, dw_new_long: isize) -> isize;
+        fn SetWindowPos(
+            hwnd: isize,
+            hwnd_insert_after: isize,
+            x: i32,
+            y: i32,
+            cx: i32,
+            cy: i32,
+            u_flags: u32,
+        ) -> i32;
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        OsStr::new(s).encode_wide().chain(Some(0)).collect()
+    }
+
+    let Ok(raw_hwnd) = window.hwnd() else {
+        return;
+    };
+    let hwnd = raw_hwnd.0 as isize;
+
+    unsafe {
+        // 标记为工具窗：始终不出现在 Alt+Tab 与任务栏中
+        let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let next_ex = (ex_style | WS_EX_TOOLWINDOW) & !WS_EX_APPWINDOW;
+        if next_ex != ex_style {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next_ex);
+        }
+
+        if pin_to_desktop {
+            // 寻找承载 SHELLDLL_DefView 的桌面宿主（兼容 Win10 WorkerW 与 Win11 24H2 Progman）
+            let progman_cls = wide("Progman");
+            let defview_cls = wide("SHELLDLL_DefView");
+            let worker_cls = wide("WorkerW");
+            let progman = FindWindowW(progman_cls.as_ptr(), std::ptr::null());
+            let mut desktop_owner = progman;
+
+            if progman != 0
+                && FindWindowExW(progman, 0, defview_cls.as_ptr(), std::ptr::null()) == 0
+            {
+                let mut worker = FindWindowExW(0, 0, worker_cls.as_ptr(), std::ptr::null());
+                while worker != 0 {
+                    if FindWindowExW(worker, 0, defview_cls.as_ptr(), std::ptr::null()) != 0 {
+                        desktop_owner = worker;
+                        break;
+                    }
+                    worker = FindWindowExW(0, worker, worker_cls.as_ptr(), std::ptr::null());
+                }
+            }
+
+            if desktop_owner != 0 {
+                SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, desktop_owner);
+            }
+            SetWindowPos(
+                hwnd,
+                HWND_BOTTOM,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        } else {
+            SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, 0);
+            SetWindowPos(
+                hwnd,
+                HWND_NOTOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
+    }
+}
+
+fn apply_widget_options(window: &tauri::WebviewWindow, opts: &WidgetWindowOptions) {
+    if let Some(pin) = opts.pin_mode.as_deref() {
+        let on_top = pin == "top";
+        let on_bottom = pin == "bottom";
+        #[cfg(windows)]
+        apply_windows_desktop_pin(window, on_bottom);
+        let _ = window.set_always_on_top(on_top);
+        let _ = window.set_always_on_bottom(on_bottom);
+    }
+    if let Some(locked) = opts.locked {
+        let _ = window.set_resizable(!locked);
+    }
+    if let Some(opacity) = opts.opacity.filter(|v| v.is_finite()) {
+        let _ = window.set_shadow(opacity >= 0.25);
+    }
+}
+
+#[tauri::command]
+async fn open_widget_window(
+    app: tauri::AppHandle,
+    options: Option<WidgetWindowOptions>,
+) -> Result<(), String> {
+    let opts = options.unwrap_or_default();
+    if let Some(existing) = app.get_webview_window("widget") {
+        apply_widget_options(&existing, &opts);
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        return Ok(());
+    }
+
+    let (w, h) = sanitize_widget_size(opts.width, opts.height);
+    let pin = opts.pin_mode.as_deref().unwrap_or("normal");
+    let locked = opts.locked.unwrap_or(false);
+    let show_shadow = opts.opacity.filter(|v| v.is_finite()).unwrap_or(0.9) >= 0.25;
+
+    let mut builder = WebviewWindowBuilder::new(
+        &app,
+        "widget",
+        WebviewUrl::App("index.html?window=widget".into()),
+    )
+    .title("MacroHard Todo Widget")
+    .inner_size(w, h)
+    .min_inner_size(260.0, 260.0)
+    .decorations(false)
+    .transparent(true)
+    .skip_taskbar(true)
+    .resizable(!locked)
+    .always_on_top(pin == "top")
+    .always_on_bottom(pin == "bottom")
+    .shadow(show_shadow);
+
+    if let (Some(x), Some(y)) = (
+        opts.x.filter(|v| v.is_finite()),
+        opts.y.filter(|v| v.is_finite()),
+    ) {
+        builder = builder.position(x, y);
+    }
+
+    let win = builder.build().map_err(|err| err.to_string())?;
+    #[cfg(windows)]
+    apply_windows_desktop_pin(&win, pin == "bottom");
+    let _ = win.show();
+    Ok(())
+}
+
+#[tauri::command]
+async fn close_widget_window(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("widget") {
+        existing.close().map_err(|err| err.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_widget_window_options(
+    app: tauri::AppHandle,
+    options: WidgetWindowOptions,
+) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("widget") {
+        apply_widget_options(&existing, &options);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn show_main_window(app: tauri::AppHandle) {
+    show_main(&app);
 }
 
 #[tauri::command]
@@ -134,9 +361,10 @@ fn set_tray_language(app: tauri::AppHandle, locale: String) -> Result<(), String
     let zh = locale.to_ascii_lowercase().starts_with("zh");
     IS_ZH.store(zh, Ordering::Relaxed);
     if let Some(items) = app.try_state::<TrayMenuItems>() {
-        let (open_lbl, quick_lbl, quit_lbl) = tray_labels(zh);
+        let (open_lbl, quick_lbl, widget_lbl, quit_lbl) = tray_labels(zh);
         let _ = items.open.set_text(open_lbl);
         let _ = items.quick.set_text(quick_lbl);
+        let _ = items.widget.set_text(widget_lbl);
         let _ = items.quit.set_text(quit_lbl);
     }
     Ok(())
@@ -554,11 +782,12 @@ fn log_startup_issue(app: Option<&tauri::AppHandle>, message: &str) {
 }
 
 fn setup_tray(app: &tauri::App, init_zh: bool) -> Result<(), Box<dyn std::error::Error>> {
-    let (open_lbl, quick_lbl, quit_lbl) = tray_labels(init_zh);
+    let (open_lbl, quick_lbl, widget_lbl, quit_lbl) = tray_labels(init_zh);
     let open = MenuItem::with_id(app, "open", open_lbl, true, None::<&str>)?;
     let quick = MenuItem::with_id(app, "quick", quick_lbl, true, None::<&str>)?;
+    let widget = MenuItem::with_id(app, "widget", widget_lbl, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", quit_lbl, true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quick, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &quick, &widget, &quit])?;
     let icon = app.default_window_icon().cloned().ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::NotFound,
@@ -576,6 +805,9 @@ fn setup_tray(app: &tauri::App, init_zh: bool) -> Result<(), Box<dyn std::error:
                 show_main(app);
                 let _ = app.emit("global-quick-add", ());
             }
+            "widget" => {
+                let _ = app.emit_to("main", "toggle-desktop-widget", ());
+            }
             "quit" => app.exit(0),
             _ => {}
         })
@@ -590,7 +822,12 @@ fn setup_tray(app: &tauri::App, init_zh: bool) -> Result<(), Box<dyn std::error:
             }
         })
         .build(app)?;
-    app.manage(TrayMenuItems { open, quick, quit });
+    app.manage(TrayMenuItems {
+        open,
+        quick,
+        widget,
+        quit,
+    });
     app.manage(tray);
     Ok(())
 }
@@ -668,30 +905,66 @@ pub fn run() {
 
             Ok(())
         })
-        .on_window_event(|window, event| match event {
-            tauri::WindowEvent::CloseRequested { api, .. } => {
-                // 仅在托盘可用时拦截关闭并隐藏到托盘，避免无托盘时窗口关闭后无法唤回。
-                if window.app_handle().tray_by_id("main-tray").is_some() {
-                    api.prevent_close();
-                    let _ = window.hide();
-                }
-            }
-            tauri::WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                // 跨不同分辨率/缩放比显示器移动或修改显示缩放时，按新 DPI 重绘任务栏角标
-                let count = LAST_BADGE_COUNT.load(Ordering::Relaxed);
-                if count > 0 {
-                    if let Some(main_win) = window.app_handle().get_webview_window(window.label()) {
-                        apply_window_badge(&main_win, count, Some(*scale_factor));
+        .on_window_event(|window, event| {
+            let label = window.label();
+            if label == "main" {
+                match event {
+                    tauri::WindowEvent::CloseRequested { api, .. } => {
+                        // 仅在托盘可用时拦截关闭并隐藏到托盘，避免无托盘时窗口关闭后无法唤回。
+                        if window.app_handle().tray_by_id("main-tray").is_some() {
+                            api.prevent_close();
+                            let _ = window.hide();
+                        }
                     }
+                    tauri::WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                        // 跨不同分辨率/缩放比显示器移动或修改显示缩放时，按新 DPI 重绘任务栏角标
+                        let count = LAST_BADGE_COUNT.load(Ordering::Relaxed);
+                        if count > 0 {
+                            if let Some(main_win) = window.app_handle().get_webview_window("main") {
+                                apply_window_badge(&main_win, count, Some(*scale_factor));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            } else if label == "widget" {
+                match event {
+                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                        if let (Ok(scale), Ok(pos), Ok(size)) = (
+                            window.scale_factor(),
+                            window.outer_position(),
+                            window.inner_size(),
+                        ) {
+                            let lp = pos.to_logical::<f64>(scale);
+                            let ls = size.to_logical::<f64>(scale);
+                            let _ = window.app_handle().emit_to(
+                                "main",
+                                "widget:bounds",
+                                WidgetBoundsPayload {
+                                    x: lp.x,
+                                    y: lp.y,
+                                    width: ls.width,
+                                    height: ls.height,
+                                },
+                            );
+                        }
+                    }
+                    tauri::WindowEvent::Destroyed => {
+                        let _ = window.app_handle().emit_to("main", "widget:closed", ());
+                    }
+                    _ => {}
                 }
             }
-            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             set_titlebar_theme,
             get_system_locale,
             set_tray_language,
             set_app_badge,
+            open_widget_window,
+            close_widget_window,
+            set_widget_window_options,
+            show_main_window,
             logging::log_write,
             logging::log_file_path,
             storage::load_db,
@@ -800,5 +1073,24 @@ mod badge_tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod widget_tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_widget_size_clamps_and_defaults() {
+        assert_eq!(sanitize_widget_size(None, None), (320.0, 440.0));
+        assert_eq!(sanitize_widget_size(Some(100.0), Some(120.0)), (260.0, 260.0));
+        assert_eq!(sanitize_widget_size(Some(2000.0), Some(3000.0)), (800.0, 1000.0));
+        assert_eq!(sanitize_widget_size(Some(f64::NAN), Some(480.0)), (320.0, 480.0));
+    }
+
+    #[test]
+    fn tray_labels_include_localized_widget_entry() {
+        assert_eq!(tray_labels(true).2, "桌面小组件");
+        assert_eq!(tray_labels(false).2, "Desktop Widget");
     }
 }

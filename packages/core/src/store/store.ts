@@ -25,6 +25,7 @@ import {
   isValidMyDayRolloverMode,
   isValidWeekStartsOn,
   newDeviceId,
+  normalizeDesktopWidgetSettings,
   nowMs,
   resolveProfile,
   uid,
@@ -177,6 +178,9 @@ export function normalizeDb(raw: Partial<DB>): DB {
       /^\d{4}-\d{2}-\d{2}$/.test(raw.settings.myDayRolloverWatermark)
         ? raw.settings.myDayRolloverWatermark
         : undefined,
+    desktopWidget: raw.settings?.desktopWidget
+      ? normalizeDesktopWidgetSettings(raw.settings.desktopWidget)
+      : undefined,
     smartListVisibility: {
       ...DEFAULT_SETTINGS.smartListVisibility,
       ...(raw.settings?.smartListVisibility ?? {}),

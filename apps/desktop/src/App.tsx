@@ -5,7 +5,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen } from "@tauri-apps/api/event";
 import {
   isPermissionGranted,
   requestPermission,
@@ -18,9 +18,22 @@ import {
   computeAppBadgeCount,
   displayListName,
   dueLabel,
+  normalizeDesktopWidgetSettings,
   t as coreT,
   todayISO,
 } from "@macrohard-todo/core";
+import {
+  TRAY_EVENT_TOGGLE_WIDGET,
+  WIDGET_EVENT_ACTION,
+  WIDGET_EVENT_BOUNDS,
+  WIDGET_EVENT_CLOSED,
+  WIDGET_EVENT_REQUEST_STATE,
+  WIDGET_EVENT_STATE,
+  parseWidgetViewKey,
+  type WidgetActionPayload,
+  type WidgetBoundsPayload,
+  type WidgetStatePayload,
+} from "./components/widget/widgetProtocol";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MainPane } from "./components/layout/MainPane";
 import { TaskDetail } from "./components/task/TaskDetail";
@@ -329,6 +342,180 @@ export default function App() {
       clearInterval(rolloverTimer);
     };
   }, [ready]);
+
+  // PC 桌面悬浮小组件：主窗口作为唯一写者，统一协调打开/关闭/状态广播/动作执行
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    const unlisteners: (() => void)[] = [];
+    let boundsTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const getResolvedTheme = (): "light" | "dark" =>
+      document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+
+    const pushStateToWidget = () => {
+      const st = useStore.getState();
+      const payload: WidgetStatePayload = {
+        db: st.db,
+        resolvedTheme: getResolvedTheme(),
+        locale,
+      };
+      void emitTo("widget", WIDGET_EVENT_STATE, payload).catch(() => {});
+    };
+
+    const initialPrefs = normalizeDesktopWidgetSettings(
+      useStore.getState().db.settings.desktopWidget,
+    );
+    if (initialPrefs.enabled) {
+      void api.openWidgetWindow(initialPrefs).catch(() => {});
+    }
+
+    const bind = async () => {
+      try {
+        unlisteners.push(
+          await listen(WIDGET_EVENT_REQUEST_STATE, () => {
+            if (active) pushStateToWidget();
+          }),
+        );
+        unlisteners.push(
+          await listen<WidgetActionPayload>(WIDGET_EVENT_ACTION, (event) => {
+            if (!active) return;
+            const action = event.payload;
+            const st = useStore.getState();
+            switch (action.type) {
+              case "toggleComplete":
+                st.toggleComplete(action.id);
+                break;
+              case "toggleImportance":
+                st.toggleImportance(action.id);
+                break;
+              case "addTask":
+                st.addTask({
+                  listId: action.listId,
+                  title: action.title,
+                  myDay: action.myDay,
+                  importance: action.important ? "high" : "normal",
+                  dueDate: action.dueDate,
+                });
+                break;
+              case "updatePrefs": {
+                const next = normalizeDesktopWidgetSettings({
+                  ...normalizeDesktopWidgetSettings(st.db.settings.desktopWidget),
+                  ...action.patch,
+                });
+                st.updateSettings({ desktopWidget: next });
+                if (
+                  action.patch.pinMode !== undefined ||
+                  action.patch.locked !== undefined ||
+                  action.patch.opacity !== undefined
+                ) {
+                  void api
+                    .setWidgetWindowOptions({
+                      pinMode: next.pinMode,
+                      locked: next.locked,
+                      opacity: next.opacity,
+                    })
+                    .catch(() => {});
+                }
+                break;
+              }
+              case "openMain":
+                st.closeSettings();
+                if (action.viewKey) {
+                  st.setView(parseWidgetViewKey(action.viewKey));
+                }
+                if (action.taskId) {
+                  st.selectTask(action.taskId);
+                }
+                break;
+              case "closeWidget": {
+                const cur = normalizeDesktopWidgetSettings(
+                  st.db.settings.desktopWidget,
+                );
+                st.updateSettings({
+                  desktopWidget: { ...cur, enabled: false },
+                });
+                void api.closeWidgetWindow().catch(() => {});
+                break;
+              }
+            }
+          }),
+        );
+        unlisteners.push(
+          await listen<WidgetBoundsPayload>(WIDGET_EVENT_BOUNDS, (event) => {
+            if (!active) return;
+            const { x, y, width, height } = event.payload;
+            if (boundsTimer) clearTimeout(boundsTimer);
+            boundsTimer = setTimeout(() => {
+              const st = useStore.getState();
+              const cur = normalizeDesktopWidgetSettings(
+                st.db.settings.desktopWidget,
+              );
+              if (!cur.enabled) return;
+              st.updateSettings({
+                desktopWidget: normalizeDesktopWidgetSettings({
+                  ...cur,
+                  x,
+                  y,
+                  width,
+                  height,
+                }),
+              });
+            }, 400);
+          }),
+        );
+        unlisteners.push(
+          await listen(WIDGET_EVENT_CLOSED, () => {
+            if (!active) return;
+            const st = useStore.getState();
+            const cur = normalizeDesktopWidgetSettings(
+              st.db.settings.desktopWidget,
+            );
+            if (cur.enabled) {
+              st.updateSettings({
+                desktopWidget: { ...cur, enabled: false },
+              });
+            }
+          }),
+        );
+        unlisteners.push(
+          await listen(TRAY_EVENT_TOGGLE_WIDGET, () => {
+            if (!active) return;
+            const st = useStore.getState();
+            const cur = normalizeDesktopWidgetSettings(
+              st.db.settings.desktopWidget,
+            );
+            const nextEnabled = !cur.enabled;
+            const next = { ...cur, enabled: nextEnabled };
+            st.updateSettings({ desktopWidget: next });
+            if (nextEnabled) {
+              void api.openWidgetWindow(next).catch(() => {});
+            } else {
+              void api.closeWidgetWindow().catch(() => {});
+            }
+          }),
+        );
+      } catch {
+        /* 浏览器预览模式忽略 Tauri 事件 */
+      }
+    };
+    void bind();
+
+    return () => {
+      active = false;
+      if (boundsTimer) clearTimeout(boundsTimer);
+      for (const un of unlisteners) un();
+    };
+  }, [ready, locale]);
+
+  // 数据/主题/语言变化时实时推送给小组件（纯只读广播）
+  useEffect(() => {
+    if (!ready || !db.settings.desktopWidget?.enabled) return;
+    const resolvedTheme =
+      document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    const payload: WidgetStatePayload = { db, resolvedTheme, locale };
+    void emitTo("widget", WIDGET_EVENT_STATE, payload).catch(() => {});
+  }, [ready, db, locale, db.settings.theme]);
 
   // 同步任务栏 / Dock / 托盘应用角标计数
   useEffect(() => {

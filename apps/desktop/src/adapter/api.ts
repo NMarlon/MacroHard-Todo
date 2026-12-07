@@ -60,6 +60,22 @@ export const api = {
   setTrayLanguage: (locale: string) =>
     invoke<void>("set_tray_language", { locale }),
   setAppBadge: (count: number) => invoke<void>("set_app_badge", { count }),
+  openWidgetWindow: (options?: {
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    pinMode?: string;
+    locked?: boolean;
+    opacity?: number;
+  }) => invoke<void>("open_widget_window", { options }),
+  closeWidgetWindow: () => invoke<void>("close_widget_window"),
+  setWidgetWindowOptions: (options: {
+    pinMode?: string;
+    locked?: boolean;
+    opacity?: number;
+  }) => invoke<void>("set_widget_window_options", { options }),
+  showMainWindow: () => invoke<void>("show_main_window"),
   logWrite: (level: string, scope: string, message: string) =>
     invoke<void>("log_write", { level, scope, message }),
   logFilePath: () => invoke<string>("log_file_path"),

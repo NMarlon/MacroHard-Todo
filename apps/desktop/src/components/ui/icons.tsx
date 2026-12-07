@@ -65,6 +65,11 @@ export {
   Palette as PaletteIcon,
   ImagePlus as ImageIcon,
   Lightbulb as LightbulbIcon,
+  Pin as PinIcon,
+  PinOff as PinOffIcon,
+  Lock as LockIcon,
+  Unlock as UnlockIcon,
+  SlidersHorizontal as SlidersIcon,
 } from "lucide-react";
 
 export function StarFilledIcon(props: LucideProps) {

@@ -260,6 +260,122 @@ export function isValidMyDayRolloverMode(value: unknown): value is MyDayRollover
   return value === "off" || value === "prompt" || value === "auto";
 }
 
+/** PC 桌面小组件窗口层级：普通 / 置顶 / 贴靠桌面 */
+export type DesktopWidgetPinMode = "normal" | "top" | "bottom";
+
+export function isValidDesktopWidgetPinMode(
+  value: unknown,
+): value is DesktopWidgetPinMode {
+  return value === "normal" || value === "top" || value === "bottom";
+}
+
+/** PC 桌面小组件显示模式：列表 / 迷你月历 */
+export type DesktopWidgetDisplayMode = "list" | "calendar";
+
+export function isValidDesktopWidgetDisplayMode(
+  value: unknown,
+): value is DesktopWidgetDisplayMode {
+  return value === "list" || value === "calendar";
+}
+
+/** PC 桌面小组件本地配置（仅本地保存，不跨设备同步） */
+export interface DesktopWidgetSettings {
+  enabled: boolean;
+  /** `smart:myday` | `smart:tomorrow` | `smart:important` | `smart:planned` | `list:<id>` */
+  viewKey: string;
+  /** 显示模式：list（清单列表）| calendar（迷你月历） */
+  displayMode: DesktopWidgetDisplayMode;
+  pinMode: DesktopWidgetPinMode;
+  locked: boolean;
+  /** 窗口背景不透明度：0.0（全透明融壁纸） - 1.0 */
+  opacity: number;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+}
+
+export const DEFAULT_DESKTOP_WIDGET_SETTINGS: DesktopWidgetSettings = {
+  enabled: false,
+  viewKey: "smart:myday",
+  displayMode: "list",
+  pinMode: "normal",
+  locked: false,
+  opacity: 0.85,
+  width: 320,
+  height: 440,
+};
+
+function clampFinite(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+export function normalizeDesktopWidgetSettings(
+  raw: Partial<DesktopWidgetSettings> | undefined,
+): DesktopWidgetSettings {
+  const x =
+    typeof raw?.x === "number" && Number.isFinite(raw.x)
+      ? Math.round(raw.x)
+      : undefined;
+  const y =
+    typeof raw?.y === "number" && Number.isFinite(raw.y)
+      ? Math.round(raw.y)
+      : undefined;
+  return {
+    enabled:
+      typeof raw?.enabled === "boolean"
+        ? raw.enabled
+        : DEFAULT_DESKTOP_WIDGET_SETTINGS.enabled,
+    viewKey:
+      typeof raw?.viewKey === "string" &&
+      (raw.viewKey.startsWith("smart:") || raw.viewKey.startsWith("list:"))
+        ? raw.viewKey
+        : DEFAULT_DESKTOP_WIDGET_SETTINGS.viewKey,
+    displayMode: isValidDesktopWidgetDisplayMode(raw?.displayMode)
+      ? raw.displayMode
+      : DEFAULT_DESKTOP_WIDGET_SETTINGS.displayMode,
+    pinMode: isValidDesktopWidgetPinMode(raw?.pinMode)
+      ? raw.pinMode
+      : DEFAULT_DESKTOP_WIDGET_SETTINGS.pinMode,
+    locked:
+      typeof raw?.locked === "boolean"
+        ? raw.locked
+        : DEFAULT_DESKTOP_WIDGET_SETTINGS.locked,
+    opacity: Number(
+      clampFinite(
+        raw?.opacity,
+        0.0,
+        1.0,
+        DEFAULT_DESKTOP_WIDGET_SETTINGS.opacity,
+      ).toFixed(2),
+    ),
+    x,
+    y,
+    width: Math.round(
+      clampFinite(
+        raw?.width,
+        260,
+        800,
+        DEFAULT_DESKTOP_WIDGET_SETTINGS.width ?? 320,
+      ),
+    ),
+    height: Math.round(
+      clampFinite(
+        raw?.height,
+        260,
+        1000,
+        DEFAULT_DESKTOP_WIDGET_SETTINGS.height ?? 440,
+      ),
+    ),
+  };
+}
+
 export interface Settings {
   theme: "light" | "dark" | "system";
   /** 界面语言：system（跟随系统，非中文默认英文）| en | zh-CN */
@@ -311,6 +427,8 @@ export interface Settings {
   myDayRollover: MyDayRolloverMode;
   /** 顺延水位线（YYYY-MM-DD，仅本地保存）：用于跨周末/休假顺延并防止反复提示或拉出陈旧任务 */
   myDayRolloverWatermark?: string;
+  /** PC 桌面悬浮小组件配置（仅本地保存） */
+  desktopWidget?: DesktopWidgetSettings;
 }
 
 export interface DB {
