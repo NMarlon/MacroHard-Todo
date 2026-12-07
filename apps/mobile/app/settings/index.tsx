@@ -21,6 +21,7 @@ import {
   BellOff,
   Bot,
   Calendar,
+  CalendarDays,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -76,6 +77,7 @@ const SMART_LIST_ITEMS: {
   { id: "tomorrow", labelKey: "view.tomorrow", color: "#2564cf" },
   { id: "important", labelKey: "view.important", color: "#c239b3" },
   { id: "planned", labelKey: "view.planned", color: "#0f766e" },
+  { id: "calendar", labelKey: "view.calendar", color: "#2564cf" },
   { id: "completed", labelKey: "view.completed", color: "#64748b" },
   { id: "all", labelKey: "view.all", color: "#4f46e5" },
 ];
@@ -101,6 +103,8 @@ function SmartListIcon({
       return <Star size={18} color={color} />;
     case "planned":
       return <Calendar size={18} color={color} />;
+    case "calendar":
+      return <CalendarDays size={18} color={color} />;
     case "completed":
       return <CheckCircle2 size={18} color={color} />;
     case "all":

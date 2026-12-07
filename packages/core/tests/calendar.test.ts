@@ -1,0 +1,171 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  DEFAULT_LIST_ID,
+  calendarMonthGrid,
+  calendarWeekDays,
+  createDB,
+  createTask,
+  getChineseDayBadge,
+  groupTasksByCalendarDate,
+  headerInfo,
+  normalizeDb,
+  setActiveLocale,
+  smartCounts,
+  taskCalendarDate,
+  tasksForView,
+} from "../src";
+
+describe("Calendar domain helpers & view integration (#9)", () => {
+  beforeEach(() => {
+    setActiveLocale("zh-CN");
+  });
+
+  it("builds aligned month grids respecting weekStartsOn (Mon vs Sun)", () => {
+    // Dec 2026: Dec 1 is Tuesday, 31 days
+    // Week starting Monday (1): leading Mon Nov 30 (1 day) + 31 days = 32 -> 35 cells (5 rows)
+    const monGrid = calendarMonthGrid(2026, 11, 1);
+    expect(monGrid).toHaveLength(35);
+    expect(monGrid[0]).toEqual({
+      iso: "2026-11-30",
+      year: 2026,
+      month: 10,
+      day: 30,
+      inMonth: false,
+    });
+    expect(monGrid[1].iso).toBe("2026-12-01");
+    expect(monGrid[1].inMonth).toBe(true);
+    expect(monGrid[monGrid.length - 1].iso).toBe("2027-01-03");
+
+    // Week starting Sunday (0): leading Sun Nov 29, Mon Nov 30 (2 days) + 31 days = 33 -> 35 cells
+    const sunGrid = calendarMonthGrid(2026, 11, 0);
+    expect(sunGrid).toHaveLength(35);
+    expect(sunGrid[0].iso).toBe("2026-11-29");
+
+    // Feb 2026 (28 days, starts Sunday): Sun start -> exactly 28 cells (4 rows)
+    const febSun = calendarMonthGrid(2026, 1, 0);
+    expect(febSun).toHaveLength(28);
+    expect(febSun[0].iso).toBe("2026-02-01");
+    expect(febSun[27].iso).toBe("2026-02-28");
+  });
+
+  it("builds 7-day week sequences respecting weekStartsOn", () => {
+    // 2026-12-09 is Wednesday
+    const monWeek = calendarWeekDays("2026-12-09", 1);
+    expect(monWeek.map((c) => c.iso)).toEqual([
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+      "2026-12-13",
+    ]);
+
+    const sunWeek = calendarWeekDays("2026-12-09", 0);
+    expect(sunWeek[0].iso).toBe("2026-12-06");
+    expect(sunWeek[6].iso).toBe("2026-12-12");
+  });
+
+  it("groups tasks by dueDate or reminderAt, sorts by completion/time/importance/order, and filters completed", () => {
+    const db = createDB("dev_1");
+    const tLate = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Afternoon",
+      dueDate: "2026-12-08",
+      dueTime: "15:00",
+      order: 2,
+    });
+    const tEarly = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Morning",
+      dueDate: "2026-12-08",
+      dueTime: "09:00",
+      order: 3,
+    });
+    const tStarUntimed = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Starred untimed",
+      dueDate: "2026-12-08",
+      importance: "high",
+      order: 4,
+    });
+    const tNormalUntimed = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Normal untimed",
+      dueDate: "2026-12-08",
+      order: 0,
+    });
+    const tDone = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Completed",
+      dueDate: "2026-12-08",
+      completed: true,
+      completedAt: Date.now(),
+      order: 1,
+    });
+    const tReminderOnly = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Reminder only",
+      reminderAt: new Date(2026, 11, 10, 10, 30, 0).getTime(),
+      order: 5,
+    });
+    const tUnscheduled = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "No date",
+      order: 6,
+    });
+    db.tasks.push(
+      tLate,
+      tEarly,
+      tStarUntimed,
+      tNormalUntimed,
+      tDone,
+      tReminderOnly,
+      tUnscheduled,
+    );
+
+    expect(taskCalendarDate(tReminderOnly)).toBe("2026-12-10");
+    expect(taskCalendarDate(tUnscheduled)).toBeUndefined();
+
+    const withCompleted = groupTasksByCalendarDate(db, { includeCompleted: true });
+    expect(withCompleted.get("2026-12-08")?.map((t) => t.id)).toEqual([
+      tEarly.id,
+      tLate.id,
+      tStarUntimed.id,
+      tNormalUntimed.id,
+      tDone.id,
+    ]);
+    expect(withCompleted.get("2026-12-10")?.map((t) => t.id)).toEqual([
+      tReminderOnly.id,
+    ]);
+
+    const incompleteOnly = groupTasksByCalendarDate(db, {
+      includeCompleted: false,
+    });
+    expect(incompleteOnly.get("2026-12-08")?.map((t) => t.id)).toEqual([
+      tEarly.id,
+      tLate.id,
+      tStarUntimed.id,
+      tNormalUntimed.id,
+    ]);
+
+    expect(smartCounts(db).calendar).toBe(5);
+    expect(tasksForView(db, { type: "smart", id: "calendar" })).toHaveLength(5);
+    expect(headerInfo(db, { type: "smart", id: "calendar" }, "zh-CN")).toEqual({
+      title: "日历",
+    });
+    expect(headerInfo(db, { type: "smart", id: "calendar" }, "en")).toEqual({
+      title: "Calendar",
+    });
+  });
+
+  it("exposes Chinese holiday/makeup badges and defaults smartListVisibility.calendar to true", () => {
+    expect(getChineseDayBadge("2026-02-15")).toBe("holiday");
+    expect(getChineseDayBadge("2026-02-14")).toBe("makeup");
+    expect(getChineseDayBadge("2026-02-24")).toBeNull();
+    expect(getChineseDayBadge("2030-05-01")).toBeNull();
+
+    const db = normalizeDb({ deviceId: "dev_old" });
+    expect(db.settings.smartListVisibility.calendar).toBe(true);
+  });
+});

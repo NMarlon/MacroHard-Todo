@@ -32,6 +32,7 @@ import {
   isoToDate,
   presetTone,
   THEME_COLORS,
+  todayISO,
   tomorrowISO,
   type ListTheme,
   type MessageKey,
@@ -56,6 +57,7 @@ import {
 } from "../../theme/themes";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { QuickAdd } from "../task/QuickAdd";
+import { CalendarView } from "../calendar/CalendarView";
 import { SectionHeader } from "./SectionHeader";
 import { TaskRow } from "../task/TaskRow";
 import { TaskContextMenu } from "../task/TaskContextMenu";
@@ -64,6 +66,7 @@ import { SuggestionPanel } from "./SuggestionPanel";
 import { ViewMenu } from "./ViewMenu";
 import {
   AllIcon,
+  CalendarDaysIcon,
   CalendarIcon,
   CompletedIcon,
   HomeIcon,
@@ -81,6 +84,7 @@ const SMART_TITLE_ICONS = {
   tomorrow: SunriseIcon,
   important: StarOutlineIcon,
   planned: CalendarIcon,
+  calendar: CalendarDaysIcon,
   all: AllIcon,
   completed: CompletedIcon,
 } as const;
@@ -120,6 +124,7 @@ export function MainPane({
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
+  const [calendarDate, setCalendarDate] = useState(() => todayISO());
   const [taskMenu, setTaskMenu] = useState<{
     taskId: string;
     x: number;
@@ -159,6 +164,7 @@ export function MainPane({
   const info = headerInfo(db, view, locale);
   const isMyDay = view.type === "smart" && view.id === "myday";
   const isTomorrow = view.type === "smart" && view.id === "tomorrow";
+  const isCalendar = view.type === "smart" && view.id === "calendar";
   const SmartTitleIcon =
     view.type === "smart" ? SMART_TITLE_ICONS[view.id] : null;
 
@@ -494,6 +500,26 @@ export function MainPane({
         <div className="header-actions">{actions}</div>
       </div>
 
+      {isCalendar ? (
+        <CalendarView
+          selectedDate={calendarDate}
+          onSelectDate={setCalendarDate}
+          onSelectTask={(taskId) => {
+            setSkipSuggestAnim(false);
+            setSuggestOpen(false);
+            selectTask(taskId === selectedTaskId ? null : taskId);
+          }}
+          onContextMenuTask={(task, event) => {
+            setDatePickerTarget(null);
+            setTaskMenu({
+              taskId: task.id,
+              x: event.clientX,
+              y: event.clientY,
+            });
+          }}
+          listNames={listNames}
+        />
+      ) : (
       <div
         className="task-scroll"
         onScroll={() => {
@@ -598,6 +624,7 @@ export function MainPane({
           </div>
         ) : null}
       </div>
+      )}
 
       {!(view.type === "smart" && view.id === "completed") ? (
         <QuickAdd
@@ -609,6 +636,7 @@ export function MainPane({
           }
           important={view.type === "smart" && view.id === "important"}
           dueToday={view.type === "smart" && view.id === "planned"}
+          defaultDueDate={isCalendar ? calendarDate : undefined}
         />
       ) : null}
     </main>

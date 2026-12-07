@@ -10,6 +10,7 @@ export const SMART_VIEWS = [
   "tomorrow",
   "important",
   "planned",
+  "calendar",
   "all",
   "completed",
 ] as const;
@@ -18,6 +19,7 @@ export type ToggleableSmartViewId =
   | "tomorrow"
   | "important"
   | "planned"
+  | "calendar"
   | "all"
   | "completed";
 
@@ -434,6 +436,7 @@ export const DEFAULT_SETTINGS: Settings = {
     tomorrow: false,
     important: true,
     planned: true,
+    calendar: true,
     all: true,
     completed: true,
   },

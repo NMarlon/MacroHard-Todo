@@ -43,6 +43,7 @@ export {
   Bell as BellIcon,
   Bot as BotIcon,
   Repeat as RepeatIcon,
+  ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
   ChevronDown as ChevronDownIcon,
   ChevronUp as ChevronUpIcon,

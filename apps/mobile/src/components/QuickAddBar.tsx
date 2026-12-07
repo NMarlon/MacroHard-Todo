@@ -58,12 +58,21 @@ interface QuickAddBarProps {
   accentColor: string;
   headerFg: string;
   addBarBg: string;
+  defaultDueDate?: string;
   onOpenChange: (open: boolean) => void;
 }
 
 export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
   function QuickAddBar(
-    { view, open, accentColor, headerFg, addBarBg, onOpenChange },
+    {
+      view,
+      open,
+      accentColor,
+      headerFg,
+      addBarBg,
+      defaultDueDate,
+      onOpenChange,
+    },
     ref,
   ) {
     const insets = useSafeAreaInsets();
@@ -105,17 +114,20 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       quickOpenRef.current = open;
     }, [open]);
 
-    // 切换视图时重置快速添加默认属性
+    // 切换视图或日历选中日期时重置快速添加默认属性
     useEffect(() => {
       setQuickMyDay(view.type === "smart" && view.id === "myday");
       setQuickImportant(view.type === "smart" && view.id === "important");
       setQuickDueDate(
-        view.type === "smart" && view.id === "planned" ? todayISO() : undefined,
+        defaultDueDate ??
+          (view.type === "smart" && view.id === "planned"
+            ? todayISO()
+            : undefined),
       );
       setQuickDueTime(undefined);
       setQuickReminderAt(undefined);
       setQuickRecurrence(undefined);
-    }, [view]);
+    }, [view, defaultDueDate]);
 
     const closeQuickAdd = () => {
       suppressAutoCloseRef.current = false;
@@ -218,8 +230,13 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       setQuickDueTime(undefined);
       setQuickReminderAt(undefined);
       setQuickRecurrence(undefined);
-      if (!(view.type === "smart" && view.id === "planned")) {
+      if (
+        !defaultDueDate &&
+        !(view.type === "smart" && view.id === "planned")
+      ) {
         setQuickDueDate(undefined);
+      } else if (defaultDueDate) {
+        setQuickDueDate(defaultDueDate);
       }
     };
 

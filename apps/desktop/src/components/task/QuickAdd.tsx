@@ -9,11 +9,13 @@ export function QuickAdd({
   myDay,
   important,
   dueToday,
+  defaultDueDate,
 }: {
   listId?: string;
   myDay?: boolean | string;
   important?: boolean;
   dueToday?: boolean;
+  defaultDueDate?: string;
 }) {
   const { t } = useI18n();
   const [value, setValue] = useState("");
@@ -39,7 +41,7 @@ export function QuickAdd({
       title: value,
       myDay,
       importance: important ? "high" : "normal",
-      dueDate: dueToday ? todayISO() : undefined,
+      dueDate: defaultDueDate ?? (dueToday ? todayISO() : undefined),
     });
     if (id) {
       setValue("");

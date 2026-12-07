@@ -79,6 +79,7 @@ describe("normalizeDb settings backward compatibility", () => {
       tomorrow: false,
       important: false,
       planned: true,
+      calendar: true,
       all: true,
       completed: true,
     });
@@ -192,6 +193,7 @@ describe("isSmartViewVisible", () => {
       tomorrow: 0,
       important: 0,
       planned: 2,
+      calendar: 2,
       all: 2,
       completed: 0,
     };

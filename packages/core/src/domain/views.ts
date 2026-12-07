@@ -208,6 +208,7 @@ export function tasksForView(db: DB, view: View): Task[] {
         .filter((t) => !t.completed && t.importance === "high")
         .sort((a, b) => a.order - b.order);
     case "planned":
+    case "calendar":
       return all
         .filter((t) => !t.completed && (t.dueDate || t.reminderAt))
         .sort((a, b) => compareDueDate(a, b) || a.order - b.order);
@@ -435,6 +436,7 @@ export function completedTasksForView(db: DB, view: View): Task[] {
         .filter((t) => t.completed && t.importance === "high")
         .sort(byCompletedAtDesc);
     case "planned":
+    case "calendar":
     case "all":
     case "completed":
     default:
@@ -456,6 +458,7 @@ export function smartCounts(db: DB): Record<SmartViewId, number> {
     ).length,
     important: all.filter((t) => !t.completed && t.importance === "high").length,
     planned: all.filter((t) => !t.completed && (t.dueDate || t.reminderAt)).length,
+    calendar: all.filter((t) => !t.completed && (t.dueDate || t.reminderAt)).length,
     all: all.filter((t) => !t.completed).length,
     completed: all.filter((t) => t.completed).length,
   };
@@ -595,6 +598,8 @@ export function headerInfo(
       return { title: t("view.important", undefined, locale) };
     case "planned":
       return { title: t("view.planned", undefined, locale) };
+    case "calendar":
+      return { title: t("view.calendar", undefined, locale) };
     case "completed":
       return { title: t("view.completed", undefined, locale) };
     case "all":

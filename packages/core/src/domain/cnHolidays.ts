@@ -194,6 +194,16 @@ export function getCoveredChineseHolidayYears(): number[] {
   return [...COMPILED_CALENDARS.keys()].sort((a, b) => a - b);
 }
 
+/** 返回中国大陆法定节假日/调休标记，供日历视图渲染「休 / 班」徽标 */
+export function getChineseDayBadge(iso: string): "holiday" | "makeup" | null {
+  const year = Number(iso.slice(0, 4));
+  const entry = COMPILED_CALENDARS.get(year);
+  if (!entry) return null;
+  if (entry.holidays.has(iso)) return "holiday";
+  if (entry.makeupWorkdays.has(iso)) return "makeup";
+  return null;
+}
+
 /**
  * 判断 YYYY-MM-DD 是否为中国大陆法定工作日：
  * - 年份已覆盖：法定节假日返回 false，调休补班日返回 true，其余按周一至周五判定；

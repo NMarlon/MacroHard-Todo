@@ -14,6 +14,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Calendar,
+  CalendarDays,
   CheckCircle2,
   Cloud,
   Edit3,
@@ -65,6 +66,7 @@ const SMART_ITEMS: {
   { id: "tomorrow", labelKey: "view.tomorrow", color: "#2564cf", toggleable: "tomorrow" },
   { id: "important", labelKey: "view.important", color: "#c239b3", toggleable: "important" },
   { id: "planned", labelKey: "view.planned", color: "#0f766e", toggleable: "planned" },
+  { id: "calendar", labelKey: "view.calendar", color: "#2564cf", toggleable: "calendar" },
   { id: "all", labelKey: "view.all", color: "#4f46e5", toggleable: "all" },
   { id: "completed", labelKey: "view.completed", color: "#64748b", toggleable: "completed" },
 ];
@@ -79,6 +81,8 @@ function SmartIcon({ id, color }: { id: SmartViewId; color: string }) {
       return <Star size={21} color={color} />;
     case "planned":
       return <Calendar size={21} color={color} />;
+    case "calendar":
+      return <CalendarDays size={21} color={color} />;
     case "all":
       return <InfinityIcon size={21} color={color} />;
     case "completed":

@@ -25,6 +25,7 @@ import {
   AllIcon,
   BackIcon,
   BotIcon,
+  CalendarDaysIcon,
   CalendarIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -74,6 +75,12 @@ const SMART_LIST_SETTINGS: {
     labelKey: "view.planned",
     Icon: CalendarIcon,
     color: "var(--text-secondary)",
+  },
+  {
+    id: "calendar",
+    labelKey: "view.calendar",
+    Icon: CalendarDaysIcon,
+    color: "var(--accent)",
   },
   {
     id: "completed",

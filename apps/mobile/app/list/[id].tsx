@@ -66,6 +66,7 @@ import {
   type View as TodoView,
 } from "@macrohard-todo/core";
 import { mobileAdapter } from "../../src/adapter/mobileAdapter";
+import { CalendarPanel } from "../../src/components/CalendarPanel";
 import { DatePickerSheet } from "../../src/components/DatePickerSheet";
 import { DraggableTaskList } from "../../src/components/DraggableTaskList";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
@@ -90,6 +91,7 @@ const SMART_TITLE_KEYS: Record<SmartViewId, MessageKey> = {
   tomorrow: "view.tomorrow",
   important: "view.important",
   planned: "view.planned",
+  calendar: "view.calendar",
   all: "view.all",
   completed: "view.completed",
 };
@@ -126,6 +128,12 @@ const SMART_DEFAULT_GRADIENTS: Record<
     light: true,
     accent: "#11695b",
     darkAccent: "#68b5a6",
+  },
+  calendar: {
+    colors: ["#3c66b8", "#5a80cc", "#7296db"],
+    light: false,
+    accent: "#2564cf",
+    darkAccent: "#788cde",
   },
   all: {
     colors: ["#dc7f9b", "#d16a8a", "#c05677"],
@@ -216,6 +224,7 @@ export default function TaskListScreen() {
   const quickOpenRef = useRef(false);
 
   const [quickOpen, setQuickOpen] = useState(false);
+  const [calendarDate, setCalendarDate] = useState(() => todayISO());
   const [plannedFilter, setPlannedFilter] = useState<"all" | PlannedBucketKey>(
     "all",
   );
@@ -236,6 +245,7 @@ export default function TaskListScreen() {
   const view = useMemo(() => parseViewParam(String(id ?? "smart:myday")), [id]);
   const isMyDay = view.type === "smart" && view.id === "myday";
   const isTomorrow = view.type === "smart" && view.id === "tomorrow";
+  const isCalendar = view.type === "smart" && view.id === "calendar";
   const vKey = viewKey(view);
   const today = todayISO();
   const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
@@ -887,8 +897,27 @@ export default function TaskListScreen() {
         ) : null}
       </View>
 
-      {/* 虚拟化任务列表 */}
+      {/* 虚拟化任务列表 / 日历视图 */}
       <View style={styles.listWrap}>
+        {isCalendar ? (
+          <CalendarPanel
+            selectedDate={calendarDate}
+            onSelectDate={setCalendarDate}
+            accentColor={visual.accent}
+            headerFg={headerFg}
+            pillBg={pillBg}
+            listNames={listNames}
+            includeDueToday={includeDueToday}
+            includeOverdue={includeOverdue}
+            onOpenTask={handleOpenTask}
+            onLongPressTask={setMenuTask}
+            onToggleComplete={toggleComplete}
+            onToggleStar={toggleImportance}
+            onToggleMyDay={handleToggleMyDay}
+            onMoveToList={setMoveTarget}
+            onDelete={handleDelete}
+          />
+        ) : (
         <FlatList
           data={listRows}
           keyExtractor={keyExtractor}
@@ -913,6 +942,7 @@ export default function TaskListScreen() {
             />
           }
         />
+        )}
         {quickOpen ? (
           <Pressable
             style={StyleSheet.absoluteFill}
@@ -950,6 +980,7 @@ export default function TaskListScreen() {
         accentColor={visual.accent}
         headerFg={headerFg}
         addBarBg={addBarBg}
+        defaultDueDate={isCalendar ? calendarDate : undefined}
         onOpenChange={setQuickOpen}
       />
       </KeyboardAvoidingView>

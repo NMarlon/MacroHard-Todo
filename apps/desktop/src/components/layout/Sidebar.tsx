@@ -44,6 +44,7 @@ import { useAvatar } from "../../hooks/useAvatar";
 import { assetUrl } from "../../theme/themes";
 import {
   AllIcon,
+  CalendarDaysIcon,
   CalendarIcon,
   CheckSmallIcon,
   ChevronRightIcon,
@@ -89,6 +90,12 @@ const SMART_ITEMS: readonly {
     labelKey: "view.planned",
     Icon: CalendarIcon,
     color: "var(--text-secondary)",
+  },
+  {
+    id: "calendar",
+    labelKey: "view.calendar",
+    Icon: CalendarDaysIcon,
+    color: "var(--accent)",
   },
   { id: "all", labelKey: "view.all", Icon: AllIcon, color: "var(--smart-red)" },
   {
