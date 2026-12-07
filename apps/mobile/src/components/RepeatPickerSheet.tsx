@@ -49,6 +49,11 @@ const PRESETS: {
     labelKey: "repeat.workdays",
     rule: { freq: "weekly", interval: 1, byWeekday: [1, 2, 3, 4, 5] },
   },
+  {
+    key: "cn_workdays",
+    labelKey: "repeat.cnWorkdays",
+    rule: { freq: "cn_workday", interval: 1 },
+  },
   { key: "monthly", labelKey: "repeat.monthly", rule: { freq: "monthly", interval: 1 } },
   { key: "yearly", labelKey: "repeat.yearly", rule: { freq: "yearly", interval: 1 } },
 ];
@@ -60,6 +65,7 @@ function PresetIcon({ id, color }: { id: string; color: string }) {
     case "weekly":
       return <CalendarRange size={20} color={color} />;
     case "workdays":
+    case "cn_workdays":
       return <Briefcase size={20} color={color} />;
     case "monthly":
       return <CalendarDays size={20} color={color} />;
@@ -91,6 +97,7 @@ export function RepeatPickerSheet({
       { value: "weekly", label: t("repeat.unit.weekly") },
       { value: "monthly", label: t("repeat.unit.monthly") },
       { value: "yearly", label: t("repeat.unit.yearly") },
+      { value: "cn_workday", label: t("repeat.unit.cnWorkday") },
     ],
     [t],
   );

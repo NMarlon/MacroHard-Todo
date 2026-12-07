@@ -806,6 +806,13 @@ export function TaskDetail() {
                 </button>
                 <button
                   role="menuitem"
+                  onClick={() => applyRepeat({ freq: "cn_workday", interval: 1 })}
+                >
+                  <span className="menu-icon"><CalendarCheckIcon /></span>
+                  <span>{t("repeat.cnWorkdays")}</span>
+                </button>
+                <button
+                  role="menuitem"
                   onClick={() => {
                     const day = task.dueDate
                       ? new Date(`${task.dueDate}T00:00:00`).getDay()

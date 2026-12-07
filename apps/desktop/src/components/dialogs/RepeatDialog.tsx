@@ -11,6 +11,7 @@ const FREQ_OPTIONS: { value: RecurrenceRule["freq"]; labelKey: MessageKey }[] = 
   { value: "weekly", labelKey: "repeat.weekly" },
   { value: "monthly", labelKey: "repeat.monthly" },
   { value: "yearly", labelKey: "repeat.yearly" },
+  { value: "cn_workday", labelKey: "repeat.cnWorkdays" },
 ];
 
 export function RepeatDialog({

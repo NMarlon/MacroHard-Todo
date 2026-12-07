@@ -1,3 +1,4 @@
+export * from "./domain/cnHolidays";
 export * from "./domain/dates";
 export * from "./domain/emoji";
 export * from "./domain/model";

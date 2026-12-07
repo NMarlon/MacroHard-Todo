@@ -45,7 +45,12 @@ export interface Step {
   deletedAt?: number;
 }
 
-export type RecurrenceFreq = "daily" | "weekly" | "monthly" | "yearly";
+export type RecurrenceFreq =
+  | "daily"
+  | "weekly"
+  | "monthly"
+  | "yearly"
+  | "cn_workday";
 
 export interface RecurrenceRule {
   freq: RecurrenceFreq;

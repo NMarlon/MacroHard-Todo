@@ -1,5 +1,6 @@
 import { createStep, nowMs, uid, type RecurrenceRule, type Task } from "./model";
 import { dateToISO, daysBetweenISO, isoToDate, todayISO } from "./dates";
+import { isChineseStatutoryWorkday } from "./cnHolidays";
 import { getActiveLocale, type Locale } from "../i18n";
 
 export const WEEKDAY_NAMES = ["日", "一", "二", "三", "四", "五", "六"];
@@ -69,6 +70,22 @@ export function nextOccurrence(currentISO: string, rule: RecurrenceRule): string
       ).getDate();
       target.setDate(Math.min(day, lastDay));
       next = target;
+      break;
+    }
+    case "cn_workday": {
+      let remaining = interval;
+      const limit = Math.min(interval * 14 + 366, 3660);
+      for (let i = 1; i <= limit; i++) {
+        const cand = new Date(start);
+        cand.setDate(start.getDate() + i);
+        if (isChineseStatutoryWorkday(dateToISO(cand))) {
+          remaining -= 1;
+          if (remaining === 0) {
+            next = cand;
+            break;
+          }
+        }
+      }
       break;
     }
   }
@@ -159,6 +176,9 @@ export function describeRecurrence(rule: RecurrenceRule, locale?: Locale): strin
     [1, 2, 3, 4, 5].every((day) => rule.byWeekday!.includes(day));
 
   if (loc === "zh-CN") {
+    if (rule.freq === "cn_workday") {
+      return interval === 1 ? "法定工作日" : `每 ${interval} 个法定工作日`;
+    }
     if (isWorkdays) return "工作日";
     const unit =
       rule.freq === "daily"
@@ -176,6 +196,9 @@ export function describeRecurrence(rule: RecurrenceRule, locale?: Locale): strin
     return every;
   }
 
+  if (rule.freq === "cn_workday") {
+    return interval === 1 ? "CN workdays" : `Every ${interval} CN workdays`;
+  }
   if (isWorkdays) return "Weekdays";
   const singular =
     rule.freq === "daily"
