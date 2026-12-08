@@ -113,10 +113,10 @@ describe("plannedBucketKey", () => {
 });
 
 describe("plannedRangeTitle", () => {
-  it("输出 M月d日,周X到M月d日,周X", () => {
+  it("输出 M月d日 周X – M月d日 周X", () => {
     expect(
       plannedRangeTitle(new Date(2026, 10, 28), new Date(2026, 11, 2)),
-    ).toBe("11月28日,周六到12月2日,周三");
+    ).toBe("11月28日 周六 – 12月2日 周三");
   });
 });
 

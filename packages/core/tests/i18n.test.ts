@@ -127,7 +127,7 @@ describe("i18n: core domain formatters in en and zh-CN", () => {
       "Sat, Nov 28 – Wed, Dec 2",
     );
     expect(plannedRangeTitle(new Date(2026, 10, 28), new Date(2026, 11, 2), "zh-CN")).toBe(
-      "11月28日,周六到12月2日,周三",
+      "11月28日 周六 – 12月2日 周三",
     );
 
     const today = todayISO();

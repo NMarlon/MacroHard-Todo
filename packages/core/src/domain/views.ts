@@ -278,13 +278,13 @@ const EN_MONTHS_SHORT = [
 ];
 const EN_WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/** 计划内「接下来 5 天」标题：M月d日,周X到M月d日,周X / Tue, Dec 1 – Sat, Dec 5 */
+/** 计划内「接下来 5 天」标题：M月d日 周X – M月d日 周X / Tue, Dec 1 – Sat, Dec 5 */
 export function plannedRangeTitle(start: Date, end: Date, locale?: Locale): string {
   const loc = locale ?? getActiveLocale();
   if (loc === "zh-CN") {
     const label = (d: Date) =>
-      `${d.getMonth() + 1}月${d.getDate()}日,周${"日一二三四五六"[d.getDay()]}`;
-    return `${label(start)}到${label(end)}`;
+      `${d.getMonth() + 1}月${d.getDate()}日 周${"日一二三四五六"[d.getDay()]}`;
+    return `${label(start)} – ${label(end)}`;
   }
   const label = (d: Date) =>
     `${EN_WEEKDAYS_SHORT[d.getDay()]}, ${EN_MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;

@@ -5,6 +5,7 @@ import {
   calendarWeekDays,
   createDB,
   createTask,
+  formatCalendarWeekRange,
   getChineseDayBadge,
   groupTasksByCalendarDate,
   headerInfo,
@@ -167,5 +168,51 @@ describe("Calendar domain helpers & view integration (#9)", () => {
 
     const db = normalizeDb({ deviceId: "dev_old" });
     expect(db.settings.smartListVisibility.calendar).toBe(true);
+  });
+
+  it("formats calendar week range cleanly without weekday commas", () => {
+    expect(
+      formatCalendarWeekRange(
+        new Date(2026, 11, 7),
+        new Date(2026, 11, 13),
+        "zh-CN",
+      ),
+    ).toBe("2026年12月7日 – 12月13日");
+    expect(
+      formatCalendarWeekRange(
+        new Date(2026, 6, 27),
+        new Date(2026, 7, 2),
+        "zh-CN",
+      ),
+    ).toBe("2026年7月27日 – 8月2日");
+    expect(
+      formatCalendarWeekRange(
+        new Date(2026, 11, 28),
+        new Date(2027, 0, 3),
+        "zh-CN",
+      ),
+    ).toBe("2026年12月28日 – 2027年1月3日");
+
+    expect(
+      formatCalendarWeekRange(
+        new Date(2026, 11, 7),
+        new Date(2026, 11, 13),
+        "en",
+      ),
+    ).toBe("Dec 7 – 13, 2026");
+    expect(
+      formatCalendarWeekRange(
+        new Date(2026, 6, 27),
+        new Date(2026, 7, 2),
+        "en",
+      ),
+    ).toBe("Jul 27 – Aug 2, 2026");
+    expect(
+      formatCalendarWeekRange(
+        new Date(2026, 11, 28),
+        new Date(2027, 0, 3),
+        "en",
+      ),
+    ).toBe("Dec 28, 2026 – Jan 3, 2027");
   });
 });

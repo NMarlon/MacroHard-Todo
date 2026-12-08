@@ -28,13 +28,13 @@ import {
   calendarMonthGrid,
   calendarWeekDays,
   dateToISO,
+  formatCalendarWeekRange,
   formatDateHeader,
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
   groupTasksByCalendarDate,
   isoToDate,
-  plannedRangeTitle,
   resolveWeekStartsOn,
   todayISO,
   type MessageKey,
@@ -140,7 +140,7 @@ export function CalendarPanel({
         locale,
       );
     }
-    return plannedRangeTitle(
+    return formatCalendarWeekRange(
       isoToDate(weekCells[0].iso),
       isoToDate(weekCells[6].iso),
       locale,

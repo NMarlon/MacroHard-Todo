@@ -21,12 +21,12 @@ import {
   calendarMonthGrid,
   calendarWeekDays,
   dateToISO,
+  formatCalendarWeekRange,
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
   groupTasksByCalendarDate,
   isoToDate,
-  plannedRangeTitle,
   resolveWeekStartsOn,
   taskCalendarDate,
   todayISO,
@@ -199,7 +199,7 @@ export function CalendarView({
     }
     const first = isoToDate(weekCells[0].iso);
     const last = isoToDate(weekCells[6].iso);
-    return plannedRangeTitle(first, last, locale);
+    return formatCalendarWeekRange(first, last, locale);
   }, [mode, cursorDate, weekCells, locale]);
 
   const stepPeriod = (delta: number) => {
@@ -211,7 +211,9 @@ export function CalendarView({
       );
       setCursorISO(dateToISO(next));
     } else {
-      setCursorISO(addDaysISO(cursorISO, delta * 7));
+      const next = addDaysISO(cursorISO, delta * 7);
+      setCursorISO(next);
+      onSelectDate(next);
     }
   };
 
@@ -696,12 +698,19 @@ function CalendarWeekColumn({
   onToggleComplete: (id: string) => void;
   onContextMenuTask: (task: Task, event: ReactMouseEvent<HTMLElement>) => void;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isZh = locale === "zh-CN";
   const { isOver, setNodeRef } = useDroppable({
     id: `day:${cell.iso}`,
     data: { iso: cell.iso },
   });
   const isToday = cell.iso === today;
+  const dayText =
+    cell.day === 1
+      ? isZh
+        ? `${cell.month + 1}月1日`
+        : `${EN_MONTH_SHORT[cell.month]} 1`
+      : String(cell.day);
 
   return (
     <div
@@ -712,10 +721,21 @@ function CalendarWeekColumn({
       onClick={onSelectDay}
     >
       <div className="cal-week-head">
-        <div className="cal-week-head-left">
+        <div className="cal-week-head-top">
           <span className="cal-week-wd">{weekdayLabel}</span>
-          <span className={`cal-day-num ${isToday ? "today" : ""}`}>
-            {cell.day}
+          {subLabel ? (
+            <span className={`cal-lunar-label ${subLabel.kind}`}>
+              {subLabel.text}
+            </span>
+          ) : null}
+        </div>
+        <div className="cal-week-head-bottom">
+          <span
+            className={`cal-day-num ${isToday ? "today" : ""} ${
+              cell.day === 1 ? "month-start" : ""
+            }`}
+          >
+            {dayText}
           </span>
           {badge ? (
             <span className={`cal-cn-badge ${badge}`}>
@@ -724,12 +744,10 @@ function CalendarWeekColumn({
                 : t("calendar.makeupBadge")}
             </span>
           ) : null}
+          {items.length > 0 ? (
+            <span className="cal-week-count">{items.length}</span>
+          ) : null}
         </div>
-        {subLabel ? (
-          <span className={`cal-lunar-label ${subLabel.kind}`}>
-            {subLabel.text}
-          </span>
-        ) : null}
       </div>
 
       <div className="cal-week-body">

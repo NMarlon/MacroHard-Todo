@@ -1,5 +1,21 @@
 import { addDaysISO, dateToISO, isoToDate } from "./dates";
 import { activeTasks, type DB, type Task, type WeekStartDay } from "./model";
+import { getActiveLocale, type Locale } from "../i18n";
+
+const EN_MONTHS_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
 
 export interface CalendarDayCell {
   iso: string;
@@ -96,4 +112,34 @@ export function groupTasksByCalendarDate(
     list.sort(compareCalendarTasks);
   }
   return map;
+}
+
+/** 格式化日历周视图顶部日期范围：`2026年12月7日 – 12月13日` / `Dec 7 – 13, 2026` */
+export function formatCalendarWeekRange(
+  start: Date,
+  end: Date,
+  locale?: Locale,
+): string {
+  const loc = locale ?? getActiveLocale();
+  const sy = start.getFullYear();
+  const sm = start.getMonth();
+  const sd = start.getDate();
+  const ey = end.getFullYear();
+  const em = end.getMonth();
+  const ed = end.getDate();
+
+  if (loc === "zh-CN") {
+    if (sy !== ey) {
+      return `${sy}年${sm + 1}月${sd}日 – ${ey}年${em + 1}月${ed}日`;
+    }
+    return `${sy}年${sm + 1}月${sd}日 – ${em + 1}月${ed}日`;
+  }
+
+  if (sy !== ey) {
+    return `${EN_MONTHS_SHORT[sm]} ${sd}, ${sy} – ${EN_MONTHS_SHORT[em]} ${ed}, ${ey}`;
+  }
+  if (sm === em) {
+    return `${EN_MONTHS_SHORT[sm]} ${sd} – ${ed}, ${sy}`;
+  }
+  return `${EN_MONTHS_SHORT[sm]} ${sd} – ${EN_MONTHS_SHORT[em]} ${ed}, ${sy}`;
 }

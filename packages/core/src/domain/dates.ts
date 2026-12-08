@@ -80,7 +80,7 @@ function weekdayCN(d: Date): string {
   return "日一二三四五六"[d.getDay()];
 }
 
-/** 任务行紧凑日期标签（不含具体时间）：今天 / 明天 / 昨天 / 9月27日, 周日 / Sun, Sep 27 */
+/** 任务行紧凑日期标签（不含具体时间）：今天 / 明天 / 昨天 / 9月27日 周日 / Sun, Sep 27 */
 export function dueDateLabel(dueDate?: string, locale?: Locale): string {
   if (!dueDate) return "";
   const loc = locale ?? getActiveLocale();
@@ -96,8 +96,8 @@ export function dueDateLabel(dueDate?: string, locale?: Locale): string {
   const sameYear = d.getFullYear() === new Date().getFullYear();
   if (loc === "zh-CN") {
     return sameYear
-      ? `${d.getMonth() + 1}月${d.getDate()}日, 周${weekdayCN(d)}`
-      : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日, 周${weekdayCN(d)}`;
+      ? `${d.getMonth() + 1}月${d.getDate()}日 周${weekdayCN(d)}`
+      : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 周${weekdayCN(d)}`;
   }
   const wd = EN_WEEKDAYS_SHORT[d.getDay()];
   const mon = EN_MONTHS_SHORT[d.getMonth()];
@@ -135,7 +135,7 @@ export function dueLabel(dueDate?: string, dueTime?: string, locale?: Locale): s
   return dueTime ? `${base} ${dueTime}` : base;
 }
 
-/** 日期的口语标签：今天 / 明天 / 昨天 / 11月29日, 周日 / Sun, Nov 29 */
+/** 日期的口语标签：今天 / 明天 / 昨天 / 11月29日 周日 / Sun, Nov 29 */
 export function dayLabel(iso: string, locale?: Locale): string {
   const loc = locale ?? getActiveLocale();
   const today = todayISO();
@@ -148,7 +148,7 @@ export function dayLabel(iso: string, locale?: Locale): string {
   }
   const d = isoToDate(iso);
   if (loc === "zh-CN") {
-    return `${d.getMonth() + 1}月${d.getDate()}日, 周${weekdayCN(d)}`;
+    return `${d.getMonth() + 1}月${d.getDate()}日 周${weekdayCN(d)}`;
   }
   return `${EN_WEEKDAYS_SHORT[d.getDay()]}, ${EN_MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
 }
