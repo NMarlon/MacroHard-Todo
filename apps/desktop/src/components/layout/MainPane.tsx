@@ -28,6 +28,7 @@ import {
   activeLists,
   DEFAULT_LIST_ID,
   displayListName,
+  dueDateLabel,
   formatDateHeader,
   isoToDate,
   presetTone,
@@ -637,6 +638,13 @@ export function MainPane({
           important={view.type === "smart" && view.id === "important"}
           dueToday={view.type === "smart" && view.id === "planned"}
           defaultDueDate={isCalendar ? calendarDate : undefined}
+          placeholder={
+            isCalendar
+              ? t("calendar.addTaskForDate", {
+                  date: dueDateLabel(calendarDate, locale),
+                })
+              : undefined
+          }
         />
       ) : null}
     </main>

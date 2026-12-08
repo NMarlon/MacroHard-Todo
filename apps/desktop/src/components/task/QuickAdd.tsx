@@ -10,12 +10,14 @@ export function QuickAdd({
   important,
   dueToday,
   defaultDueDate,
+  placeholder,
 }: {
   listId?: string;
   myDay?: boolean | string;
   important?: boolean;
   dueToday?: boolean;
   defaultDueDate?: string;
+  placeholder?: string;
 }) {
   const { t } = useI18n();
   const [value, setValue] = useState("");
@@ -70,7 +72,11 @@ export function QuickAdd({
           <input
             ref={ref}
             value={value}
-            placeholder={listId ? t("task.addPlaceholder") : t("quickAdd.noList")}
+            placeholder={
+              listId
+                ? (placeholder ?? t("task.addPlaceholder"))
+                : t("quickAdd.noList")
+            }
             disabled={!listId}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
@@ -99,7 +105,9 @@ export function QuickAdd({
             <PlusIcon />
           </span>
           <span className="quick-add-label">
-            {listId ? t("task.addPlaceholder") : t("quickAdd.noList")}
+            {listId
+              ? (placeholder ?? t("task.addPlaceholder"))
+              : t("quickAdd.noList")}
           </span>
         </button>
       )}

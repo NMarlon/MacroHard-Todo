@@ -99,6 +99,7 @@ export const zhCN = {
   "calendar.moreCount": "+{count} 更多",
   "calendar.noTasksOnDay": "这一天暂无排期任务",
   "calendar.addForDay": "为这一天添加任务",
+  "calendar.addTaskForDate": "添加任务至 {date}",
   "calendar.holidayBadge": "休",
   "calendar.makeupBadge": "班",
   "section.completed": "已完成",

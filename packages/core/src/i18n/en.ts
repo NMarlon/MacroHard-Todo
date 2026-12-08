@@ -101,6 +101,7 @@ export const en: MessageDictionary = {
   "calendar.moreCount": "+{count} more",
   "calendar.noTasksOnDay": "No scheduled tasks for this day",
   "calendar.addForDay": "Add task for this day",
+  "calendar.addTaskForDate": "Add task for {date}",
   "calendar.holidayBadge": "Off",
   "calendar.makeupBadge": "Work",
   "section.completed": "Completed",

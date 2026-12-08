@@ -70,7 +70,7 @@ interface CalendarViewProps {
   listNames: Map<string, string>;
 }
 
-const MONTH_MAX_PILLS = 4;
+const MONTH_MAX_PILLS = 10;
 
 export function CalendarView({
   selectedDate,
@@ -95,6 +95,8 @@ export function CalendarView({
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => isoToDate(today).getFullYear());
   const monthPickerRef = useRef<HTMLDivElement>(null);
+  const monthGridRef = useRef<HTMLDivElement>(null);
+  const [cellRowHeight, setCellRowHeight] = useState(110);
 
   useEffect(() => {
     if (!monthPickerOpen) return;
@@ -122,11 +124,16 @@ export function CalendarView({
     [db.settings.weekStartsOn],
   );
 
-  const weekdayLabels = useMemo(
+  const weekdayEntries = useMemo(
     () =>
-      Array.from({ length: 7 }, (_, i) =>
-        t(`weekday.full.${(weekStartsOn + i) % 7}` as MessageKey),
-      ),
+      Array.from({ length: 7 }, (_, i) => {
+        const dow = (weekStartsOn + i) % 7;
+        return {
+          dow,
+          isWeekend: dow === 0 || dow === 6,
+          label: t(`weekday.full.${dow}` as MessageKey),
+        };
+      }),
     [weekStartsOn, t],
   );
 
@@ -141,6 +148,23 @@ export function CalendarView({
       ),
     [cursorDate, weekStartsOn],
   );
+
+  const weekRowCount = Math.max(1, monthCells.length / 7);
+
+  useEffect(() => {
+    if (mode !== "month") return;
+    const el = monthGridRef.current;
+    if (!el) return;
+    const recompute = () => {
+      const rowH = el.clientHeight / weekRowCount;
+      if (rowH > 0) setCellRowHeight(rowH);
+    };
+    recompute();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(recompute);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [mode, weekRowCount]);
 
   const weekCells = useMemo(
     () => calendarWeekDays(cursorISO, weekStartsOn),
@@ -320,11 +344,14 @@ export function CalendarView({
         <div className="calendar-controls">
           <button
             type="button"
-            className={`cal-tool-btn ${showCompleted ? "active" : ""}`}
+            className={`cal-tool-btn cal-toggle-chip ${showCompleted ? "active" : ""}`}
             aria-pressed={showCompleted}
             onClick={() => setShowCompleted((v) => !v)}
           >
-            {t("calendar.showCompleted")}
+            <span className={`cal-toggle-box ${showCompleted ? "checked" : ""}`}>
+              {showCompleted ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
+            </span>
+            <span>{t("calendar.showCompleted")}</span>
           </button>
           <div className="cal-mode-switch" role="tablist">
             <button
@@ -360,32 +387,38 @@ export function CalendarView({
         {mode === "month" ? (
           <div className="cal-month-wrap">
             <div className="cal-weekday-row">
-              {weekdayLabels.map((label) => (
-                <div key={label} className="cal-weekday-head">
-                  {label}
+              {weekdayEntries.map((entry) => (
+                <div
+                  key={entry.dow}
+                  className={`cal-weekday-head ${entry.isWeekend ? "weekend" : ""}`}
+                >
+                  {entry.label}
                 </div>
               ))}
             </div>
             <div
+              ref={monthGridRef}
               className="cal-month-grid"
               style={{
-                gridTemplateRows: `repeat(${monthCells.length / 7}, minmax(98px, 1fr))`,
+                gridTemplateRows: `repeat(${weekRowCount}, minmax(0, 1fr))`,
               }}
             >
-              {monthCells.map((cell) => {
+              {monthCells.map((cell, idx) => {
                 const items = tasksByDate.get(cell.iso) ?? [];
                 const badge = isZh ? getChineseDayBadge(cell.iso) : null;
                 const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
+                const isWeekend = weekdayEntries[idx % 7]?.isWeekend ?? false;
                 return (
                   <CalendarDayCellBox
                     key={cell.iso}
                     cell={cell}
                     today={today}
                     selected={selectedDate === cell.iso}
+                    isWeekend={isWeekend}
                     badge={badge}
                     subLabel={subLabel}
                     items={items}
-                    maxVisible={MONTH_MAX_PILLS}
+                    rowHeight={cellRowHeight}
                     selectedTaskId={selectedTaskId}
                     onSelectDay={() => onSelectDate(cell.iso)}
                     onExpandDay={() => {
@@ -407,11 +440,13 @@ export function CalendarView({
               const items = tasksByDate.get(cell.iso) ?? [];
               const badge = isZh ? getChineseDayBadge(cell.iso) : null;
               const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
+              const entry = weekdayEntries[idx];
               return (
                 <CalendarWeekColumn
                   key={cell.iso}
                   cell={cell}
-                  weekdayLabel={weekdayLabels[idx]}
+                  weekdayLabel={entry?.label ?? ""}
+                  isWeekend={entry?.isWeekend ?? false}
                   today={today}
                   selected={selectedDate === cell.iso}
                   badge={badge}
@@ -523,10 +558,11 @@ function CalendarDayCellBox({
   cell,
   today,
   selected,
+  isWeekend,
   badge,
   subLabel,
   items,
-  maxVisible,
+  rowHeight,
   selectedTaskId,
   onSelectDay,
   onExpandDay,
@@ -537,10 +573,11 @@ function CalendarDayCellBox({
   cell: CalendarDayCell;
   today: string;
   selected: boolean;
+  isWeekend: boolean;
   badge: "holiday" | "makeup" | null;
   subLabel: ChineseDaySubLabel | null;
   items: Task[];
-  maxVisible: number;
+  rowHeight: number;
   selectedTaskId: string | null;
   onSelectDay: () => void;
   onExpandDay: () => void;
@@ -554,15 +591,22 @@ function CalendarDayCellBox({
     data: { iso: cell.iso },
   });
   const isToday = cell.iso === today;
-  const shown = items.slice(0, maxVisible);
+  // +N 徽标内联在最后一条待办右侧，不额外占行；头部+内边距约 33px，单条紧凑胶囊约 22px
+  const visibleLimit = Math.max(
+    1,
+    Math.min(MONTH_MAX_PILLS, Math.floor((rowHeight - 33) / 22)),
+  );
+  const shown = items.slice(0, visibleLimit);
   const overflow = items.length - shown.length;
 
   return (
     <div
       ref={setNodeRef}
       className={`cal-cell ${cell.inMonth ? "" : "outside"} ${
-        isToday ? "today" : ""
-      } ${selected ? "selected" : ""} ${isOver ? "drop-over" : ""}`}
+        isWeekend ? "weekend" : ""
+      } ${isToday ? "today" : ""} ${selected ? "selected" : ""} ${
+        isOver ? "drop-over" : ""
+      }`}
       onClick={onSelectDay}
     >
       <div className="cal-cell-head">
@@ -584,29 +628,38 @@ function CalendarDayCellBox({
       </div>
 
       <div className="cal-cell-items">
-        {shown.map((task) => (
-          <CalendarTaskPill
-            key={task.id}
-            task={task}
-            today={today}
-            selected={selectedTaskId === task.id}
-            onSelect={() => onSelectTask(task.id)}
-            onToggleComplete={() => onToggleComplete(task.id)}
-            onContextMenu={(ev) => onContextMenuTask(task, ev)}
-          />
-        ))}
-        {overflow > 0 ? (
-          <button
-            type="button"
-            className="cal-more-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              onExpandDay();
-            }}
-          >
-            {t("calendar.moreCount", { count: overflow })}
-          </button>
-        ) : null}
+        {shown.map((task, idx) => {
+          const isLastWithMore = overflow > 0 && idx === shown.length - 1;
+          const pill = (
+            <CalendarTaskPill
+              key={task.id}
+              task={task}
+              today={today}
+              selected={selectedTaskId === task.id}
+              onSelect={() => onSelectTask(task.id)}
+              onToggleComplete={() => onToggleComplete(task.id)}
+              onContextMenu={(ev) => onContextMenuTask(task, ev)}
+            />
+          );
+          if (!isLastWithMore) return pill;
+          return (
+            <div key={task.id} className="cal-pill-last-row">
+              {pill}
+              <button
+                type="button"
+                className="cal-more-chip"
+                title={t("calendar.moreCount", { count: overflow })}
+                aria-label={t("calendar.moreCount", { count: overflow })}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onExpandDay();
+                }}
+              >
+                +{overflow}
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -615,6 +668,7 @@ function CalendarDayCellBox({
 function CalendarWeekColumn({
   cell,
   weekdayLabel,
+  isWeekend,
   today,
   selected,
   badge,
@@ -629,6 +683,7 @@ function CalendarWeekColumn({
 }: {
   cell: CalendarDayCell;
   weekdayLabel: string;
+  isWeekend: boolean;
   today: string;
   selected: boolean;
   badge: "holiday" | "makeup" | null;
@@ -651,9 +706,9 @@ function CalendarWeekColumn({
   return (
     <div
       ref={setNodeRef}
-      className={`cal-week-col ${isToday ? "today" : ""} ${
-        selected ? "selected" : ""
-      } ${isOver ? "drop-over" : ""}`}
+      className={`cal-week-col ${isWeekend ? "weekend" : ""} ${
+        isToday ? "today" : ""
+      } ${selected ? "selected" : ""} ${isOver ? "drop-over" : ""}`}
       onClick={onSelectDay}
     >
       <div className="cal-week-head">
