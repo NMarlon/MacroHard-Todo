@@ -7,7 +7,22 @@ import {
   View,
   type ListRenderItemInfo,
 } from "react-native";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react-native";
+
+const EN_MONTH_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
 import {
   addDaysISO,
   calendarMonthGrid,
@@ -74,6 +89,8 @@ export function CalendarPanel({
   const [mode, setMode] = useState<"month" | "week">("month");
   const [cursorISO, setCursorISO] = useState(today);
   const [showCompleted, setShowCompleted] = useState(true);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState(() => isoToDate(today).getFullYear());
 
   const weekStartsOn = useMemo(
     () => resolveWeekStartsOn(db.settings.weekStartsOn),
@@ -219,12 +236,24 @@ export function CalendarPanel({
           >
             <ChevronRight size={16} color={headerFg} />
           </Pressable>
-          <Text
-            numberOfLines={1}
-            style={[styles.periodText, { color: headerFg }]}
+          <Pressable
+            style={styles.periodBtn}
+            onPress={() => {
+              if (!monthPickerOpen) {
+                setPickerYear(cursorDate.getFullYear());
+              }
+              setMonthPickerOpen((v) => !v);
+            }}
+            hitSlop={6}
           >
-            {periodTitle}
-          </Text>
+            <Text
+              numberOfLines={1}
+              style={[styles.periodText, { color: headerFg }]}
+            >
+              {periodTitle}
+            </Text>
+            <ChevronDown size={14} color={headerFg} />
+          </Pressable>
         </View>
 
         <View style={[styles.modeSwitch, { backgroundColor: pillBg }]}>
@@ -265,6 +294,67 @@ export function CalendarPanel({
           </Pressable>
         </View>
       </View>
+
+      {/* 年月快速选择器 */}
+      {monthPickerOpen ? (
+        <View
+          style={[
+            styles.monthPickerCard,
+            { backgroundColor: palette.card, borderColor: palette.border },
+          ]}
+        >
+          <View style={styles.mpHead}>
+            <Pressable
+              style={styles.mpNavBtn}
+              onPress={() => setPickerYear((y) => y - 1)}
+              hitSlop={8}
+            >
+              <ChevronLeft size={16} color={palette.textSecondary} />
+            </Pressable>
+            <Text style={[styles.mpYearText, { color: palette.text }]}>
+              {isZh ? `${pickerYear}年` : String(pickerYear)}
+            </Text>
+            <Pressable
+              style={styles.mpNavBtn}
+              onPress={() => setPickerYear((y) => y + 1)}
+              hitSlop={8}
+            >
+              <ChevronRight size={16} color={palette.textSecondary} />
+            </Pressable>
+          </View>
+          <View style={styles.mpGrid}>
+            {Array.from({ length: 12 }, (_, m) => {
+              const isActive =
+                pickerYear === cursorDate.getFullYear() &&
+                m === cursorDate.getMonth();
+              return (
+                <Pressable
+                  key={m}
+                  style={[
+                    styles.mpItem,
+                    isActive && { backgroundColor: accentColor },
+                  ]}
+                  onPress={() => {
+                    const target = dateToISO(new Date(pickerYear, m, 1));
+                    setCursorISO(target);
+                    if (mode === "week") onSelectDate(target);
+                    setMonthPickerOpen(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.mpItemText,
+                      { color: isActive ? "#ffffff" : palette.text },
+                    ]}
+                  >
+                    {isZh ? `${m + 1}月` : EN_MONTH_SHORT[m]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
 
       {/* 月历 / 周条卡片 */}
       <View
@@ -597,5 +687,47 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14,
     opacity: 0.78,
+  },
+  periodBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    flexShrink: 1,
+  },
+  monthPickerCard: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 10,
+  },
+  mpHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  mpNavBtn: {
+    width: 30,
+    height: 30,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mpYearText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  mpGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  mpItem: {
+    width: "25%",
+    height: 34,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mpItemText: {
+    fontSize: 13,
+    fontWeight: "500",
   },
 });

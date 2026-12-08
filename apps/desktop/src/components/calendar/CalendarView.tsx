@@ -1,5 +1,7 @@
 import {
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
@@ -37,10 +39,26 @@ import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import {
   CheckSmallIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   StarFilledIcon,
 } from "../ui/icons";
+
+const EN_MONTH_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
 
 type CalendarMode = "month" | "week";
 
@@ -74,6 +92,30 @@ export function CalendarView({
   const [cursorISO, setCursorISO] = useState<string>(today);
   const [showCompleted, setShowCompleted] = useState(true);
   const [draggingTask, setDraggingTask] = useState<Task | null>(null);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState(() => isoToDate(today).getFullYear());
+  const monthPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!monthPickerOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        monthPickerRef.current &&
+        !monthPickerRef.current.contains(e.target as Node)
+      ) {
+        setMonthPickerOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMonthPickerOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [monthPickerOpen]);
 
   const weekStartsOn = useMemo(
     () => resolveWeekStartsOn(db.settings.weekStartsOn),
@@ -202,7 +244,77 @@ export function CalendarView({
           >
             <ChevronRightIcon size={16} />
           </button>
-          <span className="calendar-period-title">{periodTitle}</span>
+          <div className="cal-period-wrap" ref={monthPickerRef}>
+            <button
+              type="button"
+              className={`calendar-period-btn ${monthPickerOpen ? "open" : ""}`}
+              aria-expanded={monthPickerOpen}
+              onClick={() => {
+                if (!monthPickerOpen) {
+                  setPickerYear(cursorDate.getFullYear());
+                }
+                setMonthPickerOpen((v) => !v);
+              }}
+            >
+              <span className="calendar-period-title">{periodTitle}</span>
+              <ChevronDownIcon size={14} className="cal-period-chevron" />
+            </button>
+            {monthPickerOpen ? (
+              <div className="cal-month-picker" role="dialog">
+                <div className="cal-mp-head">
+                  <button
+                    type="button"
+                    className="cal-mp-nav"
+                    aria-label={t("calendar.prev")}
+                    onClick={() => setPickerYear((y) => y - 1)}
+                  >
+                    <ChevronLeftIcon size={14} />
+                  </button>
+                  <span className="cal-mp-year">
+                    {isZh ? `${pickerYear}年` : String(pickerYear)}
+                  </span>
+                  <button
+                    type="button"
+                    className="cal-mp-nav"
+                    aria-label={t("calendar.next")}
+                    onClick={() => setPickerYear((y) => y + 1)}
+                  >
+                    <ChevronRightIcon size={14} />
+                  </button>
+                </div>
+                <div className="cal-mp-grid">
+                  {Array.from({ length: 12 }, (_, m) => {
+                    const todayDate = isoToDate(today);
+                    const isCurrentMonth =
+                      pickerYear === todayDate.getFullYear() &&
+                      m === todayDate.getMonth();
+                    const isActive =
+                      pickerYear === cursorDate.getFullYear() &&
+                      m === cursorDate.getMonth();
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`cal-mp-item ${isActive ? "active" : ""} ${
+                          isCurrentMonth ? "today" : ""
+                        }`}
+                        onClick={() => {
+                          const target = dateToISO(new Date(pickerYear, m, 1));
+                          setCursorISO(target);
+                          if (mode === "week") {
+                            onSelectDate(target);
+                          }
+                          setMonthPickerOpen(false);
+                        }}
+                      >
+                        {isZh ? `${m + 1}月` : EN_MONTH_SHORT[m]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
 
         <div className="calendar-controls">
