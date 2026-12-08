@@ -15,13 +15,13 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import {
-  DEFAULT_LIST_ID,
   addDaysISO,
   calendarMonthGrid,
   calendarWeekDays,
   dateToISO,
   formatYearMonth,
   getChineseDayBadge,
+  getChineseDaySubLabel,
   groupTasksByCalendarDate,
   isoToDate,
   plannedRangeTitle,
@@ -29,6 +29,7 @@ import {
   taskCalendarDate,
   todayISO,
   type CalendarDayCell,
+  type ChineseDaySubLabel,
   type MessageKey,
   type Task,
 } from "@macrohard-todo/core";
@@ -38,7 +39,6 @@ import {
   CheckSmallIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  PlusIcon,
   StarFilledIcon,
 } from "../ui/icons";
 
@@ -67,15 +67,12 @@ export function CalendarView({
   const query = useStore((s) => s.query);
   const toggleComplete = useStore((s) => s.toggleComplete);
   const updateTask = useStore((s) => s.updateTask);
-  const addTask = useStore((s) => s.addTask);
 
   const today = todayISO();
   const isZh = locale === "zh-CN";
   const [mode, setMode] = useState<CalendarMode>("month");
   const [cursorISO, setCursorISO] = useState<string>(today);
   const [showCompleted, setShowCompleted] = useState(true);
-  const [inlineAddDate, setInlineAddDate] = useState<string | null>(null);
-  const [inlineDraft, setInlineDraft] = useState("");
   const [draggingTask, setDraggingTask] = useState<Task | null>(null);
 
   const weekStartsOn = useMemo(
@@ -155,19 +152,6 @@ export function CalendarView({
   const jumpToday = () => {
     setCursorISO(today);
     onSelectDate(today);
-  };
-
-  const submitInlineAdd = (iso: string) => {
-    const trimmed = inlineDraft.trim();
-    if (trimmed) {
-      addTask({
-        listId: DEFAULT_LIST_ID,
-        title: trimmed,
-        dueDate: iso,
-      });
-    }
-    setInlineDraft("");
-    setInlineAddDate(null);
   };
 
   const sensors = useSensors(
@@ -279,6 +263,7 @@ export function CalendarView({
               {monthCells.map((cell) => {
                 const items = tasksByDate.get(cell.iso) ?? [];
                 const badge = isZh ? getChineseDayBadge(cell.iso) : null;
+                const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
                 return (
                   <CalendarDayCellBox
                     key={cell.iso}
@@ -286,23 +271,11 @@ export function CalendarView({
                     today={today}
                     selected={selectedDate === cell.iso}
                     badge={badge}
+                    subLabel={subLabel}
                     items={items}
                     maxVisible={MONTH_MAX_PILLS}
                     selectedTaskId={selectedTaskId}
-                    inlineOpen={inlineAddDate === cell.iso}
-                    inlineDraft={inlineDraft}
                     onSelectDay={() => onSelectDate(cell.iso)}
-                    onOpenInlineAdd={() => {
-                      onSelectDate(cell.iso);
-                      setInlineAddDate(cell.iso);
-                      setInlineDraft("");
-                    }}
-                    onChangeInlineDraft={setInlineDraft}
-                    onSubmitInlineAdd={() => submitInlineAdd(cell.iso)}
-                    onCancelInlineAdd={() => {
-                      setInlineAddDate(null);
-                      setInlineDraft("");
-                    }}
                     onExpandDay={() => {
                       onSelectDate(cell.iso);
                       setCursorISO(cell.iso);
@@ -321,6 +294,7 @@ export function CalendarView({
             {weekCells.map((cell, idx) => {
               const items = tasksByDate.get(cell.iso) ?? [];
               const badge = isZh ? getChineseDayBadge(cell.iso) : null;
+              const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
               return (
                 <CalendarWeekColumn
                   key={cell.iso}
@@ -329,23 +303,11 @@ export function CalendarView({
                   today={today}
                   selected={selectedDate === cell.iso}
                   badge={badge}
+                  subLabel={subLabel}
                   items={items}
                   listNames={listNames}
                   selectedTaskId={selectedTaskId}
-                  inlineOpen={inlineAddDate === cell.iso}
-                  inlineDraft={inlineDraft}
                   onSelectDay={() => onSelectDate(cell.iso)}
-                  onOpenInlineAdd={() => {
-                    onSelectDate(cell.iso);
-                    setInlineAddDate(cell.iso);
-                    setInlineDraft("");
-                  }}
-                  onChangeInlineDraft={setInlineDraft}
-                  onSubmitInlineAdd={() => submitInlineAdd(cell.iso)}
-                  onCancelInlineAdd={() => {
-                    setInlineAddDate(null);
-                    setInlineDraft("");
-                  }}
                   onSelectTask={onSelectTask}
                   onToggleComplete={toggleComplete}
                   onContextMenuTask={onContextMenuTask}
@@ -450,16 +412,11 @@ function CalendarDayCellBox({
   today,
   selected,
   badge,
+  subLabel,
   items,
   maxVisible,
   selectedTaskId,
-  inlineOpen,
-  inlineDraft,
   onSelectDay,
-  onOpenInlineAdd,
-  onChangeInlineDraft,
-  onSubmitInlineAdd,
-  onCancelInlineAdd,
   onExpandDay,
   onSelectTask,
   onToggleComplete,
@@ -469,16 +426,11 @@ function CalendarDayCellBox({
   today: string;
   selected: boolean;
   badge: "holiday" | "makeup" | null;
+  subLabel: ChineseDaySubLabel | null;
   items: Task[];
   maxVisible: number;
   selectedTaskId: string | null;
-  inlineOpen: boolean;
-  inlineDraft: string;
   onSelectDay: () => void;
-  onOpenInlineAdd: () => void;
-  onChangeInlineDraft: (v: string) => void;
-  onSubmitInlineAdd: () => void;
-  onCancelInlineAdd: () => void;
   onExpandDay: () => void;
   onSelectTask: (id: string) => void;
   onToggleComplete: (id: string) => void;
@@ -512,41 +464,14 @@ function CalendarDayCellBox({
               : t("calendar.makeupBadge")}
           </span>
         ) : null}
-        <button
-          type="button"
-          className="cal-cell-add"
-          title={t("calendar.addForDay")}
-          aria-label={t("calendar.addForDay")}
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenInlineAdd();
-          }}
-        >
-          <PlusIcon size={13} />
-        </button>
+        {subLabel ? (
+          <span className={`cal-lunar-label ${subLabel.kind}`}>
+            {subLabel.text}
+          </span>
+        ) : null}
       </div>
 
       <div className="cal-cell-items">
-        {inlineOpen ? (
-          <input
-            className="cal-inline-input"
-            autoFocus
-            value={inlineDraft}
-            placeholder={t("task.addPlaceholder")}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => onChangeInlineDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                onSubmitInlineAdd();
-              } else if (e.key === "Escape") {
-                e.stopPropagation();
-                onCancelInlineAdd();
-              }
-            }}
-            onBlur={onSubmitInlineAdd}
-          />
-        ) : null}
         {shown.map((task) => (
           <CalendarTaskPill
             key={task.id}
@@ -581,16 +506,11 @@ function CalendarWeekColumn({
   today,
   selected,
   badge,
+  subLabel,
   items,
   listNames,
   selectedTaskId,
-  inlineOpen,
-  inlineDraft,
   onSelectDay,
-  onOpenInlineAdd,
-  onChangeInlineDraft,
-  onSubmitInlineAdd,
-  onCancelInlineAdd,
   onSelectTask,
   onToggleComplete,
   onContextMenuTask,
@@ -600,16 +520,11 @@ function CalendarWeekColumn({
   today: string;
   selected: boolean;
   badge: "holiday" | "makeup" | null;
+  subLabel: ChineseDaySubLabel | null;
   items: Task[];
   listNames: Map<string, string>;
   selectedTaskId: string | null;
-  inlineOpen: boolean;
-  inlineDraft: string;
   onSelectDay: () => void;
-  onOpenInlineAdd: () => void;
-  onChangeInlineDraft: (v: string) => void;
-  onSubmitInlineAdd: () => void;
-  onCancelInlineAdd: () => void;
   onSelectTask: (id: string) => void;
   onToggleComplete: (id: string) => void;
   onContextMenuTask: (task: Task, event: ReactMouseEvent<HTMLElement>) => void;
@@ -643,41 +558,14 @@ function CalendarWeekColumn({
             </span>
           ) : null}
         </div>
-        <button
-          type="button"
-          className="cal-cell-add visible"
-          title={t("calendar.addForDay")}
-          aria-label={t("calendar.addForDay")}
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenInlineAdd();
-          }}
-        >
-          <PlusIcon size={14} />
-        </button>
+        {subLabel ? (
+          <span className={`cal-lunar-label ${subLabel.kind}`}>
+            {subLabel.text}
+          </span>
+        ) : null}
       </div>
 
       <div className="cal-week-body">
-        {inlineOpen ? (
-          <input
-            className="cal-inline-input"
-            autoFocus
-            value={inlineDraft}
-            placeholder={t("task.addPlaceholder")}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => onChangeInlineDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                onSubmitInlineAdd();
-              } else if (e.key === "Escape") {
-                e.stopPropagation();
-                onCancelInlineAdd();
-              }
-            }}
-            onBlur={onSubmitInlineAdd}
-          />
-        ) : null}
         {items.map((task) => (
           <CalendarTaskPill
             key={task.id}

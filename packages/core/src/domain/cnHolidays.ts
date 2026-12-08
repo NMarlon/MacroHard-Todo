@@ -1,4 +1,4 @@
-import { isoToDate } from "./dates";
+import { addDaysISO, isoToDate } from "./dates";
 
 export interface ChineseHolidayYear {
   /** Official State Council notice reference (国务院办公厅通知文号) */
@@ -218,4 +218,165 @@ export function isChineseStatutoryWorkday(iso: string): boolean {
   }
   const day = isoToDate(iso).getDay();
   return day >= 1 && day <= 5;
+}
+
+export interface ChineseDaySubLabel {
+  text: string;
+  kind: "festival" | "lunar";
+}
+
+const LUNAR_DAY_NAMES = [
+  "",
+  "初一",
+  "初二",
+  "初三",
+  "初四",
+  "初五",
+  "初六",
+  "初七",
+  "初八",
+  "初九",
+  "初十",
+  "十一",
+  "十二",
+  "十三",
+  "十四",
+  "十五",
+  "十六",
+  "十七",
+  "十八",
+  "十九",
+  "二十",
+  "廿一",
+  "廿二",
+  "廿三",
+  "廿四",
+  "廿五",
+  "廿六",
+  "廿七",
+  "廿八",
+  "廿九",
+  "三十",
+];
+
+const MAJOR_SOLAR_FESTIVALS: Readonly<Record<string, string>> = {
+  "01-01": "元旦",
+  "05-01": "劳动节",
+  "10-01": "国庆",
+};
+
+const MINOR_SOLAR_FESTIVALS: Readonly<Record<string, string>> = {
+  "02-14": "情人节",
+  "03-08": "妇女节",
+  "06-01": "儿童节",
+  "12-25": "圣诞",
+};
+
+const MAJOR_LUNAR_FESTIVALS: Readonly<Record<string, string>> = {
+  "正月-1": "春节",
+  "正月-15": "元宵",
+  "五月-5": "端午",
+  "八月-15": "中秋",
+};
+
+const MINOR_LUNAR_FESTIVALS: Readonly<Record<string, string>> = {
+  "七月-7": "七夕",
+  "九月-9": "重阳",
+  "腊月-8": "腊八",
+};
+
+let cnLunarFormatter: Intl.DateTimeFormat | null | undefined;
+const subLabelCache = new Map<string, ChineseDaySubLabel | null>();
+
+function getLunarParts(iso: string): { month: string; day: number } | null {
+  try {
+    if (cnLunarFormatter === undefined) {
+      cnLunarFormatter = new Intl.DateTimeFormat("zh-CN-u-ca-chinese", {
+        month: "long",
+        day: "numeric",
+      });
+    }
+    if (!cnLunarFormatter) return null;
+    const parts = cnLunarFormatter.formatToParts(isoToDate(iso));
+    const month = parts.find((p) => p.type === "month")?.value ?? "";
+    const dayRaw = parts.find((p) => p.type === "day")?.value ?? "";
+    const day = Number(dayRaw.replace(/[^\d]/g, ""));
+    if (!month || !Number.isInteger(day) || day < 1 || day > 30) return null;
+    return { month, day };
+  } catch {
+    cnLunarFormatter = null;
+    return null;
+  }
+}
+
+function qingmingDayInApril(year: number): number {
+  if (year >= 2000 && year <= 2099) {
+    const yy = year % 100;
+    return Math.floor(yy * 0.2422 + 4.81) - Math.floor(yy / 4);
+  }
+  return 4;
+}
+
+function normalizeLunarMonthDisplay(month: string): string {
+  return month.replace("十一月", "冬月").replace("十二月", "腊月");
+}
+
+/**
+ * 返回中文日历单元格右上角副标题：
+ * 优先级：重要法定/传统节日 > 次要节日 > 农历初一月份（冬月/腊月/正月等）> 农历日（初二~三十）。
+ */
+export function getChineseDaySubLabel(iso: string): ChineseDaySubLabel | null {
+  if (subLabelCache.has(iso)) {
+    return subLabelCache.get(iso) ?? null;
+  }
+
+  const year = Number(iso.slice(0, 4));
+  const mmdd = iso.slice(5, 10);
+  const lunar = getLunarParts(iso);
+
+  const isLunarLeap = lunar ? lunar.month.startsWith("闰") : false;
+  const lunarKey = lunar && !isLunarLeap ? `${lunar.month}-${lunar.day}` : "";
+
+  let majorFestival: string | undefined;
+  if (lunar && !isLunarLeap) {
+    majorFestival = MAJOR_LUNAR_FESTIVALS[lunarKey];
+    if (!majorFestival && lunar.month === "腊月" && (lunar.day === 29 || lunar.day === 30)) {
+      const nextLunar = getLunarParts(addDaysISO(iso, 1));
+      if (nextLunar && nextLunar.month === "正月" && nextLunar.day === 1) {
+        majorFestival = "除夕";
+      }
+    }
+  }
+  if (!majorFestival) {
+    majorFestival = MAJOR_SOLAR_FESTIVALS[mmdd];
+  }
+  if (!majorFestival && mmdd.startsWith("04-")) {
+    const d = Number(iso.slice(8, 10));
+    if (d === qingmingDayInApril(year)) {
+      majorFestival = "清明";
+    }
+  }
+
+  let result: ChineseDaySubLabel | null = null;
+  if (majorFestival) {
+    result = { text: majorFestival, kind: "festival" };
+  } else if (lunar && !isLunarLeap && MINOR_LUNAR_FESTIVALS[lunarKey]) {
+    result = { text: MINOR_LUNAR_FESTIVALS[lunarKey], kind: "festival" };
+  } else if (MINOR_SOLAR_FESTIVALS[mmdd]) {
+    result = { text: MINOR_SOLAR_FESTIVALS[mmdd], kind: "festival" };
+  } else if (lunar) {
+    result = {
+      text:
+        lunar.day === 1
+          ? normalizeLunarMonthDisplay(lunar.month)
+          : LUNAR_DAY_NAMES[lunar.day],
+      kind: "lunar",
+    };
+  }
+
+  if (subLabelCache.size >= 600) {
+    subLabelCache.clear();
+  }
+  subLabelCache.set(iso, result);
+  return result;
 }

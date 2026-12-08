@@ -4787,7 +4787,7 @@ button.detail-row:hover {
 .md-notes-label {
   font-size: 11px;
   font-weight: 500;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
 }
 
 .md-notes-toggle {
@@ -4900,7 +4900,7 @@ button.detail-row:hover {
 
 .md-task-done {
   text-decoration: line-through;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
 }
 
 .md-link {
@@ -5119,31 +5119,18 @@ button.detail-row:hover {
   color: #dc2626;
 }
 
-.cal-cell-add {
+.cal-lunar-label {
   margin-left: auto;
-  width: 20px;
-  height: 20px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  cursor: pointer;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.cal-cell:hover .cal-cell-add,
-.cal-cell.selected .cal-cell-add,
-.cal-cell-add.visible,
-.cal-cell-add:focus-visible {
-  opacity: 1;
-}
-
-.cal-cell-add:hover {
-  background: var(--hover);
+.cal-lunar-label.festival {
   color: var(--accent);
+  font-weight: 500;
 }
 
 .cal-cell-items {
@@ -5151,18 +5138,6 @@ button.detail-row:hover {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
-}
-
-.cal-inline-input {
-  width: 100%;
-  box-sizing: border-box;
-  font-size: 12px;
-  padding: 3px 6px;
-  border-radius: 4px;
-  border: 1px solid var(--accent);
-  background: var(--surface);
-  color: var(--text);
-  outline: none;
 }
 
 .cal-pill {
@@ -5194,12 +5169,12 @@ button.detail-row:hover {
 
 .cal-pill.done {
   opacity: 0.58;
-  border-left-color: var(--text-muted);
+  border-left-color: var(--text-tertiary);
 }
 
 .cal-pill.done .cal-pill-title {
   text-decoration: line-through;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
 }
 
 .cal-pill.dragging {
@@ -5218,7 +5193,7 @@ button.detail-row:hover {
   height: 13px;
   margin-top: 1px;
   border-radius: 50%;
-  border: 1.5px solid var(--text-muted);
+  border: 1.5px solid var(--checkbox-border);
   background: transparent;
   color: #fff;
   padding: 0;
@@ -5255,7 +5230,7 @@ button.detail-row:hover {
 
 .cal-pill-sub {
   font-size: 10.5px;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5521,7 +5496,7 @@ html[data-window="widget"] #root {
   grid-template-columns: repeat(7, 1fr);
   text-align: center;
   font-size: 10.5px;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
 }
 
 .widget-cal-grid {
@@ -5552,7 +5527,7 @@ html[data-window="widget"] #root {
 }
 
 .widget-cal-cell.outside {
-  color: var(--text-muted);
+  color: var(--text-tertiary);
   opacity: 0.52;
 }
 
@@ -5683,7 +5658,7 @@ html[data-window="widget"] #root {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
   font-size: 12.5px;
   padding: 24px 8px;
 }
@@ -5708,7 +5683,7 @@ html[data-window="widget"] #root {
   height: 17px;
   margin-top: 1px;
   border-radius: 50%;
-  border: 1.5px solid var(--text-muted);
+  border: 1.5px solid var(--checkbox-border);
   background: transparent;
   color: transparent;
   display: inline-flex;
@@ -5749,7 +5724,7 @@ html[data-window="widget"] #root {
 .widget-star-btn {
   border: none;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
   padding: 2px;
   display: inline-flex;
   align-items: center;
@@ -5787,7 +5762,7 @@ html[data-window="widget"] #root {
 }
 
 .widget-add-input::placeholder {
-  color: var(--text-muted);
+  color: var(--text-tertiary);
 }
 
 /* In-app Updater Dialog & Banner */
@@ -5852,7 +5827,7 @@ html[data-window="widget"] #root {
 
 .update-notes-empty {
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
 }
 
 .md-notes-preview.md-readonly {
@@ -5870,7 +5845,7 @@ html[data-window="widget"] #root {
 }
 
 .update-portable-note {
-  color: var(--text-muted);
+  color: var(--text-tertiary);
 }
 
 .update-progress-wrap {

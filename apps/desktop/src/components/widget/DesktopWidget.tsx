@@ -9,6 +9,7 @@ import {
   dueDateLabel,
   formatYearMonth,
   getChineseDayBadge,
+  getChineseDaySubLabel,
   groupTasksByCalendarDate,
   isoToDate,
   normalizeDb,
@@ -541,10 +542,12 @@ export function DesktopWidget() {
               const isToday = cell.iso === today;
               const isSelected = cell.iso === selectedCalDate;
               const badge = isZh ? getChineseDayBadge(cell.iso) : null;
+              const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
               return (
                 <button
                   key={cell.iso}
                   type="button"
+                  title={subLabel ? `${cell.iso} · ${subLabel.text}` : cell.iso}
                   className={[
                     "widget-cal-cell",
                     cell.inMonth ? "" : "outside",
@@ -582,7 +585,12 @@ export function DesktopWidget() {
           </div>
 
           <div className="widget-cal-day-bar">
-            <span>{dueDateLabel(selectedCalDate, locale)}</span>
+            <span>
+              {dueDateLabel(selectedCalDate, locale)}
+              {isZh && getChineseDaySubLabel(selectedCalDate)
+                ? ` · ${getChineseDaySubLabel(selectedCalDate)!.text}`
+                : ""}
+            </span>
             {selectedDayTasks.length > 0 ? (
               <span className="widget-cal-day-count">
                 {selectedDayTasks.length}

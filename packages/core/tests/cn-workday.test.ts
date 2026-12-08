@@ -5,6 +5,7 @@ import {
   buildNextTask,
   createTask,
   describeRecurrence,
+  getChineseDaySubLabel,
   getCoveredChineseHolidayYears,
   isChineseStatutoryWorkday,
   nextDateForTask,
@@ -162,5 +163,53 @@ describe("Chinese statutory workday recurrence (#7)", () => {
         "zh-CN",
       ),
     ).toBe("工作日");
+  });
+
+  it("computes Chinese festivals and lunar sub-labels accurately", () => {
+    expect(getChineseDaySubLabel("2026-01-01")).toEqual({
+      text: "元旦",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2026-02-16")).toEqual({
+      text: "除夕",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2026-02-17")).toEqual({
+      text: "春节",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2026-04-05")).toEqual({
+      text: "清明",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2026-05-01")).toEqual({
+      text: "劳动节",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2026-06-19")).toEqual({
+      text: "端午",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2026-09-25")).toEqual({
+      text: "中秋",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2026-10-01")).toEqual({
+      text: "国庆",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2026-12-25")).toEqual({
+      text: "圣诞",
+      kind: "festival",
+    });
+    // Regular lunar day & lunar month first day
+    expect(getChineseDaySubLabel("2026-12-08")).toEqual({
+      text: "三十",
+      kind: "lunar",
+    });
+    expect(getChineseDaySubLabel("2026-12-09")).toEqual({
+      text: "冬月",
+      kind: "lunar",
+    });
   });
 });

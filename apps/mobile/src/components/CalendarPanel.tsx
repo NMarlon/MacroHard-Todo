@@ -16,6 +16,7 @@ import {
   formatDateHeader,
   formatYearMonth,
   getChineseDayBadge,
+  getChineseDaySubLabel,
   groupTasksByCalendarDate,
   isoToDate,
   plannedRangeTitle,
@@ -27,7 +28,6 @@ import {
 import { useI18n } from "../hooks/useI18n";
 import { useMobileStore } from "../store/useMobileStore";
 import { usePalette } from "../theme/colors";
-import { getLunarDayLabel } from "../utils/lunar";
 import { SwipeableTaskCard } from "./SwipeableTaskCard";
 
 interface CalendarPanelProps {
@@ -295,10 +295,8 @@ export function CalendarPanel({
             );
             const hasActive = items.some((item) => !item.completed);
             const hasDone = items.some((item) => item.completed);
-            const lunar =
-              mode === "month" && isZh
-                ? getLunarDayLabel(isoToDate(cell.iso))
-                : "";
+            const subLabel =
+              mode === "month" && isZh ? getChineseDaySubLabel(cell.iso) : null;
 
             return (
               <Pressable
@@ -354,19 +352,21 @@ export function CalendarPanel({
                   ) : null}
                 </View>
 
-                {lunar ? (
+                {subLabel ? (
                   <Text
                     numberOfLines={1}
                     style={[
                       styles.lunarText,
                       {
                         color: isSelected
-                          ? "rgba(255,255,255,0.85)"
-                          : palette.textMuted,
+                          ? "rgba(255,255,255,0.9)"
+                          : subLabel.kind === "festival"
+                            ? accentColor
+                            : palette.textMuted,
                       },
                     ]}
                   >
-                    {lunar}
+                    {subLabel.text}
                   </Text>
                 ) : null}
 
