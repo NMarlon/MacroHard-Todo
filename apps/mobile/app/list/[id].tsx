@@ -735,7 +735,7 @@ export default function TaskListScreen() {
           </Pressable>
         ) : (
           <View style={styles.headerActions}>
-            {isMyDay ? (
+            {isMyDay || isTomorrow ? (
               <Pressable
                 style={styles.headerIconBtn}
                 onPress={() => setSuggestOpen(true)}
@@ -1010,9 +1010,10 @@ export default function TaskListScreen() {
           if (dueEditTask) updateTask(dueEditTask.id, { dueDate, dueTime });
         }}
       />
-      {isMyDay ? (
+      {isMyDay || isTomorrow ? (
         <SuggestionSheet
           visible={suggestOpen}
+          target={isTomorrow ? "tomorrow" : "myday"}
           accentColor={visual.accent}
           onClose={() => setSuggestOpen(false)}
           onOpenTask={handleOpenTask}

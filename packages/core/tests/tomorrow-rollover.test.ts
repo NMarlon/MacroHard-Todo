@@ -22,6 +22,7 @@ import {
   completedTasksForView,
   todayISO,
   tomorrowISO,
+  tomorrowSuggestionGroups,
   yesterdayISO,
   type DB,
   type PlatformAdapter,
@@ -335,5 +336,82 @@ describe("Tomorrow view, overdue auto-include & My Day rollover (#11)", () => {
       myDay: tomorrow,
     });
     expect(store.getState().db.tasks.find((t) => t.id === createdId)?.myDay).toBe(tomorrow);
+  });
+
+  it("builds Tomorrow suggestion groups excluding tasks already in Tomorrow", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 8, 9, 0, 0));
+    const today = todayISO();
+    const yesterday = yesterdayISO(today);
+    const tomorrow = tomorrowISO();
+    const nextWeek = addDaysISO(today, 5);
+
+    const db = createDB("dev_1");
+    const tInTomorrow = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Already in tomorrow",
+      myDay: tomorrow,
+      order: 0,
+    });
+    const tDueTomorrow = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Due tomorrow",
+      dueDate: tomorrow,
+      order: 1,
+    });
+    const tOverdue = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Overdue item",
+      dueDate: yesterday,
+      order: 2,
+    });
+    const tMyDayToday = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Today unfinished",
+      myDay: today,
+      order: 3,
+    });
+    const tLater = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Next week item",
+      dueDate: nextWeek,
+      order: 4,
+    });
+    const tRecent = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Recent undated",
+      order: 5,
+    });
+    const tDone = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Completed item",
+      completed: true,
+      completedAt: Date.now(),
+      order: 6,
+    });
+    db.tasks.push(
+      tInTomorrow,
+      tDueTomorrow,
+      tOverdue,
+      tMyDayToday,
+      tLater,
+      tRecent,
+      tDone,
+    );
+
+    const groups = tomorrowSuggestionGroups(db, "zh-CN");
+    expect(groups.map((g) => [g.title, g.tasks.map((x) => x.id)])).toEqual([
+      ["已逾期", [tOverdue.id]],
+      ["今天", [tMyDayToday.id]],
+      ["稍后", [tLater.id]],
+      ["最近添加", [tRecent.id]],
+    ]);
+
+    // When showDueTodayInMyDay is false, due-tomorrow tasks appear in Tomorrow suggestions
+    db.settings.showDueTodayInMyDay = false;
+    const groupsWithDueTomorrow = tomorrowSuggestionGroups(db, "zh-CN");
+    expect(
+      groupsWithDueTomorrow.find((g) => g.title === "明天")?.tasks.map((x) => x.id),
+    ).toEqual([tDueTomorrow.id]);
   });
 });

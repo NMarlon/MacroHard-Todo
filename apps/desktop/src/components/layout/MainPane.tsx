@@ -284,12 +284,12 @@ export function MainPane({
 
   useEffect(() => {
     setSkipSuggestAnim(false);
-    setSuggestOpen(isMyDay && !narrow);
+    setSuggestOpen((isMyDay || isTomorrow) && !narrow);
     setMenuOpen(false);
     setRenaming(false);
     setTaskMenu(null);
     setDatePickerTarget(null);
-  }, [view, isMyDay, narrow]);
+  }, [view, isMyDay, isTomorrow, narrow]);
 
   const startRename = () => {
     if (view.type !== "list") return;
@@ -314,7 +314,7 @@ export function MainPane({
     if (trimmed) renameList(view.id, trimmed);
   };
 
-  const suggestVisible = suggestOpen && isMyDay && !selectedTaskId;
+  const suggestVisible = suggestOpen && (isMyDay || isTomorrow) && !selectedTaskId;
 
   const actions = (
     <>
@@ -344,7 +344,7 @@ export function MainPane({
           </button>
         </div>
       ) : null}
-      {isMyDay ? (
+      {isMyDay || isTomorrow ? (
         <button
           className={`icon-btn ${suggestVisible ? "active" : ""}`}
           onClick={() => {
@@ -643,6 +643,7 @@ export function MainPane({
 
     {suggestVisible ? (
       <SuggestionPanel
+        target={isTomorrow ? "tomorrow" : "myday"}
         noAnim={skipSuggestAnim}
         onClose={() => {
           setSkipSuggestAnim(false);

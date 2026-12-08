@@ -35,6 +35,8 @@ import {
   splitLeadingEmoji,
   stepProgress,
   todayISO,
+  tomorrowISO,
+  tomorrowSuggestionGroups,
   type Locale,
   type Task,
 } from "@macrohard-todo/core";
@@ -45,6 +47,7 @@ import { BottomSheetOverlay } from "./BottomSheetOverlay";
 
 interface SuggestionSheetProps {
   visible: boolean;
+  target?: "myday" | "tomorrow";
   accentColor: string;
   onClose: () => void;
   onOpenTask: (task: Task) => void;
@@ -60,6 +63,7 @@ interface SuggestionTaskRowProps {
   today: string;
   locale: Locale;
   accentColor: string;
+  addLabel: string;
   onOpen: (task: Task) => void;
   onAdd: (taskId: string) => void;
   onComplete: (taskId: string) => void;
@@ -71,6 +75,7 @@ const SuggestionTaskRow = memo(function SuggestionTaskRow({
   today,
   locale,
   accentColor,
+  addLabel,
   onOpen,
   onAdd,
   onComplete,
@@ -169,7 +174,7 @@ const SuggestionTaskRow = memo(function SuggestionTaskRow({
         style={styles.addBtn}
         onPress={() => onAdd(task.id)}
         hitSlop={10}
-        accessibilityLabel={t("task.suggestionsAdd")}
+        accessibilityLabel={addLabel}
       >
         <Plus size={24} color={accentColor} strokeWidth={2} />
       </Pressable>
@@ -184,6 +189,7 @@ const SNAP_TIMING = {
 
 export function SuggestionSheet({
   visible,
+  target = "myday",
   accentColor,
   onClose,
   onOpenTask,
@@ -281,9 +287,16 @@ export function SuggestionSheet({
     return map;
   }, [db, locale]);
 
+  const isTomorrow = target === "tomorrow";
+  const addLabel = isTomorrow
+    ? t("task.addToTomorrow")
+    : t("task.suggestionsAdd");
+
   const rows = useMemo<SuggestionRowItem[]>(() => {
     if (!visible) return [];
-    const groups = myDaySuggestionGroups(db, locale);
+    const groups = isTomorrow
+      ? tomorrowSuggestionGroups(db, locale)
+      : myDaySuggestionGroups(db, locale);
     const out: SuggestionRowItem[] = [];
     groups.forEach((group, groupIdx) => {
       out.push({
@@ -297,14 +310,14 @@ export function SuggestionSheet({
       }
     });
     return out;
-  }, [visible, db, locale]);
+  }, [visible, db, locale, isTomorrow]);
 
   const handleAdd = useCallback(
     (taskId: string) => {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-      setMyDay(taskId, todayISO());
+      setMyDay(taskId, isTomorrow ? tomorrowISO() : todayISO());
     },
-    [setMyDay],
+    [setMyDay, isTomorrow],
   );
 
   const handleComplete = useCallback(
@@ -345,6 +358,7 @@ export function SuggestionSheet({
           today={today}
           locale={locale}
           accentColor={accentColor}
+          addLabel={addLabel}
           onOpen={handleOpen}
           onAdd={handleAdd}
           onComplete={handleComplete}
@@ -357,6 +371,7 @@ export function SuggestionSheet({
       today,
       locale,
       accentColor,
+      addLabel,
       handleOpen,
       handleAdd,
       handleComplete,

@@ -653,3 +653,43 @@ export function myDaySuggestionGroups(db: DB, locale?: Locale): SuggestionGroup[
     { title: t("section.otherTasks", undefined, locale), tasks: rest },
   ].filter((group) => group.tasks.length > 0);
 }
+
+/** 「明天」右侧建议：排除已在明天中的任务，按逾期、今天、明天到期、稍后、最近添加、其他分组 */
+export function tomorrowSuggestionGroups(db: DB, locale?: Locale): SuggestionGroup[] {
+  const today = todayISO();
+  const tomorrow = tomorrowISO();
+  const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
+  const all = activeTasks(db).filter(
+    (t) => !t.completed && !isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
+  );
+  const used = new Set<string>();
+
+  const take = (pred: (t: Task) => boolean, limit = 30): Task[] => {
+    const out: Task[] = [];
+    for (const task of all) {
+      if (out.length >= limit) break;
+      if (used.has(task.id) || !pred(task)) continue;
+      used.add(task.id);
+      out.push(task);
+    }
+    return out;
+  };
+
+  const overdue = take((t) => Boolean(t.dueDate && t.dueDate < today));
+  const todayItems = take(
+    (t) => t.dueDate === today || t.myDay === today,
+  );
+  const dueTomorrow = take((t) => t.dueDate === tomorrow);
+  const later = take((t) => Boolean(t.dueDate && t.dueDate > tomorrow));
+  const recent = take((t) => !t.dueDate && t.createdAt > Date.now() - 14 * 86400000);
+  const rest = take(() => true, 20);
+
+  return [
+    { title: t("section.overdue", undefined, locale), tasks: overdue },
+    { title: t("section.today", undefined, locale), tasks: todayItems },
+    { title: t("section.tomorrow", undefined, locale), tasks: dueTomorrow },
+    { title: t("section.laterShort", undefined, locale), tasks: later },
+    { title: t("section.recent", undefined, locale), tasks: recent },
+    { title: t("section.otherTasks", undefined, locale), tasks: rest },
+  ].filter((group) => group.tasks.length > 0);
+}

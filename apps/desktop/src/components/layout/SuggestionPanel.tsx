@@ -2,16 +2,22 @@ import { useMemo } from "react";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import { activeLists, displayListName, type Task } from "@macrohard-todo/core";
-import { myDaySuggestionGroups, stepProgress } from "@macrohard-todo/core";
+import {
+  myDaySuggestionGroups,
+  stepProgress,
+  tomorrowSuggestionGroups,
+} from "@macrohard-todo/core";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
-import { dueDateLabel, todayISO } from "@macrohard-todo/core";
+import { dueDateLabel, todayISO, tomorrowISO } from "@macrohard-todo/core";
 import { CloseIcon, PlusIcon } from "../ui/icons";
 
 export function SuggestionPanel({
+  target = "myday",
   noAnim,
   onClose,
   onOpenTask,
 }: {
+  target?: "myday" | "tomorrow";
   noAnim?: boolean;
   onClose: () => void;
   onOpenTask: (id: string) => void;
@@ -21,7 +27,14 @@ export function SuggestionPanel({
   const setMyDay = useStore((s) => s.setMyDay);
   const toggleComplete = useStore((s) => s.toggleComplete);
 
-  const groups = useMemo(() => myDaySuggestionGroups(db, locale), [db, locale]);
+  const isTomorrow = target === "tomorrow";
+  const groups = useMemo(
+    () =>
+      isTomorrow
+        ? tomorrowSuggestionGroups(db, locale)
+        : myDaySuggestionGroups(db, locale),
+    [db, locale, isTomorrow],
+  );
   const listNames = useMemo(() => {
     const map = new Map<string, string>();
     for (const list of activeLists(db)) {
@@ -56,8 +69,15 @@ export function SuggestionPanel({
                   key={task.id}
                   task={task}
                   listName={listNames.get(task.listId) ?? ""}
+                  addLabel={
+                    isTomorrow
+                      ? t("task.addToTomorrow")
+                      : t("task.suggestionsAdd")
+                  }
                   onOpen={() => onOpenTask(task.id)}
-                  onAdd={() => setMyDay(task.id, todayISO())}
+                  onAdd={() =>
+                    setMyDay(task.id, isTomorrow ? tomorrowISO() : todayISO())
+                  }
                   onComplete={() => toggleComplete(task.id)}
                 />
               ))}
@@ -72,12 +92,14 @@ export function SuggestionPanel({
 function SuggestionRow({
   task,
   listName,
+  addLabel,
   onOpen,
   onAdd,
   onComplete,
 }: {
   task: Task;
   listName: string;
+  addLabel: string;
   onOpen: () => void;
   onAdd: () => void;
   onComplete: () => void;
@@ -118,8 +140,8 @@ function SuggestionRow({
           e.stopPropagation();
           onAdd();
         }}
-        title={t("task.suggestionsAdd")}
-        aria-label={t("task.suggestionsAdd")}
+        title={addLabel}
+        aria-label={addLabel}
       >
         <PlusIcon />
       </button>
