@@ -107,8 +107,6 @@ export const en: MessageDictionary = {
   "calendar.allDay": "All day",
   "schedule.modeDate": "Date",
   "schedule.modeSpan": "Duration",
-  "schedule.modeTodo": "Task",
-  "schedule.modeEvent": "Schedule",
   "schedule.title": "Date & Time",
   "schedule.add": "Set date & time",
   "schedule.allDay": "All day",

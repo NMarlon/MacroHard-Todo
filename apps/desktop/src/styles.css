@@ -2345,35 +2345,6 @@ select {
   color: var(--text-tertiary);
   flex: 0 0 auto;
 }
-
-.detail-kind-row {
-  cursor: default;
-}
-
-.detail-kind-switch {
-  display: flex;
-  gap: 4px;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--selected);
-}
-
-.detail-kind-switch button {
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.detail-kind-switch button.active {
-  background: var(--task-card-bg);
-  color: var(--text);
-  box-shadow: var(--task-card-shadow);
-}
 .detail-checkbox svg {
   opacity: 0;
   transform: scale(0.6);

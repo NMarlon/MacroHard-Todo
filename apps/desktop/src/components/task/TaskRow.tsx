@@ -102,7 +102,7 @@ export function TaskRow({
       node: <span className="meta">{listName}</span>,
     });
   }
-  if (total > 0) {
+  if (!isEvent && total > 0) {
     meta.push({
       key: "steps",
       node: (

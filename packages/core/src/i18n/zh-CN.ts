@@ -105,8 +105,6 @@ export const zhCN = {
   "calendar.allDay": "全天",
   "schedule.modeDate": "日期",
   "schedule.modeSpan": "时间段",
-  "schedule.modeTodo": "待办",
-  "schedule.modeEvent": "日程",
   "schedule.title": "日期与时间",
   "schedule.add": "设置日期与时间",
   "schedule.allDay": "全天",

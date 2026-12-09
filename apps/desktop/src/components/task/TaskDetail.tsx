@@ -560,6 +560,7 @@ export function TaskDetail() {
             ) : null}
           </div>
 
+          {!isEvent ? (
           <div className="steps-list">
             <DndContext
               sensors={stepSensors}
@@ -642,6 +643,7 @@ export function TaskDetail() {
               );
             })()}
           </div>
+          ) : null}
         </div>
 
         <div
@@ -664,7 +666,7 @@ export function TaskDetail() {
               );
             }}
           >
-            {t("schedule.modeTodo")}
+            {t("schedule.modeDate")}
           </button>
           <button
             type="button"
@@ -681,7 +683,7 @@ export function TaskDetail() {
               });
             }}
           >
-            {t("schedule.modeEvent")}
+            {t("schedule.modeSpan")}
           </button>
         </div>
 
@@ -1540,43 +1542,6 @@ export function TaskDetail() {
               </div>
             </>
           )}
-
-          <div className="detail-row-wrap">
-            <div className="detail-row detail-kind-row">
-              <span className="row-icon">
-                <CalendarIcon />
-              </span>
-              <div
-                className="detail-kind-switch"
-                role="tablist"
-                aria-label={t("task.kind")}
-              >
-                <button
-                  role="tab"
-                  aria-selected={!isEvent}
-                  className={!isEvent ? "active" : ""}
-                  onClick={() => updateTask(task.id, { kind: "todo" })}
-                >
-                  {t("task.kind.todo")}
-                </button>
-                <button
-                  role="tab"
-                  aria-selected={isEvent}
-                  className={isEvent ? "active" : ""}
-                  onClick={() =>
-                    updateTask(task.id, {
-                      kind: "event",
-                      completed: false,
-                      completedAt: undefined,
-                      recurrence: undefined,
-                    })
-                  }
-                >
-                  {t("task.kind.event")}
-                </button>
-              </div>
-            </div>
-          </div>
 
           {!isEvent ? (
           <div className="detail-row-wrap">

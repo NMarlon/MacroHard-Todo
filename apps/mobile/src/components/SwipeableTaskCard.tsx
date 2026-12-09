@@ -247,7 +247,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     });
   }
 
-  if (activeStepsCount > 0) {
+  if (!isEvent && activeStepsCount > 0) {
     metaItems.push({
       key: "steps",
       node: (
