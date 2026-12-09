@@ -5737,12 +5737,9 @@ button.detail-row:hover {
 .cal-time-block-repeat {
   display: inline-flex;
   align-items: center;
+  align-self: center;
   flex-shrink: 0;
-  color: var(--text-tertiary);
-}
-
-.cal-pill-repeat {
-  margin-top: 1px;
+  color: var(--text-secondary);
 }
 
 .cal-pill-last-row {

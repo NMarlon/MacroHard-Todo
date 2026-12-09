@@ -842,7 +842,7 @@ function CalendarSpanBar({
           title={t("task.repeating")}
           aria-label={t("task.repeating")}
         >
-          <RepeatIcon size={10} strokeWidth={1.8} />
+          <RepeatIcon size={11} strokeWidth={2.2} />
         </span>
       ) : null}
       {task.importance === "high" && !task.completed ? (
@@ -973,7 +973,7 @@ function CalendarTimeBlockCard({
             title={t("task.repeating")}
             aria-label={t("task.repeating")}
           >
-            <RepeatIcon size={10} strokeWidth={1.8} />
+            <RepeatIcon size={11} strokeWidth={2.2} />
           </span>
         ) : null}
       </div>
@@ -1069,7 +1069,7 @@ function CalendarTaskPill({
           title={t("task.repeating")}
           aria-label={t("task.repeating")}
         >
-          <RepeatIcon size={10} strokeWidth={1.8} />
+          <RepeatIcon size={11} strokeWidth={2.2} />
         </span>
       ) : null}
       {task.importance === "high" && !task.completed ? (
