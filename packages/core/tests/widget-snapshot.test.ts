@@ -84,6 +84,10 @@ describe("buildMyDayWidgetSnapshot", () => {
     expect(snap.myDayCount).toBe(2);
     expect(snap.overdueCount).toBe(1);
     expect(snap.items).toHaveLength(1);
+    expect(snap.stats.days).toHaveLength(30);
+    expect(snap.stats.total).toBeGreaterThanOrEqual(0);
+    expect(snap.locale).toBe("en");
+    expect(snap.lists.some((list) => list.id === "list_work")).toBe(true);
     expect(snap.items[0]).toMatchObject({
       id: myDayTask.id,
       title: "Manual My Day",

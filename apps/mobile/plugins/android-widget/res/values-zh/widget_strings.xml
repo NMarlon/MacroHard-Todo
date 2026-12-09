@@ -1,0 +1,29 @@
+<resources>
+  <string name="widget_title">我的一天</string>
+  <string name="widget_description">展示今日任务，点按直接打开</string>
+  <string name="widget_empty">今天没有待办</string>
+  <string name="widget_empty_signed_out">打开应用同步任务</string>
+  <plurals name="widget_task_count">
+    <item quantity="other">%d 项</item>
+  </plurals>
+
+  <string name="widget_add_title">添加任务</string>
+  <string name="widget_add_description">打开指定清单的快速添加</string>
+  <string name="widget_stats_title">近 30 天完成</string>
+  <string name="widget_stats_description">展示近 30 天每日完成数</string>
+  <string name="widget_stats_today">今天</string>
+  <string name="widget_stats_total">总计</string>
+  <string name="widget_stats_average">日均</string>
+  <string name="widget_stats_empty">近 30 天还没有完成记录</string>
+  <string name="widget_default_list">默认清单</string>
+
+  <string name="widget_config_title">小组件设置</string>
+  <string name="widget_config_list">目标清单</string>
+  <string name="widget_config_theme">主题</string>
+  <string name="widget_theme_system">跟随系统</string>
+  <string name="widget_theme_light">浅色</string>
+  <string name="widget_theme_dark">深色</string>
+  <string name="widget_config_show_meta">显示清单与日期</string>
+  <string name="widget_config_save">保存</string>
+  <string name="widget_config_cancel">取消</string>
+</resources>

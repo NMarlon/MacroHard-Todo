@@ -8,13 +8,15 @@ mod updater;
 
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 static IS_ZH: AtomicBool = AtomicBool::new(false);
 static LAST_BADGE_COUNT: AtomicU32 = AtomicU32::new(0);
+/// 拖动吸附时 `set_position` 会再次触发 Moved 事件，用该标记防重入。
+static WIDGET_SNAP_GUARD: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn is_zh() -> bool {
     IS_ZH.load(Ordering::Relaxed)
@@ -116,14 +118,35 @@ struct TrayMenuItems {
     open: MenuItem<tauri::Wry>,
     quick: MenuItem<tauri::Wry>,
     widget: MenuItem<tauri::Wry>,
+    click_through: CheckMenuItem<tauri::Wry>,
     quit: MenuItem<tauri::Wry>,
 }
 
-fn tray_labels(zh: bool) -> (&'static str, &'static str, &'static str, &'static str) {
+fn tray_labels(
+    zh: bool,
+) -> (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+) {
     if zh {
-        ("打开主界面", "快速添加", "桌面小组件", "退出")
+        (
+            "打开主界面",
+            "快速添加",
+            "桌面小组件",
+            "小组件鼠标穿透",
+            "退出",
+        )
     } else {
-        ("Open MacroHard Todo", "Quick Add", "Desktop Widget", "Quit")
+        (
+            "Open MacroHard Todo",
+            "Quick Add",
+            "Desktop Widget",
+            "Widget click-through",
+            "Quit",
+        )
     }
 }
 
@@ -137,6 +160,7 @@ struct WidgetWindowOptions {
     pin_mode: Option<String>,
     locked: Option<bool>,
     opacity: Option<f64>,
+    click_through: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -152,12 +176,114 @@ fn sanitize_widget_size(width: Option<f64>, height: Option<f64>) -> (f64, f64) {
     let w = width
         .filter(|v| v.is_finite())
         .unwrap_or(320.0)
-        .clamp(260.0, 800.0);
+        .clamp(240.0, 800.0);
     let h = height
         .filter(|v| v.is_finite())
         .unwrap_or(440.0)
-        .clamp(260.0, 1000.0);
+        .clamp(120.0, 1000.0);
     (w, h)
+}
+
+/// 显示器工作区（逻辑像素）
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct WorkArea {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+impl WorkArea {
+    fn contains(&self, x: f64, y: f64, width: f64, height: f64) -> bool {
+        x >= self.x
+            && y >= self.y
+            && x + width <= self.x + self.width
+            && y + height <= self.y + self.height
+    }
+
+    fn overlap(&self, x: f64, y: f64, width: f64, height: f64) -> f64 {
+        let ox = (x + width).min(self.x + self.width) - x.max(self.x);
+        let oy = (y + height).min(self.y + self.height) - y.max(self.y);
+        ox.max(0.0) * oy.max(0.0)
+    }
+}
+
+/// 将窗口位置夹取到某个显示器工作区内：
+/// 1. 已完整落在某个工作区 → 原样返回；
+/// 2. 否则选重叠面积最大的工作区，夹取到其边界内；
+/// 3. 无可用工作区（如显示器信息读取失败）→ 原样返回。
+fn clamp_widget_position(
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    work_areas: &[WorkArea],
+) -> (f64, f64) {
+    if !x.is_finite() || !y.is_finite() || work_areas.is_empty() {
+        return (x, y);
+    }
+    for area in work_areas {
+        if area.contains(x, y, width, height) {
+            return (x, y);
+        }
+    }
+    let mut best = &work_areas[0];
+    let mut best_overlap = -1.0;
+    for area in work_areas {
+        let overlap = area.overlap(x, y, width, height);
+        if overlap > best_overlap {
+            best_overlap = overlap;
+            best = area;
+        }
+    }
+    let clamped_x = x.min(best.x + best.width - width).max(best.x);
+    let clamped_y = y.min(best.y + best.height - height).max(best.y);
+    (clamped_x, clamped_y)
+}
+
+/// 距离工作区边缘 threshold 像素内时吸附到边缘。
+fn snap_widget_position(
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    area: &WorkArea,
+    threshold: f64,
+) -> (f64, f64) {
+    let mut next_x = x;
+    let mut next_y = y;
+    if (x - area.x).abs() <= threshold {
+        next_x = area.x;
+    } else if ((area.x + area.width) - (x + width)).abs() <= threshold {
+        next_x = area.x + area.width - width;
+    }
+    if (y - area.y).abs() <= threshold {
+        next_y = area.y;
+    } else if ((area.y + area.height) - (y + height)).abs() <= threshold {
+        next_y = area.y + area.height - height;
+    }
+    (next_x, next_y)
+}
+
+fn monitor_work_areas(monitors: &[tauri::Monitor]) -> Vec<WorkArea> {
+    monitors
+        .iter()
+        .map(|monitor| {
+            let scale = monitor.scale_factor();
+            let area = monitor.work_area();
+            let safe_scale = if scale.is_finite() && scale > 0.0 {
+                scale
+            } else {
+                1.0
+            };
+            WorkArea {
+                x: area.position.x as f64 / safe_scale,
+                y: area.position.y as f64 / safe_scale,
+                width: area.size.width as f64 / safe_scale,
+                height: area.size.height as f64 / safe_scale,
+            }
+        })
+        .collect()
 }
 
 #[cfg(windows)]
@@ -264,6 +390,19 @@ fn apply_windows_desktop_pin(window: &tauri::WebviewWindow, pin_to_desktop: bool
 }
 
 fn apply_widget_options(window: &tauri::WebviewWindow, opts: &WidgetWindowOptions) {
+    if let (Some(width), Some(height)) = (opts.width, opts.height) {
+        let (w, h) = sanitize_widget_size(Some(width), Some(height));
+        let current = window
+            .inner_size()
+            .ok()
+            .and_then(|size| window.scale_factor().ok().map(|scale| size.to_logical::<f64>(scale)));
+        let changed = current
+            .map(|size| (size.width - w).abs() > 1.0 || (size.height - h).abs() > 1.0)
+            .unwrap_or(true);
+        if changed {
+            let _ = window.set_size(LogicalSize::new(w, h));
+        }
+    }
     if let Some(pin) = opts.pin_mode.as_deref() {
         let on_top = pin == "top";
         let on_bottom = pin == "bottom";
@@ -278,6 +417,15 @@ fn apply_widget_options(window: &tauri::WebviewWindow, opts: &WidgetWindowOption
     if let Some(opacity) = opts.opacity.filter(|v| v.is_finite()) {
         let _ = window.set_shadow(opacity >= 0.25);
     }
+    if let Some(click_through) = opts.click_through {
+        let _ = window.set_ignore_cursor_events(click_through);
+    }
+}
+
+fn sync_widget_click_through_menu(app: &tauri::AppHandle, click_through: bool) {
+    if let Some(items) = app.try_state::<TrayMenuItems>() {
+        let _ = items.click_through.set_checked(click_through);
+    }
 }
 
 #[tauri::command]
@@ -288,6 +436,9 @@ async fn open_widget_window(
     let opts = options.unwrap_or_default();
     if let Some(existing) = app.get_webview_window("widget") {
         apply_widget_options(&existing, &opts);
+        if let Some(click_through) = opts.click_through {
+            sync_widget_click_through_menu(&app, click_through);
+        }
         let _ = existing.show();
         let _ = existing.unminimize();
         return Ok(());
@@ -305,7 +456,7 @@ async fn open_widget_window(
     )
     .title("MacroHard Todo Widget")
     .inner_size(w, h)
-    .min_inner_size(260.0, 260.0)
+    .min_inner_size(240.0, 120.0)
     .decorations(false)
     .transparent(true)
     .skip_taskbar(true)
@@ -318,12 +469,21 @@ async fn open_widget_window(
         opts.x.filter(|v| v.is_finite()),
         opts.y.filter(|v| v.is_finite()),
     ) {
-        builder = builder.position(x, y);
+        let work_areas = app
+            .available_monitors()
+            .map(|monitors| monitor_work_areas(&monitors))
+            .unwrap_or_default();
+        let (cx, cy) = clamp_widget_position(x, y, w, h, &work_areas);
+        builder = builder.position(cx, cy);
     }
 
     let win = builder.build().map_err(|err| err.to_string())?;
     #[cfg(windows)]
     apply_windows_desktop_pin(&win, pin == "bottom");
+    apply_widget_options(&win, &opts);
+    if let Some(click_through) = opts.click_through {
+        sync_widget_click_through_menu(&app, click_through);
+    }
     let _ = win.show();
     Ok(())
 }
@@ -344,6 +504,9 @@ async fn set_widget_window_options(
     if let Some(existing) = app.get_webview_window("widget") {
         apply_widget_options(&existing, &options);
     }
+    if let Some(click_through) = options.click_through {
+        sync_widget_click_through_menu(&app, click_through);
+    }
     Ok(())
 }
 
@@ -362,10 +525,11 @@ fn set_tray_language(app: tauri::AppHandle, locale: String) -> Result<(), String
     let zh = locale.to_ascii_lowercase().starts_with("zh");
     IS_ZH.store(zh, Ordering::Relaxed);
     if let Some(items) = app.try_state::<TrayMenuItems>() {
-        let (open_lbl, quick_lbl, widget_lbl, quit_lbl) = tray_labels(zh);
+        let (open_lbl, quick_lbl, widget_lbl, click_through_lbl, quit_lbl) = tray_labels(zh);
         let _ = items.open.set_text(open_lbl);
         let _ = items.quick.set_text(quick_lbl);
         let _ = items.widget.set_text(widget_lbl);
+        let _ = items.click_through.set_text(click_through_lbl);
         let _ = items.quit.set_text(quit_lbl);
     }
     Ok(())
@@ -783,12 +947,23 @@ fn log_startup_issue(app: Option<&tauri::AppHandle>, message: &str) {
 }
 
 fn setup_tray(app: &tauri::App, init_zh: bool) -> Result<(), Box<dyn std::error::Error>> {
-    let (open_lbl, quick_lbl, widget_lbl, quit_lbl) = tray_labels(init_zh);
+    let (open_lbl, quick_lbl, widget_lbl, click_through_lbl, quit_lbl) = tray_labels(init_zh);
     let open = MenuItem::with_id(app, "open", open_lbl, true, None::<&str>)?;
     let quick = MenuItem::with_id(app, "quick", quick_lbl, true, None::<&str>)?;
     let widget = MenuItem::with_id(app, "widget", widget_lbl, true, None::<&str>)?;
+    let click_through = CheckMenuItem::with_id(
+        app,
+        "widget-clickthrough",
+        click_through_lbl,
+        true,
+        false,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", quit_lbl, true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quick, &widget, &quit])?;
+    let menu = Menu::with_items(
+        app,
+        &[&open, &quick, &widget, &click_through, &quit],
+    )?;
     let icon = app.default_window_icon().cloned().ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::NotFound,
@@ -809,6 +984,9 @@ fn setup_tray(app: &tauri::App, init_zh: bool) -> Result<(), Box<dyn std::error:
             "widget" => {
                 let _ = app.emit_to("main", "toggle-desktop-widget", ());
             }
+            "widget-clickthrough" => {
+                let _ = app.emit_to("main", "toggle-widget-clickthrough", ());
+            }
             "quit" => app.exit(0),
             _ => {}
         })
@@ -827,6 +1005,7 @@ fn setup_tray(app: &tauri::App, init_zh: bool) -> Result<(), Box<dyn std::error:
         open,
         quick,
         widget,
+        click_through,
         quit,
     });
     app.manage(tray);
@@ -899,6 +1078,24 @@ pub fn run() {
                 );
             }
 
+            let widget_shortcut =
+                Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyW);
+            if let Err(err) = app.global_shortcut().on_shortcut(
+                widget_shortcut,
+                |app, _shortcut, event| {
+                    if event.state == ShortcutState::Pressed {
+                        let _ = app.emit_to("main", "toggle-desktop-widget", ());
+                    }
+                },
+            ) {
+                log_startup_issue(
+                    Some(app.handle()),
+                    &format!(
+                        "Failed to register global shortcut Ctrl+Alt+W (may be occupied by another app): {err}"
+                    ),
+                );
+            }
+
             #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main") {
                 apply_caption_theme(&window, false);
@@ -930,7 +1127,48 @@ pub fn run() {
                 }
             } else if label == "widget" {
                 match event {
-                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                    tauri::WindowEvent::Moved(position) => {
+                        if let (Ok(scale), Ok(size)) =
+                            (window.scale_factor(), window.inner_size())
+                        {
+                            let lp = position.to_logical::<f64>(scale);
+                            let ls = size.to_logical::<f64>(scale);
+                            if !WIDGET_SNAP_GUARD.swap(true, Ordering::Relaxed) {
+                                if let Ok(Some(monitor)) = window.current_monitor() {
+                                    let areas = monitor_work_areas(&[monitor]);
+                                    if let Some(area) = areas.first() {
+                                        let (nx, ny) = snap_widget_position(
+                                            lp.x,
+                                            lp.y,
+                                            ls.width,
+                                            ls.height,
+                                            area,
+                                            12.0,
+                                        );
+                                        if (nx - lp.x).abs() > 0.5
+                                            || (ny - lp.y).abs() > 0.5
+                                        {
+                                            let _ = window.set_position(
+                                                tauri::LogicalPosition::new(nx, ny),
+                                            );
+                                        }
+                                    }
+                                }
+                                WIDGET_SNAP_GUARD.store(false, Ordering::Relaxed);
+                            }
+                            let _ = window.app_handle().emit_to(
+                                "main",
+                                "widget:bounds",
+                                WidgetBoundsPayload {
+                                    x: lp.x,
+                                    y: lp.y,
+                                    width: ls.width,
+                                    height: ls.height,
+                                },
+                            );
+                        }
+                    }
+                    tauri::WindowEvent::Resized(_) => {
                         if let (Ok(scale), Ok(pos), Ok(size)) = (
                             window.scale_factor(),
                             window.outer_position(),
@@ -1087,7 +1325,7 @@ mod widget_tests {
     #[test]
     fn sanitize_widget_size_clamps_and_defaults() {
         assert_eq!(sanitize_widget_size(None, None), (320.0, 440.0));
-        assert_eq!(sanitize_widget_size(Some(100.0), Some(120.0)), (260.0, 260.0));
+        assert_eq!(sanitize_widget_size(Some(100.0), Some(80.0)), (240.0, 120.0));
         assert_eq!(sanitize_widget_size(Some(2000.0), Some(3000.0)), (800.0, 1000.0));
         assert_eq!(sanitize_widget_size(Some(f64::NAN), Some(480.0)), (320.0, 480.0));
     }
@@ -1096,5 +1334,71 @@ mod widget_tests {
     fn tray_labels_include_localized_widget_entry() {
         assert_eq!(tray_labels(true).2, "桌面小组件");
         assert_eq!(tray_labels(false).2, "Desktop Widget");
+        assert_eq!(tray_labels(true).3, "小组件鼠标穿透");
+        assert_eq!(tray_labels(false).3, "Widget click-through");
+    }
+
+    fn work_area(x: f64, y: f64, width: f64, height: f64) -> WorkArea {
+        WorkArea {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    #[test]
+    fn clamp_widget_position_keeps_visible_positions() {
+        let areas = vec![work_area(0.0, 0.0, 1920.0, 1040.0)];
+        assert_eq!(
+            clamp_widget_position(100.0, 120.0, 320.0, 440.0, &areas),
+            (100.0, 120.0)
+        );
+    }
+
+    #[test]
+    fn clamp_widget_position_pulls_offscreen_windows_back() {
+        let areas = vec![work_area(0.0, 0.0, 1920.0, 1040.0)];
+        assert_eq!(
+            clamp_widget_position(5000.0, 3000.0, 320.0, 440.0, &areas),
+            (1600.0, 600.0)
+        );
+        assert_eq!(
+            clamp_widget_position(-400.0, -200.0, 320.0, 440.0, &areas),
+            (0.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn clamp_widget_position_prefers_overlapping_monitor() {
+        let areas = vec![
+            work_area(0.0, 0.0, 1920.0, 1040.0),
+            work_area(1920.0, 0.0, 1920.0, 1040.0),
+        ];
+        assert_eq!(
+            clamp_widget_position(2500.0, 200.0, 320.0, 440.0, &areas),
+            (2500.0, 200.0)
+        );
+        assert_eq!(
+            clamp_widget_position(3800.0, 200.0, 320.0, 440.0, &areas),
+            (3520.0, 200.0)
+        );
+    }
+
+    #[test]
+    fn snap_widget_position_attaches_to_nearby_edges() {
+        let area = work_area(0.0, 0.0, 1920.0, 1040.0);
+        assert_eq!(
+            snap_widget_position(8.0, 100.0, 320.0, 440.0, &area, 12.0),
+            (0.0, 100.0)
+        );
+        assert_eq!(
+            snap_widget_position(1593.0, 594.0, 320.0, 440.0, &area, 12.0),
+            (1600.0, 600.0)
+        );
+        assert_eq!(
+            snap_widget_position(200.0, 200.0, 320.0, 440.0, &area, 12.0),
+            (200.0, 200.0)
+        );
     }
 }

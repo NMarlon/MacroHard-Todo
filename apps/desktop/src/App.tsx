@@ -17,16 +17,19 @@ import { applyDesktopSystemLocale, useI18n } from "./hooks/useI18n";
 import {
   computeAppBadgeCount,
   createLogger,
+  DESKTOP_WIDGET_SIZE_PRESETS,
   displayListName,
   dueLabel,
   formatLogError,
   isVersionSkipped,
+  matchDesktopWidgetSizePreset,
   normalizeDesktopWidgetSettings,
   shouldAutoCheckUpdate,
   t as coreT,
   todayISO,
 } from "@macrohard-todo/core";
 import {
+  TRAY_EVENT_TOGGLE_CLICKTHROUGH,
   TRAY_EVENT_TOGGLE_WIDGET,
   WIDGET_EVENT_ACTION,
   WIDGET_EVENT_BOUNDS,
@@ -419,21 +422,47 @@ export default function App() {
                 });
                 break;
               case "updatePrefs": {
+                const base = normalizeDesktopWidgetSettings(
+                  st.db.settings.desktopWidget,
+                );
+                const patch: Partial<typeof base> = { ...action.patch };
+                if (
+                  patch.sizePreset &&
+                  patch.sizePreset !== "custom" &&
+                  patch.width === undefined &&
+                  patch.height === undefined
+                ) {
+                  const size = DESKTOP_WIDGET_SIZE_PRESETS[patch.sizePreset];
+                  patch.width = size.width;
+                  patch.height = size.height;
+                }
+                if (patch.displayMode === "quickadd" && !patch.sizePreset) {
+                  const size = DESKTOP_WIDGET_SIZE_PRESETS.compact;
+                  patch.sizePreset = "compact";
+                  patch.width = size.width;
+                  patch.height = size.height;
+                }
                 const next = normalizeDesktopWidgetSettings({
-                  ...normalizeDesktopWidgetSettings(st.db.settings.desktopWidget),
-                  ...action.patch,
+                  ...base,
+                  ...patch,
                 });
                 st.updateSettings({ desktopWidget: next });
                 if (
-                  action.patch.pinMode !== undefined ||
-                  action.patch.locked !== undefined ||
-                  action.patch.opacity !== undefined
+                  patch.pinMode !== undefined ||
+                  patch.locked !== undefined ||
+                  patch.opacity !== undefined ||
+                  patch.width !== undefined ||
+                  patch.height !== undefined ||
+                  patch.clickThrough !== undefined
                 ) {
                   void api
                     .setWidgetWindowOptions({
                       pinMode: next.pinMode,
                       locked: next.locked,
                       opacity: next.opacity,
+                      width: next.width,
+                      height: next.height,
+                      clickThrough: next.clickThrough,
                     })
                     .catch(() => {});
                 }
@@ -479,6 +508,7 @@ export default function App() {
                   y,
                   width,
                   height,
+                  sizePreset: matchDesktopWidgetSizePreset(width, height),
                 }),
               });
             }, 400);
@@ -513,6 +543,20 @@ export default function App() {
             } else {
               void api.closeWidgetWindow().catch(() => {});
             }
+          }),
+        );
+        unlisteners.push(
+          await listen(TRAY_EVENT_TOGGLE_CLICKTHROUGH, () => {
+            if (!active) return;
+            const st = useStore.getState();
+            const cur = normalizeDesktopWidgetSettings(
+              st.db.settings.desktopWidget,
+            );
+            const next = { ...cur, clickThrough: !cur.clickThrough };
+            st.updateSettings({ desktopWidget: next });
+            void api
+              .setWidgetWindowOptions({ clickThrough: next.clickThrough })
+              .catch(() => {});
           }),
         );
       } catch {

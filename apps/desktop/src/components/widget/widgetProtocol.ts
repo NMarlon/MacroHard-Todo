@@ -12,6 +12,7 @@ export const WIDGET_EVENT_ACTION = "widget:action";
 export const WIDGET_EVENT_BOUNDS = "widget:bounds";
 export const WIDGET_EVENT_CLOSED = "widget:closed";
 export const TRAY_EVENT_TOGGLE_WIDGET = "toggle-desktop-widget";
+export const TRAY_EVENT_TOGGLE_CLICKTHROUGH = "toggle-widget-clickthrough";
 
 export interface WidgetStatePayload {
   db: DB;

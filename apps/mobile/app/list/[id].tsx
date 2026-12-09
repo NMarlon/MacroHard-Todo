@@ -193,7 +193,10 @@ function parseViewParam(raw: string): TodoView {
 }
 
 export default function TaskListScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, quickAdd } = useLocalSearchParams<{
+    id: string;
+    quickAdd?: string;
+  }>();
   const insets = useSafeAreaInsets();
   const palette = usePalette();
   const { locale, t } = useI18n();
@@ -241,6 +244,15 @@ export default function TaskListScreen() {
   useEffect(() => {
     quickOpenRef.current = quickOpen;
   }, [quickOpen]);
+
+  // 桌面「添加任务」组件通过 deep link 打开快速添加条
+  const quickAddHandledRef = useRef(false);
+  useEffect(() => {
+    if (quickAdd !== "1" || quickAddHandledRef.current) return;
+    quickAddHandledRef.current = true;
+    const timer = setTimeout(() => setQuickOpen(true), 300);
+    return () => clearTimeout(timer);
+  }, [quickAdd]);
 
   const view = useMemo(() => parseViewParam(String(id ?? "smart:myday")), [id]);
   const isMyDay = view.type === "smart" && view.id === "myday";

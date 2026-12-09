@@ -2,6 +2,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Haptics from "expo-haptics";
 import * as SecureStore from "expo-secure-store";
 import * as Sharing from "expo-sharing";
+import { NativeModules, Platform } from "react-native";
 import {
   buildMyDayWidgetSnapshot,
   createLogger,
@@ -30,6 +31,21 @@ const KV_PATH = `${ROOT_DIR}kv.json`;
 const BACKUPS_DIR = `${ROOT_DIR}backups/`;
 const ATTACHMENTS_DIR = `${ROOT_DIR}attachments/`;
 const WIDGET_SNAPSHOT_PATH = `${ROOT_DIR}widget-snapshot.json`;
+
+/** 通知 Android 桌面小组件刷新（原生模块未接入时静默降级） */
+function refreshHomeWidgets() {
+  if (Platform.OS !== "android") return;
+  try {
+    const bridge = NativeModules.TodoWidgetBridge as
+      | { refresh?: () => void }
+      | undefined;
+    bridge?.refresh?.();
+  } catch (err) {
+    createLogger("mobile.widget").warn("Widget refresh failed", {
+      error: formatLogError(err),
+    });
+  }
+}
 
 let kvCache: Record<string, string> | null = null;
 let dirsEnsured = false;
@@ -301,6 +317,7 @@ export const mobileAdapter: PlatformAdapter = {
       WIDGET_SNAPSHOT_PATH,
       JSON.stringify(snapshot),
     );
-    // Phase 3: 在此处同步写入 iOS App Group / Android SharedPreferences 并触发小组件刷新
+    refreshHomeWidgets();
+    // iOS WidgetKit 需在 macOS 工程中通过 App Group 读取同一份快照
   },
 };

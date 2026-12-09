@@ -68,12 +68,16 @@ export const api = {
     pinMode?: string;
     locked?: boolean;
     opacity?: number;
+    clickThrough?: boolean;
   }) => invoke<void>("open_widget_window", { options }),
   closeWidgetWindow: () => invoke<void>("close_widget_window"),
   setWidgetWindowOptions: (options: {
+    width?: number;
+    height?: number;
     pinMode?: string;
     locked?: boolean;
     opacity?: number;
+    clickThrough?: boolean;
   }) => invoke<void>("set_widget_window_options", { options }),
   showMainWindow: () => invoke<void>("show_main_window"),
   getRuntimePlatform: () =>

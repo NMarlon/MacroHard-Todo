@@ -57,6 +57,8 @@ const config: ExpoConfig = {
     "expo-document-picker",
     "expo-background-task",
     "./plugins/withAndroidProguardRules",
+    "./plugins/withAndroidTodoWidget",
+    "./plugins/withAndroidCmakeVersion",
   ],
   experiments: {
     typedRoutes: true,

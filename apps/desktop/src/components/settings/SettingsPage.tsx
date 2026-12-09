@@ -8,10 +8,13 @@ import {
   getAgentBridgeReadiness,
   getWeekStartOptions,
   normalizeDesktopWidgetSettings,
+  DESKTOP_WIDGET_SIZE_PRESETS,
   profileDisplay,
   resolveProfile,
   type AppBadgeMode,
   type DesktopWidgetPinMode,
+  type DesktopWidgetSizePreset,
+  type DesktopWidgetThemeMode,
   type LanguageSetting,
   type MessageKey,
   type MyDayRolloverMode,
@@ -512,9 +515,18 @@ export function SettingsPage() {
               const updateWidgetPrefs = (
                 patch: Partial<typeof widgetPrefs>,
               ) => {
+                const withSize =
+                  patch.sizePreset &&
+                  patch.sizePreset !== "custom" &&
+                  patch.width === undefined
+                    ? {
+                        ...patch,
+                        ...DESKTOP_WIDGET_SIZE_PRESETS[patch.sizePreset],
+                      }
+                    : patch;
                 const next = normalizeDesktopWidgetSettings({
                   ...widgetPrefs,
-                  ...patch,
+                  ...withSize,
                 });
                 updateSettings({ desktopWidget: next });
                 if (patch.enabled === true) {
@@ -523,12 +535,18 @@ export function SettingsPage() {
                   void api.closeWidgetWindow().catch(() => {});
                 } else if (
                   next.enabled &&
-                  (patch.pinMode !== undefined || patch.locked !== undefined)
+                  (patch.pinMode !== undefined ||
+                    patch.locked !== undefined ||
+                    patch.sizePreset !== undefined ||
+                    patch.clickThrough !== undefined)
                 ) {
                   void api
                     .setWidgetWindowOptions({
                       pinMode: next.pinMode,
                       locked: next.locked,
+                      width: next.width,
+                      height: next.height,
+                      clickThrough: next.clickThrough,
                     })
                     .catch(() => {});
                 }
@@ -543,35 +561,112 @@ export function SettingsPage() {
                     }
                   />
                   {widgetPrefs.enabled ? (
-                    <div className="settings-item">
-                      <label
-                        className="settings-item-label"
-                        htmlFor="widget-pin-select"
-                      >
-                        {t("widget.title")}
-                      </label>
-                      <select
-                        id="widget-pin-select"
-                        className="settings-select"
-                        value={widgetPrefs.pinMode}
-                        onChange={(e) =>
-                          updateWidgetPrefs({
-                            pinMode: e.target.value as DesktopWidgetPinMode,
-                          })
-                        }
-                      >
-                        <option value="normal">
-                          {t("widget.pinNormal")}
-                        </option>
-                        <option value="top">{t("widget.pinTop")}</option>
-                        <option value="bottom">
-                          {t("widget.pinBottom")}
-                        </option>
-                      </select>
-                      <div className="settings-item-hint">
-                        {t("settings.desktopWidgetHint")}
+                    <>
+                      <div className="settings-item">
+                        <label
+                          className="settings-item-label"
+                          htmlFor="widget-pin-select"
+                        >
+                          {t("widget.title")}
+                        </label>
+                        <select
+                          id="widget-pin-select"
+                          className="settings-select"
+                          value={widgetPrefs.pinMode}
+                          onChange={(e) =>
+                            updateWidgetPrefs({
+                              pinMode: e.target.value as DesktopWidgetPinMode,
+                            })
+                          }
+                        >
+                          <option value="normal">
+                            {t("widget.pinNormal")}
+                          </option>
+                          <option value="top">{t("widget.pinTop")}</option>
+                          <option value="bottom">
+                            {t("widget.pinBottom")}
+                          </option>
+                        </select>
+                        <div className="settings-item-hint">
+                          {t("settings.desktopWidgetHint")}
+                        </div>
                       </div>
-                    </div>
+                      <div className="settings-item">
+                        <label
+                          className="settings-item-label"
+                          htmlFor="widget-size-select"
+                        >
+                          {t("widget.size")}
+                        </label>
+                        <select
+                          id="widget-size-select"
+                          className="settings-select"
+                          value={widgetPrefs.sizePreset}
+                          onChange={(e) =>
+                            updateWidgetPrefs({
+                              sizePreset: e.target
+                                .value as DesktopWidgetSizePreset,
+                            })
+                          }
+                        >
+                          <option value="compact">
+                            {t("widget.sizeCompact")}
+                          </option>
+                          <option value="standard">
+                            {t("widget.sizeStandard")}
+                          </option>
+                          <option value="large">
+                            {t("widget.sizeLarge")}
+                          </option>
+                          <option value="custom">
+                            {t("widget.sizeCustom")}
+                          </option>
+                        </select>
+                      </div>
+                      <div className="settings-item">
+                        <label
+                          className="settings-item-label"
+                          htmlFor="widget-theme-select"
+                        >
+                          {t("widget.theme")}
+                        </label>
+                        <select
+                          id="widget-theme-select"
+                          className="settings-select"
+                          value={widgetPrefs.themeMode}
+                          onChange={(e) =>
+                            updateWidgetPrefs({
+                              themeMode: e.target
+                                .value as DesktopWidgetThemeMode,
+                            })
+                          }
+                        >
+                          <option value="follow">
+                            {t("widget.themeFollow")}
+                          </option>
+                          <option value="light">{t("widget.themeLight")}</option>
+                          <option value="dark">{t("widget.themeDark")}</option>
+                          <option value="night">{t("widget.themeNight")}</option>
+                        </select>
+                      </div>
+                      <SettingToggleItem
+                        label={t("widget.showCompleted")}
+                        checked={widgetPrefs.showCompleted}
+                        onChange={(checked) =>
+                          updateWidgetPrefs({ showCompleted: checked })
+                        }
+                      />
+                      <SettingToggleItem
+                        label={t("widget.clickThrough")}
+                        checked={widgetPrefs.clickThrough}
+                        onChange={(checked) =>
+                          updateWidgetPrefs({ clickThrough: checked })
+                        }
+                      />
+                      <div className="settings-item-hint">
+                        {t("widget.clickThroughHint")}
+                      </div>
+                    </>
                   ) : null}
                 </>
               );

@@ -1,9 +1,19 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import {
   DEFAULT_LIST_ID,
   activeLists,
+  buildCompletionStats,
+  buildTimelineBuckets,
   calendarMonthGrid,
+  completedTasksForView,
   dateToISO,
   displayListName,
   dueDateLabel,
@@ -14,6 +24,7 @@ import {
   isoToDate,
   normalizeDb,
   normalizeDesktopWidgetSettings,
+  resolveDesktopWidgetTheme,
   resolveLocale,
   resolveWeekStartsOn,
   setActiveLocale,
@@ -22,8 +33,12 @@ import {
   tasksForView,
   todayISO,
   tomorrowISO,
+  widgetTaskSections,
   type DB,
+  type DesktopWidgetDisplayMode,
   type DesktopWidgetPinMode,
+  type DesktopWidgetSizePreset,
+  type DesktopWidgetThemeMode,
   type Locale,
   type MessageKey,
   type Task,
@@ -32,8 +47,10 @@ import { api } from "../../adapter/api";
 import {
   CalendarDaysIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClockIcon,
   CloseIcon,
   ListLinesIcon,
   LockIcon,
@@ -45,6 +62,7 @@ import {
   StarFilledIcon,
   StarOutlineIcon,
   UnlockIcon,
+  QuickAddIcon,
 } from "../ui/icons";
 import {
   WIDGET_EVENT_ACTION,
@@ -56,6 +74,24 @@ import {
 } from "./widgetProtocol";
 
 const PIN_CYCLE: DesktopWidgetPinMode[] = ["normal", "top", "bottom"];
+const ALL_MODES: DesktopWidgetDisplayMode[] = [
+  "list",
+  "calendar",
+  "timeline",
+  "stats",
+  "quickadd",
+];
+const SIZE_PRESETS: DesktopWidgetSizePreset[] = [
+  "compact",
+  "standard",
+  "large",
+];
+const THEME_MODES: DesktopWidgetThemeMode[] = [
+  "follow",
+  "light",
+  "dark",
+  "night",
+];
 
 function sendAction(action: WidgetActionPayload) {
   void emitTo("main", WIDGET_EVENT_ACTION, action).catch(() => {});
@@ -64,11 +100,15 @@ function sendAction(action: WidgetActionPayload) {
 export function DesktopWidget() {
   const [payload, setPayload] = useState<WidgetStatePayload | null>(null);
   const [draft, setDraft] = useState("");
-  const [opacityOpen, setOpacityOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [calCursorISO, setCalCursorISO] = useState<string>(() => todayISO());
   const [selectedCalDate, setSelectedCalDate] = useState<string>(() =>
     todayISO(),
   );
+  const [completedOpen, setCompletedOpen] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  const [roomy, setRoomy] = useState(true);
+  const shellRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.window = "widget";
@@ -125,6 +165,22 @@ export function DesktopWidget() {
     };
   }, []);
 
+  // 夜间主题与统计跨天需要分钟级刷新
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!shellRef.current) return;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0;
+      setRoomy(width >= 300);
+    });
+    observer.observe(shellRef.current);
+    return () => observer.disconnect();
+  }, []);
+
   const db: DB | null = payload?.db ?? null;
   const locale: Locale = payload?.locale ?? "zh-CN";
   const isZh = locale === "zh-CN";
@@ -132,7 +188,21 @@ export function DesktopWidget() {
     () => normalizeDesktopWidgetSettings(db?.settings.desktopWidget),
     [db?.settings.desktopWidget],
   );
-  const isCalendarMode = prefs.displayMode === "calendar";
+  const mode = prefs.displayMode;
+  const appTheme = payload?.resolvedTheme ?? "light";
+  const resolvedTheme = resolveDesktopWidgetTheme(
+    prefs.themeMode,
+    appTheme,
+    now,
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
+  }, [resolvedTheme, locale]);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const lists = useMemo(() => (db ? activeLists(db) : []), [db]);
   const effectiveViewKey = useMemo(() => {
@@ -149,11 +219,33 @@ export function DesktopWidget() {
     [effectiveViewKey],
   );
 
+  const sortKey = db?.settings.sortBy?.[effectiveViewKey] ?? "manual";
+
   const listTasks = useMemo(() => {
     if (!db) return [];
-    const sort = db.settings.sortBy?.[effectiveViewKey] ?? "manual";
-    return sortTasks(tasksForView(db, view), sort);
-  }, [db, effectiveViewKey, view]);
+    return sortTasks(tasksForView(db, view), sortKey);
+  }, [db, view, sortKey]);
+
+  const sections = useMemo(() => {
+    if (!db) return [];
+    return widgetTaskSections(db, view, listTasks, locale);
+  }, [db, view, listTasks, locale]);
+
+  const completedTasks = useMemo(() => {
+    if (!db || !prefs.showCompleted) return [];
+    return completedTasksForView(db, view);
+  }, [db, view, prefs.showCompleted]);
+
+  const timelineBuckets = useMemo(() => {
+    if (!db) return { timed: [], allDay: [] };
+    const todayTasks = tasksForView(db, { type: "smart", id: "myday" });
+    return buildTimelineBuckets(todayTasks);
+  }, [db]);
+
+  const completionStats = useMemo(
+    () => buildCompletionStats(db?.tasks ?? [], now, 30),
+    [db, now],
+  );
 
   const weekStartsOn = useMemo(
     () => resolveWeekStartsOn(db?.settings.weekStartsOn),
@@ -181,9 +273,9 @@ export function DesktopWidget() {
   );
 
   const tasksByDate = useMemo(() => {
-    if (!db || !isCalendarMode) return new Map<string, Task[]>();
+    if (!db || mode !== "calendar") return new Map<string, Task[]>();
     return groupTasksByCalendarDate(db, { includeCompleted: false });
-  }, [db, isCalendarMode]);
+  }, [db, mode]);
 
   const selectedDayTasks = useMemo(
     () => tasksByDate.get(selectedCalDate) ?? [],
@@ -207,27 +299,25 @@ export function DesktopWidget() {
     setSelectedCalDate(today);
   };
 
-  const toggleDisplayMode = () => {
-    sendAction({
-      type: "updatePrefs",
-      patch: { displayMode: isCalendarMode ? "list" : "calendar" },
-    });
+  const updatePrefs = (patch: Partial<typeof prefs>) => {
+    sendAction({ type: "updatePrefs", patch });
   };
 
   const cyclePinMode = () => {
     const idx = PIN_CYCLE.indexOf(prefs.pinMode);
-    const nextMode = PIN_CYCLE[(idx + 1) % PIN_CYCLE.length];
-    sendAction({ type: "updatePrefs", patch: { pinMode: nextMode } });
+    updatePrefs({ pinMode: PIN_CYCLE[(idx + 1) % PIN_CYCLE.length] });
   };
 
-  const toggleLocked = () => {
-    sendAction({ type: "updatePrefs", patch: { locked: !prefs.locked } });
+  const toggleLocked = () => updatePrefs({ locked: !prefs.locked });
+
+  const toggleMode = () => {
+    updatePrefs({ displayMode: mode === "calendar" ? "list" : "calendar" });
   };
 
   const handleSubmit = () => {
     const trimmed = draft.trim();
     if (!trimmed) return;
-    if (isCalendarMode) {
+    if (mode === "calendar") {
       sendAction({
         type: "addTask",
         listId: DEFAULT_LIST_ID,
@@ -239,6 +329,17 @@ export function DesktopWidget() {
               ? tomorrow
               : false,
         dueDate: selectedCalDate,
+      });
+      setDraft("");
+      return;
+    }
+    if (mode === "timeline" || mode === "quickadd") {
+      sendAction({
+        type: "addTask",
+        listId: DEFAULT_LIST_ID,
+        title: trimmed,
+        myDay: true,
+        dueDate: today,
       });
       setDraft("");
       return;
@@ -265,17 +366,20 @@ export function DesktopWidget() {
         ? t("widget.pinBottom", undefined, locale)
         : t("widget.pinNormal", undefined, locale);
 
-  const modeTitle = isCalendarMode
-    ? t("widget.modeList", undefined, locale)
-    : t("widget.modeCalendar", undefined, locale);
+  const modeTitle =
+    mode === "calendar"
+      ? t("widget.modeList", undefined, locale)
+      : t("widget.modeCalendar", undefined, locale);
 
   const ultraTransparent = prefs.opacity < 0.35;
   const fullyTransparent = prefs.opacity <= 0.05;
 
   const shellClasses = [
     "widget-shell",
+    `widget-mode-${mode}`,
+    roomy ? "density-roomy" : "density-compact",
     prefs.locked ? "locked" : "",
-    opacityOpen ? "controls-pinned" : "",
+    settingsOpen ? "controls-pinned" : "",
     ultraTransparent ? "ultra-transparent" : "",
     fullyTransparent ? "fully-transparent" : "",
   ]
@@ -286,23 +390,91 @@ export function DesktopWidget() {
     "--widget-opacity": String(prefs.opacity),
   } as CSSProperties;
 
-  const activeOpenViewKey = isCalendarMode ? "smart:calendar" : effectiveViewKey;
-  const visibleTasks = isCalendarMode ? selectedDayTasks : listTasks;
+  const activeOpenViewKey = mode === "calendar" ? "smart:calendar" : effectiveViewKey;
 
-  const renderTaskRow = (task: Task) => {
+  const activeTasksCount =
+    mode === "calendar" ? selectedDayTasks.length : listTasks.length;
+
+  const modeLabel = (value: DesktopWidgetDisplayMode) => {
+    switch (value) {
+      case "calendar":
+        return t("widget.modeCalendarShort", undefined, locale);
+      case "timeline":
+        return t("widget.modeTimelineShort", undefined, locale);
+      case "stats":
+        return t("widget.modeStatsShort", undefined, locale);
+      case "quickadd":
+        return t("widget.modeQuickAddShort", undefined, locale);
+      case "list":
+      default:
+        return t("widget.modeListShort", undefined, locale);
+    }
+  };
+
+  const sizeLabel = (value: DesktopWidgetSizePreset) => {
+    switch (value) {
+      case "compact":
+        return t("widget.sizeCompact", undefined, locale);
+      case "large":
+        return t("widget.sizeLarge", undefined, locale);
+      case "custom":
+        return t("widget.sizeCustom", undefined, locale);
+      case "standard":
+      default:
+        return t("widget.sizeStandard", undefined, locale);
+    }
+  };
+
+  const themeLabel = (value: DesktopWidgetThemeMode) => {
+    switch (value) {
+      case "light":
+        return t("widget.themeLight", undefined, locale);
+      case "dark":
+        return t("widget.themeDark", undefined, locale);
+      case "night":
+        return t("widget.themeNight", undefined, locale);
+      case "follow":
+      default:
+        return t("widget.themeFollow", undefined, locale);
+    }
+  };
+
+  const renderSegmented = <T extends string,>(
+    options: readonly T[],
+    value: T,
+    label: (option: T) => string,
+    onPick: (option: T) => void,
+  ) => (
+    <div className="widget-seg">
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          className={`widget-seg-btn ${option === value ? "active" : ""}`}
+          onClick={() => onPick(option)}
+        >
+          {label(option)}
+        </button>
+      ))}
+    </div>
+  );
+
+  const openTask = (taskId: string) => {
+    sendAction({
+      type: "openMain",
+      viewKey: activeOpenViewKey,
+      taskId,
+    });
+    void api.showMainWindow().catch(() => {});
+  };
+
+  const renderTaskRow = (task: Task, showMeta = true) => {
     const overdue = Boolean(task.dueDate && task.dueDate < today);
     return (
       <div
         key={task.id}
         className="widget-task-row"
-        onClick={() => {
-          sendAction({
-            type: "openMain",
-            viewKey: activeOpenViewKey,
-            taskId: task.id,
-          });
-          void api.showMainWindow().catch(() => {});
-        }}
+        onClick={() => openTask(task.id)}
       >
         <button
           type="button"
@@ -317,65 +489,80 @@ export function DesktopWidget() {
         </button>
         <div className="widget-task-main">
           <div className="widget-task-title">{task.title}</div>
-          {!isCalendarMode && task.dueDate ? (
+          {roomy && showMeta && task.dueDate ? (
             <div className={`widget-task-due ${overdue ? "overdue" : ""}`}>
               {dueDateLabel(task.dueDate, locale)}
             </div>
           ) : null}
         </div>
-        <button
-          type="button"
-          className={`widget-star-btn ${
-            task.importance === "high" ? "active" : ""
-          }`}
-          aria-label={
-            task.importance === "high"
-              ? t("task.unmarkImportant", undefined, locale)
-              : t("task.markImportant", undefined, locale)
-          }
-          onClick={(e) => {
-            e.stopPropagation();
-            sendAction({ type: "toggleImportance", id: task.id });
-          }}
-        >
-          {task.importance === "high" ? (
-            <StarFilledIcon size={14} />
-          ) : (
-            <StarOutlineIcon size={14} />
-          )}
-        </button>
+        {roomy && showMeta ? (
+          <button
+            type="button"
+            className={`widget-star-btn ${
+              task.importance === "high" ? "active" : ""
+            }`}
+            aria-label={
+              task.importance === "high"
+                ? t("task.unmarkImportant", undefined, locale)
+                : t("task.markImportant", undefined, locale)
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              sendAction({ type: "toggleImportance", id: task.id });
+            }}
+          >
+            {task.importance === "high" ? (
+              <StarFilledIcon size={14} />
+            ) : (
+              <StarOutlineIcon size={14} />
+            )}
+          </button>
+        ) : null}
       </div>
     );
   };
 
+  const renderSection = (key: string, title: string, tasks: Task[]): ReactNode => (
+    <div className="widget-section" key={key}>
+      <div className="widget-section-head">
+        <span className="widget-section-title">{title}</span>
+        <span className="widget-section-count">{tasks.length}</span>
+      </div>
+      {tasks.map((task) => renderTaskRow(task))}
+    </div>
+  );
+
+  const emptyLabel = () => {
+    if (mode === "calendar") return t("calendar.noTasksOnDay", undefined, locale);
+    if (mode === "timeline") return t("widget.empty", undefined, locale);
+    return t("widget.empty", undefined, locale);
+  };
+
+  const statsMax = Math.max(
+    1,
+    ...completionStats.days.map((day) => day.count),
+  );
+
   return (
-    <div className={shellClasses} style={cardStyle}>
+    <div
+      className={shellClasses}
+      style={cardStyle}
+      ref={shellRef}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setSettingsOpen(true);
+      }}
+    >
       <header
         className="widget-header"
         data-tauri-drag-region={prefs.locked ? undefined : ""}
       >
-        {isCalendarMode ? (
-          <div
-            className="widget-cal-title"
-            data-tauri-drag-region={prefs.locked ? undefined : ""}
-          >
-            {formatYearMonth(
-              calCursorDate.getFullYear(),
-              calCursorDate.getMonth(),
-              locale,
-            )}
-          </div>
-        ) : (
+        {mode === "list" ? (
           <select
             className="widget-view-select"
             aria-label={t("widget.selectList", undefined, locale)}
             value={effectiveViewKey}
-            onChange={(e) =>
-              sendAction({
-                type: "updatePrefs",
-                patch: { viewKey: e.target.value },
-              })
-            }
+            onChange={(e) => updatePrefs({ viewKey: e.target.value })}
           >
             <option value="smart:myday">
               {t("view.myday", undefined, locale)}
@@ -395,58 +582,56 @@ export function DesktopWidget() {
               </option>
             ))}
           </select>
+        ) : mode === "calendar" ? (
+          <div
+            className="widget-cal-title"
+            data-tauri-drag-region={prefs.locked ? undefined : ""}
+          >
+            {formatYearMonth(
+              calCursorDate.getFullYear(),
+              calCursorDate.getMonth(),
+              locale,
+            )}
+          </div>
+        ) : (
+          <div className="widget-title-block">
+            <span className="widget-cal-title">
+              {mode === "timeline"
+                ? t("widget.todayTasks", undefined, locale)
+                : mode === "stats"
+                  ? t("widget.statsTitle", undefined, locale)
+                  : t("widget.modeQuickAddShort", undefined, locale)}
+            </span>
+            <span className="widget-header-count">
+              {mode === "stats"
+                ? t("widget.taskCount", { count: completionStats.total }, locale)
+                : t("widget.taskCount", { count: activeTasksCount }, locale)}
+            </span>
+          </div>
         )}
 
         <div className="widget-actions">
+          {mode === "list" || mode === "calendar" ? (
+            <button
+              type="button"
+              className={`widget-icon-btn ${mode === "calendar" ? "active" : ""}`}
+              title={modeTitle}
+              aria-label={modeTitle}
+              onClick={toggleMode}
+            >
+              {mode === "calendar" ? (
+                <ListLinesIcon size={14} />
+              ) : (
+                <CalendarDaysIcon size={14} />
+              )}
+            </button>
+          ) : null}
           <button
             type="button"
-            className={`widget-icon-btn ${isCalendarMode ? "active" : ""}`}
-            title={modeTitle}
-            aria-label={modeTitle}
-            onClick={toggleDisplayMode}
-          >
-            {isCalendarMode ? (
-              <ListLinesIcon size={14} />
-            ) : (
-              <CalendarDaysIcon size={14} />
-            )}
-          </button>
-          <button
-            type="button"
-            className={`widget-icon-btn ${prefs.pinMode !== "normal" ? "active" : ""}`}
-            title={pinTitle}
-            aria-label={pinTitle}
-            onClick={cyclePinMode}
-          >
-            {prefs.pinMode === "bottom" ? (
-              <PinOffIcon size={14} />
-            ) : (
-              <PinIcon size={14} />
-            )}
-          </button>
-          <button
-            type="button"
-            className={`widget-icon-btn ${prefs.locked ? "active" : ""}`}
-            title={
-              prefs.locked
-                ? t("widget.unlock", undefined, locale)
-                : t("widget.lock", undefined, locale)
-            }
-            aria-label={
-              prefs.locked
-                ? t("widget.unlock", undefined, locale)
-                : t("widget.lock", undefined, locale)
-            }
-            onClick={toggleLocked}
-          >
-            {prefs.locked ? <LockIcon size={14} /> : <UnlockIcon size={14} />}
-          </button>
-          <button
-            type="button"
-            className={`widget-icon-btn ${opacityOpen ? "active" : ""}`}
-            title={t("widget.opacity", undefined, locale)}
-            aria-label={t("widget.opacity", undefined, locale)}
-            onClick={() => setOpacityOpen((v) => !v)}
+            className={`widget-icon-btn ${settingsOpen ? "active" : ""}`}
+            title={t("widget.settings", undefined, locale)}
+            aria-label={t("widget.settings", undefined, locale)}
+            onClick={() => setSettingsOpen((v) => !v)}
           >
             <SlidersIcon size={14} />
           </button>
@@ -474,29 +659,129 @@ export function DesktopWidget() {
         </div>
       </header>
 
-      {opacityOpen ? (
-        <div className="widget-opacity-bar">
-          <span className="widget-opacity-label">
-            {t("widget.opacity", undefined, locale)}{" "}
-            {Math.round(prefs.opacity * 100)}%
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={Math.round(prefs.opacity * 100)}
-            onChange={(e) =>
-              sendAction({
-                type: "updatePrefs",
-                patch: { opacity: Number(e.target.value) / 100 },
-              })
-            }
-          />
+      {settingsOpen ? (
+        <div className="widget-settings-panel">
+          <div className="widget-settings-row">
+            <span className="widget-settings-label">
+              {t("widget.mode", undefined, locale)}
+            </span>
+            {renderSegmented(ALL_MODES, mode, modeLabel, (value) =>
+              updatePrefs({ displayMode: value }),
+            )}
+          </div>
+          <div className="widget-settings-row">
+            <span className="widget-settings-label">
+              {t("widget.size", undefined, locale)}
+            </span>
+            {renderSegmented(SIZE_PRESETS, prefs.sizePreset, sizeLabel, (value) =>
+              updatePrefs({ sizePreset: value }),
+            )}
+          </div>
+          <div className="widget-settings-row">
+            <span className="widget-settings-label">
+              {t("widget.theme", undefined, locale)}
+            </span>
+            {renderSegmented(THEME_MODES, prefs.themeMode, themeLabel, (value) =>
+              updatePrefs({ themeMode: value }),
+            )}
+          </div>
+          <div className="widget-settings-row">
+            <span className="widget-settings-label">
+              {t("widget.opacity", undefined, locale)}{" "}
+              {Math.round(prefs.opacity * 100)}%
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(prefs.opacity * 100)}
+              onChange={(e) =>
+                updatePrefs({ opacity: Number(e.target.value) / 100 })
+              }
+            />
+          </div>
+          <div className="widget-settings-row">
+            <span className="widget-settings-label">
+              {t("widget.layer", undefined, locale)}
+            </span>
+            <div className="widget-settings-actions">
+              <button
+                type="button"
+                className={`widget-icon-btn ${prefs.pinMode !== "normal" ? "active" : ""}`}
+                title={pinTitle}
+                aria-label={pinTitle}
+                onClick={cyclePinMode}
+              >
+                {prefs.pinMode === "bottom" ? (
+                  <PinOffIcon size={14} />
+                ) : (
+                  <PinIcon size={14} />
+                )}
+              </button>
+              <button
+                type="button"
+                className={`widget-icon-btn ${prefs.locked ? "active" : ""}`}
+                title={
+                  prefs.locked
+                    ? t("widget.unlock", undefined, locale)
+                    : t("widget.lock", undefined, locale)
+                }
+                aria-label={
+                  prefs.locked
+                    ? t("widget.unlock", undefined, locale)
+                    : t("widget.lock", undefined, locale)
+                }
+                onClick={toggleLocked}
+              >
+                {prefs.locked ? (
+                  <LockIcon size={14} />
+                ) : (
+                  <UnlockIcon size={14} />
+                )}
+              </button>
+              <span className="widget-pin-label">{pinTitle}</span>
+            </div>
+          </div>
+          <div className="widget-settings-row">
+            <span className="widget-settings-label">
+              {t("widget.showCompleted", undefined, locale)}
+            </span>
+            <button
+              type="button"
+              className={`widget-toggle ${prefs.showCompleted ? "on" : ""}`}
+              aria-pressed={prefs.showCompleted}
+              onClick={() =>
+                updatePrefs({ showCompleted: !prefs.showCompleted })
+              }
+            >
+              <span />
+            </button>
+          </div>
+          <div className="widget-settings-row">
+            <span className="widget-settings-label">
+              {t("widget.clickThrough", undefined, locale)}
+            </span>
+            <button
+              type="button"
+              className={`widget-toggle ${prefs.clickThrough ? "on" : ""}`}
+              aria-pressed={prefs.clickThrough}
+              onClick={() =>
+                updatePrefs({ clickThrough: !prefs.clickThrough })
+              }
+            >
+              <span />
+            </button>
+          </div>
+          {prefs.clickThrough ? (
+            <div className="widget-settings-hint">
+              {t("widget.clickThroughHint", undefined, locale)}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
-      {isCalendarMode ? (
+      {mode === "calendar" ? (
         <div className="widget-cal-section">
           <div className="widget-cal-nav">
             <button
@@ -600,40 +885,206 @@ export function DesktopWidget() {
         </div>
       ) : null}
 
-      <div className="widget-list">
-        {visibleTasks.length === 0 ? (
-          <div className="widget-empty">
-            {isCalendarMode
-              ? t("calendar.noTasksOnDay", undefined, locale)
-              : t("widget.empty", undefined, locale)}
+      {mode === "stats" ? (
+        <div className="widget-stats">
+          <div className="widget-stats-summary">
+            <div className="widget-stat">
+              <span className="widget-stat-value">
+                {completionStats.today}
+              </span>
+              <span className="widget-stat-label">
+                {t("widget.statsToday", undefined, locale)}
+              </span>
+            </div>
+            <div className="widget-stat">
+              <span className="widget-stat-value">
+                {completionStats.total}
+              </span>
+              <span className="widget-stat-label">
+                {t("widget.statsTotal", undefined, locale)}
+              </span>
+            </div>
+            <div className="widget-stat">
+              <span className="widget-stat-value">
+                {completionStats.average}
+              </span>
+              <span className="widget-stat-label">
+                {t("widget.statsAverage", undefined, locale)}
+              </span>
+            </div>
           </div>
-        ) : (
-          visibleTasks.map(renderTaskRow)
-        )}
-      </div>
+          {completionStats.total === 0 ? (
+            <div className="widget-empty">
+              {t("widget.statsEmpty", undefined, locale)}
+            </div>
+          ) : (
+            <>
+              <div className="widget-stats-chart" aria-hidden="true">
+                {completionStats.days.map((day) => (
+                  <div
+                    key={day.iso}
+                    className={`widget-stats-bar ${
+                      day.count === 0 ? "empty" : ""
+                    } ${day.iso === today ? "today" : ""}`}
+                    style={{
+                      height: `${day.count === 0 ? 3 : Math.max(8, (day.count / statsMax) * 100)}%`,
+                    }}
+                    title={`${day.iso}: ${day.count}`}
+                  />
+                ))}
+              </div>
+              <div className="widget-stats-axis">
+                <span>{completionStats.days[0]?.iso.slice(5)}</span>
+                <span>
+                  {completionStats.days[
+                    completionStats.days.length - 1
+                  ]?.iso.slice(5)}
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
 
-      <div className="widget-add-bar">
-        <PlusIcon size={15} className="widget-add-icon" />
-        <input
-          className="widget-add-input"
-          value={draft}
-          placeholder={
-            isCalendarMode
-              ? t("calendar.addForDay", undefined, locale)
-              : t("task.addPlaceholder", undefined, locale)
-          }
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              handleSubmit();
-            } else if (e.key === "Escape") {
-              setDraft("");
-              e.currentTarget.blur();
+      {mode === "list" ? (
+        <div className="widget-list">
+          {sections.length === 0 ? (
+            <div className="widget-empty">{emptyLabel()}</div>
+          ) : (
+            sections.map((section) =>
+              renderSection(section.key, section.title, section.tasks),
+            )
+          )}
+          {completedTasks.length > 0 ? (
+            <div className="widget-section widget-completed">
+              <button
+                type="button"
+                className="widget-section-head widget-completed-head"
+                onClick={() => setCompletedOpen((v) => !v)}
+              >
+                <span className="widget-section-title">
+                  {t("widget.completedCount", {
+                    count: completedTasks.length,
+                  }, locale)}
+                </span>
+                <ChevronDownIcon
+                  size={13}
+                  className={completedOpen ? "rotated" : ""}
+                />
+              </button>
+              {completedOpen
+                ? completedTasks.map((task) => renderTaskRow(task, false))
+                : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {mode === "calendar" ? (
+        <div className="widget-list">
+          {selectedDayTasks.length === 0 ? (
+            <div className="widget-empty">{emptyLabel()}</div>
+          ) : (
+            selectedDayTasks.map((task) => renderTaskRow(task))
+          )}
+        </div>
+      ) : null}
+
+      {mode === "timeline" ? (
+        <div className="widget-list">
+          {timelineBuckets.timed.length === 0 &&
+          timelineBuckets.allDay.length === 0 ? (
+            <div className="widget-empty">{emptyLabel()}</div>
+          ) : null}
+          {timelineBuckets.timed.map((task) => (
+            <div
+              className="widget-timeline-row"
+              key={task.id}
+              onClick={() => openTask(task.id)}
+            >
+              <span className="widget-timeline-time">
+                <ClockIcon size={11} />
+                {task.dueTime}
+              </span>
+              <button
+                type="button"
+                className="widget-check-btn"
+                aria-label={t("task.complete", undefined, locale)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  sendAction({ type: "toggleComplete", id: task.id });
+                }}
+              >
+                <CheckIcon size={11} strokeWidth={2.5} />
+              </button>
+              <span className="widget-task-title">{task.title}</span>
+            </div>
+          ))}
+          {timelineBuckets.allDay.length > 0 ? (
+            <div className="widget-section">
+              <div className="widget-section-head">
+                <span className="widget-section-title">
+                  {t("widget.allDay", undefined, locale)}
+                </span>
+                <span className="widget-section-count">
+                  {timelineBuckets.allDay.length}
+                </span>
+              </div>
+              {timelineBuckets.allDay.map((task) => renderTaskRow(task, false))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {mode === "quickadd" ? (
+        <div className="widget-quickadd">
+          <input
+            className="widget-quickadd-input"
+            autoFocus
+            value={draft}
+            placeholder={t("widget.quickAddHint", undefined, locale)}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleSubmit();
+              } else if (e.key === "Escape") {
+                setDraft("");
+                e.currentTarget.blur();
+              }
+            }}
+          />
+          <div className="widget-quickadd-hint">
+            <QuickAddIcon size={12} />
+            {t("widget.quickAddHint", undefined, locale)}
+          </div>
+        </div>
+      ) : null}
+
+      {mode === "list" || mode === "calendar" || mode === "timeline" ? (
+        <div className="widget-add-bar">
+          <PlusIcon size={15} className="widget-add-icon" />
+          <input
+            className="widget-add-input"
+            value={draft}
+            placeholder={
+              mode === "calendar"
+                ? t("calendar.addForDay", undefined, locale)
+                : t("task.addPlaceholder", undefined, locale)
             }
-          }}
-        />
-      </div>
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleSubmit();
+              } else if (e.key === "Escape") {
+                setDraft("");
+                e.currentTarget.blur();
+              }
+            }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
