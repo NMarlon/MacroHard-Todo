@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 22
+- **Total Sessions**: 23
 - **Last Active**: 2026-12-09
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~594 | Active |
+| `journal-1.md` | ~630 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 23 | 2026-12-09 | Desktop 侧栏收起为图标栏 + 日历任务胶囊样式收紧 | `354ed41`, `01046bd` | `master` |
 | 22 | 2026-12-09 | v0.3.0 里程碑收尾：全量验证与任务归档 | `a63acea`, `5e70bed` | `master` |
 | 21 | 2026-12-02 | Add in-app AI Agent integration guide on desktop and mobile | `f0f68ad` | `master` |
 | 20 | 2026-12-01 | Replace app logo and icons with final SVG artwork | `658bf9c` | `master` |

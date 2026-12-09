@@ -592,3 +592,39 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 执行 npm run bump 0.3.0 并更新 CHANGELOG，随后 check:release / verify 并打 v0.3.0 tag
+
+
+## Session 23: Desktop 侧栏收起为图标栏 + 日历任务胶囊样式收紧
+<!-- trellis-session: v=2 fp=dbb72f8d8e934215 -->
+
+**Date**: 2026-12-09
+**Task**: Desktop 侧栏收起为图标栏 + 日历任务胶囊样式收紧
+**Branch**: `master`
+
+### Summary
+
+新增桌面端侧栏收起为 44px 图标栏能力（设置持久化、Ctrl/Cmd+B、窄屏保持抽屉），并收紧日历任务 pill/跨天条/时间块圆角、移除强调竖条；补充设置归一化单测并通过全量 verify。
+
+### Main Changes
+
+- 新增 settings.sidebarCollapsed 与 normalizeDb 归一化；侧栏 supports collapse/expand，SidebarRail 复用智能视图图标与计数
+- 日历 pill/+N 徽标/跨天条圆角 5→3px，时间块 6→4px；移除跨天条与时间块的 3px 强调左边框
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `354ed41` | style(calendar): tighten task pill radius and remove accent side bars |
+| `01046bd` | feat(desktop): collapse sidebar to a 44px icon rail |
+
+### Testing
+
+- [OK] npm run verify 通过（含 tsc、Vitest、desktop build、agent-bridge、Rust 单测）
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 在桌面端手动回归：收起/展开、图标栏导航、Ctrl+B、重启恢复、窄屏抽屉
