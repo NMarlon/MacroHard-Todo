@@ -134,7 +134,7 @@ Write commands:
   todo add <title> [--list <id>] [--due today|tomorrow|YYYY-MM-DD] [--time HH:mm]
                    [--remind <value>] [--remind-in <30m|2h|1d>] [--timezone <IANA>]
                    [--kind todo|event] [--importance normal|high] [--myday] [--notes <text>] [--step <title>]...
-  todo update <id> [--title <text>] [--kind todo|event] [--due <date>] [--time <time>] [--importance <level>] [--notes <text>]
+  todo update <id> [--title <text>] [--due <date>] [--time <time>] [--importance <level>] [--notes <text>]
                    [--remind <value>] [--remind-in <duration>] [--no-remind] [--timezone <IANA>]
   todo complete <id>
   todo uncomplete <id>
@@ -456,7 +456,7 @@ async function runAdd(
     dueDate: optionalDate(flags.due),
     dueTime: optionalTime(flags.time),
     isAllDay: flags.allDay,
-    kind: flags.kind ? parseKind(flags.kind) : "todo",
+    kind: flags.kind ? parseKind(flags.kind) : undefined,
     importance: flags.importance ? parseImportance(flags.importance) : ("normal" as const),
     myDay: flags.myday ? true : undefined,
     steps: flags.steps.length > 0 ? flags.steps : undefined,
@@ -539,13 +539,12 @@ async function runUpdate(
     patch.isAllDay = flags.allDay;
   }
   if (flags.importance !== undefined) patch.importance = parseImportance(flags.importance);
-  if (flags.kind !== undefined) patch.kind = parseKind(flags.kind);
   if (flags.notes !== undefined) patch.notes = flags.notes === "" ? null : flags.notes;
 
   if (Object.keys(patch).length === 0 && !reminderInput) {
     throw new BridgeError(
       "INVALID_INPUT",
-      "Nothing to update. Provide at least one of --title, --kind, --due, --time, --importance, --notes, --remind, --remind-in or --no-remind.",
+      "Nothing to update. Provide at least one of --title, --due, --time, --importance, --notes, --remind, --remind-in or --no-remind.",
     );
   }
 

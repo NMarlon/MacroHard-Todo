@@ -11,6 +11,7 @@ import {
   matchesQuery,
   nextDateForTask,
   normalizeTaskSchedule,
+  resolveTaskKind,
   sanitizeTaskReminders,
   taskById,
   todayISO,
@@ -80,7 +81,6 @@ export interface CreateTaskInput {
 
 export interface TaskPatch {
   title?: string;
-  kind?: TaskKind;
   notes?: string | null;
   startDate?: string | null;
   startTime?: string | null;
@@ -116,7 +116,6 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const MUTABLE_TASK_FIELDS = [
   "title",
-  "kind",
   "notes",
   "startDate",
   "startTime",
@@ -308,7 +307,6 @@ function buildSteps(
 function applyTaskPatch(task: Task, patch: TaskPatch): Task {
   const next: Task = { ...task };
   if (patch.title !== undefined) next.title = requireTitle(patch.title);
-  if (patch.kind !== undefined) next.kind = requireKind(patch.kind);
   if (patch.notes !== undefined) next.notes = patch.notes === null ? undefined : patch.notes;
   const touchesSchedule =
     patch.startDate !== undefined ||
@@ -347,6 +345,21 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
       patch.reminderAt === null ? undefined : requireTimestamp(patch.reminderAt, "reminderAt");
   }
   if (touchesSchedule) {
+    // 类型创建后不可变：更新时按任务现有 kind 维护 todo ⇔ 无 startDate 的不变量
+    const kind: TaskKind = task.kind === "event" ? "event" : "todo";
+    if (
+      kind === "todo" &&
+      (typeof patch.startDate === "string" || typeof patch.startTime === "string")
+    ) {
+      throw invalidInput(
+        'Todos cannot have a start date or start time; create an event instead.',
+      );
+    }
+    if (kind === "event" && patch.startDate === null) {
+      throw invalidInput(
+        "Events require a start date; update startDate instead of clearing it.",
+      );
+    }
     const normalized = normalizeTaskSchedule(
       {
         startDate: next.startDate,
@@ -369,6 +382,7 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
         dueTime: task.dueTime,
         isAllDay: task.isAllDay,
       },
+      { kind },
     );
     next.startDate = normalized.startDate;
     next.startTime = normalized.startTime;
@@ -595,33 +609,37 @@ export function createTask(
       ? requireTimestamp(input.reminderAt, "reminderAt")
       : undefined;
   const importance = requireImportance(input.importance ?? "normal");
-  const kind = requireKind(input.kind);
-  const myDay = resolveMyDay(input.myDay);
+  const kind: TaskKind =
+    input.kind === undefined
+      ? resolveTaskKind({ startDate })
+      : requireKind(input.kind);
+  if (kind === "todo" && (startDate !== undefined || startTime !== undefined)) {
+    throw invalidInput(
+      'Todos cannot have a start date or start time; use kind: "event".',
+    );
+  }
+  let eventStartDate = startDate;
+  if (kind === "event" && !eventStartDate) {
+    eventStartDate = dueDate;
+    if (!eventStartDate) {
+      throw invalidInput("Events require startDate or dueDate.");
+    }
+  }
+  const myDay = kind === "event" ? null : resolveMyDay(input.myDay);
 
-  const hasSpanOrSchedule =
-    startDate !== undefined ||
-    startTime !== undefined ||
-    input.isAllDay !== undefined ||
-    reminders !== undefined;
-  const normalizedSchedule = hasSpanOrSchedule
-    ? normalizeTaskSchedule({
-        startDate,
-        startTime,
-        dueDate,
-        dueTime,
-        isAllDay: input.isAllDay,
-        reminders,
-        reminderAt,
-      })
-    : {
-        startDate,
-        startTime,
-        dueDate,
-        dueTime,
-        isAllDay: undefined,
-        reminders,
-        reminderAt,
-      };
+  const normalizedSchedule = normalizeTaskSchedule(
+    {
+      startDate: kind === "event" ? eventStartDate : undefined,
+      startTime: kind === "event" ? startTime : undefined,
+      dueDate,
+      dueTime,
+      isAllDay: input.isAllDay,
+      reminders,
+      reminderAt,
+    },
+    undefined,
+    { kind },
+  );
 
   const siblingOrders = activeTasks(db)
     .filter((task) => task.listId === list.id)

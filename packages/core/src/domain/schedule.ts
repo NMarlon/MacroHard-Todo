@@ -9,7 +9,7 @@ import {
   reminderLabel,
   todayISO,
 } from "./dates";
-import type { RecurrenceRule, Task, TaskReminder } from "./model";
+import type { RecurrenceRule, Task, TaskKind, TaskReminder } from "./model";
 import { getActiveLocale, type Locale } from "../i18n";
 
 export type ScheduleMode = "date" | "span";
@@ -278,12 +278,24 @@ export function primaryReminderAt(
 export function normalizeTaskSchedule(
   input: TaskScheduleFields,
   prev?: TaskScheduleFields,
-  options?: { edited?: "start" | "end"; now?: number },
+  options?: { edited?: "start" | "end"; now?: number; kind?: TaskKind },
 ): TaskScheduleFields {
   let startDate = isValidISODate(input.startDate) ? input.startDate : undefined;
   let dueDate = isValidISODate(input.dueDate) ? input.dueDate : undefined;
   let startTime = isValidHHmm(input.startTime) ? input.startTime : undefined;
   let dueTime = isValidHHmm(input.dueTime) ? input.dueTime : undefined;
+
+  // 待办只有截止时间点：不保留开始日期/开始时间
+  if (options?.kind === "todo") {
+    startDate = undefined;
+    startTime = undefined;
+  }
+  // 日程必须占用时间段：没有开始日期时用截止日期或今天兜底
+  if (options?.kind === "event" && !startDate) {
+    startDate = dueDate ?? todayISO();
+  }
+  const kind = options?.kind;
+  const recurrence = kind === "event" ? undefined : input.recurrence;
 
   const isAllDay =
     typeof input.isAllDay === "boolean"
@@ -384,7 +396,7 @@ export function normalizeTaskSchedule(
     isAllDay,
     reminders,
     reminderAt,
-    recurrence: hasDateAnchor ? input.recurrence : undefined,
+    recurrence: hasDateAnchor ? recurrence : undefined,
   };
 
   if (reminders && reminders.length > 0) {
@@ -636,6 +648,18 @@ export function isTaskActiveOnDate(
 /** 是否为日程（时间驱动，无完成/逾期语义） */
 export function isEventTask(task: Pick<Task, "kind">): boolean {
   return task.kind === "event";
+}
+
+/**
+ * 调度形态决定类型：有开始日期 = 日程，没有 = 待办。
+ * 显式 `event` 优先；不变量由写路径保证（待办不得有 startDate）。
+ */
+export function resolveTaskKind(input: {
+  kind?: TaskKind;
+  startDate?: string;
+}): TaskKind {
+  if (input.kind === "event" || input.kind === "todo") return input.kind;
+  return isValidISODate(input.startDate) ? "event" : "todo";
 }
 
 /** 判断任务是否已逾期：段状任务处于进行中（dueDate >= today 且未到结束时刻）不算逾期；日程永不逾期 */

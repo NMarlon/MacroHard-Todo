@@ -3,6 +3,7 @@ import {
   DEFAULT_LIST_ID,
   createDB,
   createTask,
+  normalizeDb,
   setActiveLocale,
   type DB,
   type Task,
@@ -448,5 +449,45 @@ describe("event semantics", () => {
     ).toEqual([]);
     expect(smartCounts(db).completed).toBe(0);
     expect(myDaySuggestions(db).map((t) => t.id)).not.toContain(event.id);
+  });
+});
+
+describe("kind derivation on load", () => {
+  it("derives kind from startDate and ignores a stale stored kind", () => {
+    const base = {
+      listId: DEFAULT_LIST_ID,
+      title: "x",
+      completed: false,
+      createdAt: 0,
+      updatedAt: 0,
+      importance: "normal" as const,
+      steps: [],
+      order: 0,
+      attachments: [],
+    };
+    const db = normalizeDb({
+      schemaVersion: 1,
+      deviceId: "dev",
+      lists: [],
+      groups: [],
+      shared: {},
+      tasks: [
+        {
+          ...base,
+          id: "span",
+          startDate: "2026-09-06",
+          dueDate: "2026-09-08",
+          kind: "todo",
+        },
+        { ...base, id: "point", dueDate: "2026-09-08", kind: "event" },
+      ],
+    } as unknown as Parameters<typeof normalizeDb>[0]);
+
+    const span = db.tasks.find((t) => t.id === "span");
+    const point = db.tasks.find((t) => t.id === "point");
+    expect(span?.kind).toBe("event");
+    expect(span?.startDate).toBe("2026-09-06");
+    expect(point?.kind).toBe("todo");
+    expect(point?.startDate).toBeUndefined();
   });
 });

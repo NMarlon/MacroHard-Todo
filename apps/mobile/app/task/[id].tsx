@@ -59,7 +59,6 @@ import {
   myDayOptionsFromSettings,
   nextOccurrenceOnOrAfter,
   reminderLabel,
-  switchScheduleMode,
   taskById,
   taskToScheduleFields,
   todayISO,
@@ -176,7 +175,6 @@ export default function TaskDetailScreen() {
   );
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
   const isEvent = isEventTask(task);
-  const isSpan = isSpanTask(task);
   const allDay = isTaskAllDay(task);
   const scheduleSummary = formatTaskScheduleLabel(task, locale, today);
   const spanProgress = !task.completed ? formatSpanProgressLabel(task, today, locale) : null;
@@ -482,72 +480,8 @@ export default function TaskDetailScreen() {
           </>
         ) : null}
 
-        {/* 待办 / 日程模式切换 */}
-        <View style={styles.modeSwitchWrap}>
-          <View
-            style={[
-              styles.modeSwitch,
-              {
-                backgroundColor: palette.bgGrouped,
-                borderColor: palette.border,
-              },
-            ]}
-          >
-            <Pressable
-              style={[
-                styles.modeTab,
-                !isSpan && { backgroundColor: palette.card },
-              ]}
-              onPress={() => {
-                if (!isSpan) return;
-                updateTask(
-                  task.id,
-                  switchScheduleMode(taskToScheduleFields(task), "date", today),
-                );
-              }}
-            >
-              <Text
-                style={[
-                  styles.modeTabText,
-                  {
-                    color: !isSpan ? palette.accent : palette.textSecondary,
-                    fontWeight: !isSpan ? "600" : "400",
-                  },
-                ]}
-              >
-                {t("schedule.modeDate")}
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.modeTab,
-                isSpan && { backgroundColor: palette.card },
-              ]}
-              onPress={() => {
-                if (isSpan) return;
-                updateTask(task.id, {
-                  ...switchScheduleMode(taskToScheduleFields(task), "span", today),
-                  myDay: null,
-                });
-              }}
-            >
-              <Text
-                style={[
-                  styles.modeTabText,
-                  {
-                    color: isSpan ? palette.accent : palette.textSecondary,
-                    fontWeight: isSpan ? "600" : "400",
-                  },
-                ]}
-              >
-                {t("schedule.modeSpan")}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-
         {/* 仅待办模式显示「添加到我的一天 / 明天」，日程完全由起止日期驱动 */}
-        {!isSpan ? (
+        {!isEvent ? (
           <>
             <Pressable
               style={[styles.attrRow, { borderBottomColor: palette.border }]}
@@ -595,7 +529,7 @@ export default function TaskDetailScreen() {
         ) : null}
 
         {/* 日程全天行（与「我的一天」交互一致：开启高亮+×，关闭置灰点击开启） */}
-        {isSpan ? (
+        {isEvent ? (
           <Pressable
             style={[styles.attrRow, { borderBottomColor: palette.border }]}
             onPress={() =>
@@ -668,7 +602,7 @@ export default function TaskDetailScreen() {
                 }${spanProgress ? ` · ${spanProgress}` : ""}`
               : t("schedule.add")}
           </Text>
-          {scheduleSummary ? (
+          {scheduleSummary && !isEvent ? (
             <Pressable
               onPress={() =>
                 updateTask(
@@ -922,9 +856,12 @@ export default function TaskDetailScreen() {
       <SchedulePickerSheet
         visible={dueSheetOpen}
         value={taskToScheduleFields(task)}
+        kind={isEvent ? "event" : "todo"}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setDueSheetOpen(false)}
-        onOpenRepeat={() => setRepeatSheetOpen(true)}
+        onOpenRepeat={
+          isEvent ? undefined : () => setRepeatSheetOpen(true)
+        }
         onConfirm={(next) => {
           updateTask(task.id, next);
           if (next.reminderAt && db.settings.reminderEnabled) {
@@ -960,7 +897,7 @@ export default function TaskDetailScreen() {
       <RepeatPickerSheet
         visible={repeatSheetOpen}
         value={task.recurrence}
-        hideCompletionBasis={isSpanTask(task)}
+        hideCompletionBasis={isEvent}
         onClose={() => setRepeatSheetOpen(false)}
         onConfirm={(recurrence) =>
           updateTask(task.id, {
@@ -1149,27 +1086,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
 
-  modeSwitchWrap: {
-    paddingTop: 12,
-    paddingBottom: 6,
-  },
-  modeSwitch: {
-    flexDirection: "row",
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 3,
-    gap: 3,
-  },
-  modeTab: {
-    flex: 1,
-    height: 32,
-    borderRadius: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modeTabText: {
-    fontSize: 14,
-  },
   attrText: {
     flex: 1,
     fontSize: 15.5,

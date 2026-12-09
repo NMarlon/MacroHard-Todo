@@ -218,26 +218,31 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       const trimmed = quickTitle.trim();
       if (!trimmed) return;
       const targetListId = view.type === "list" ? view.id : DEFAULT_LIST_ID;
-      const effectiveDueDate =
+      const isEvent = quickKind === "event";
+      const eventDate = quickDueDate ?? todayISO();
+      const todoDueDate =
         quickDueDate ?? (quickRecurrence ? todayISO() : undefined);
       const createdId = addTask({
         listId: targetListId,
         title: trimmed,
         kind: quickKind,
-        myDay:
-          quickKind === "event"
-            ? false
-            : view.type === "smart" && view.id === "tomorrow"
-              ? tomorrowISO()
-              : quickMyDay,
-        importance: quickImportant ? "high" : "normal",
-        dueDate: effectiveDueDate,
+        myDay: isEvent
+          ? false
+          : view.type === "smart" && view.id === "tomorrow"
+            ? tomorrowISO()
+            : quickMyDay,
+        importance: isEvent ? "normal" : quickImportant ? "high" : "normal",
+        // 日程：开始日期必填，结束由 normalizeTaskSchedule 按时间补全；
+        // 待办：只写截止日期（可选时间）
+        startDate: isEvent ? eventDate : undefined,
+        startTime: isEvent ? quickDueTime : undefined,
+        dueDate: isEvent ? undefined : todoDueDate,
+        dueTime: isEvent ? undefined : quickDueTime,
       });
-      if (createdId && (quickDueTime || quickReminderAt || quickRecurrence)) {
+      if (createdId && (quickReminderAt || (!isEvent && quickRecurrence))) {
         updateTask(createdId, {
-          dueTime: quickDueTime,
           reminderAt: quickReminderAt,
-          recurrence: quickRecurrence,
+          recurrence: isEvent ? undefined : quickRecurrence,
         });
       }
       setQuickTitle("");

@@ -45,6 +45,8 @@ import {
   isEventTask,
   isValidHHmm,
   isValidISODate,
+  normalizeTaskSchedule,
+  resolveTaskKind,
   sanitizeTaskReminders,
 } from "../domain/schedule";
 import { mergeDB } from "../sync/merge";
@@ -227,16 +229,24 @@ export function normalizeDb(raw: Partial<DB>): DB {
     lists: Array.isArray(raw.lists) ? raw.lists : [],
     groups: Array.isArray(raw.groups) ? raw.groups : [],
     tasks: Array.isArray(raw.tasks)
-      ? raw.tasks.map((t) => ({
-          ...t,
-          kind: t.kind === "event" ? "event" : "todo",
-          startDate: isValidISODate(t.startDate) ? t.startDate : undefined,
-          startTime: isValidHHmm(t.startTime) ? t.startTime : undefined,
-          isAllDay: typeof t.isAllDay === "boolean" ? t.isAllDay : undefined,
-          reminders: sanitizeTaskReminders(t.reminders),
-          steps: Array.isArray(t.steps) ? t.steps : [],
-          attachments: Array.isArray(t.attachments) ? t.attachments : [],
-        }))
+      ? raw.tasks.map((t) => {
+          const startDate = isValidISODate(t.startDate) ? t.startDate : undefined;
+          const kind = startDate ? "event" : "todo";
+          return {
+            ...t,
+            kind,
+            startDate,
+            startTime:
+              kind === "event" && isValidHHmm(t.startTime)
+                ? t.startTime
+                : undefined,
+            isAllDay: typeof t.isAllDay === "boolean" ? t.isAllDay : undefined,
+            reminders: sanitizeTaskReminders(t.reminders),
+            recurrence: kind === "event" ? undefined : t.recurrence,
+            steps: Array.isArray(t.steps) ? t.steps : [],
+            attachments: Array.isArray(t.attachments) ? t.attachments : [],
+          };
+        })
       : [],
     shared: raw.shared && typeof raw.shared === "object" ? raw.shared : {},
     settings: mergedSettings,
@@ -755,19 +765,27 @@ export function createTodoStore(adapter: PlatformAdapter) {
               : Math.max(...existingOrders) + 1;
         const resolvedMyDay =
           typeof myDay === "string" ? myDay : myDay ? todayISO() : null;
+        const resolvedKind = resolveTaskKind({ kind, startDate });
+        const schedule = normalizeTaskSchedule(
+          {
+            startDate,
+            startTime,
+            dueDate,
+            dueTime,
+            isAllDay,
+            reminders,
+            reminderAt,
+            recurrence,
+          },
+          undefined,
+          { kind: resolvedKind },
+        );
         const task = createTask(db.deviceId, {
           listId,
           title: trimmed,
-          kind,
-          startDate,
-          startTime,
-          dueDate,
-          dueTime,
-          isAllDay,
-          reminders,
-          reminderAt,
-          recurrence,
-          myDay: resolvedMyDay,
+          kind: resolvedKind,
+          ...schedule,
+          myDay: resolvedKind === "event" ? null : resolvedMyDay,
           importance: importance ?? "normal",
           order,
         });
@@ -776,7 +794,27 @@ export function createTodoStore(adapter: PlatformAdapter) {
       },
 
       updateTask: (id, patch) => {
-        updateTaskWith(id, (t, deviceId) => ({ ...t, ...patch, ...touch(deviceId) }));
+        updateTaskWith(id, (t, deviceId) => {
+          // 类型创建后不可变：调度形态始终由任务现有 kind 决定
+          const kind: TaskKind = isEventTask(t) ? "event" : "todo";
+          const merged = { ...t, ...patch, kind };
+          const touchesSchedule = (
+            [
+              "startDate",
+              "startTime",
+              "dueDate",
+              "dueTime",
+              "isAllDay",
+              "reminders",
+              "reminderAt",
+              "recurrence",
+            ] as const
+          ).some((key) => key in patch);
+          const next = touchesSchedule
+            ? { ...merged, ...normalizeTaskSchedule(merged, t, { kind }) }
+            : merged;
+          return { ...next, ...touch(deviceId) };
+        });
       },
 
       toggleComplete: (id) => {

@@ -441,7 +441,11 @@ describe("cross-day My Day inclusion, progress, Planned buckets & Calendar layou
 
     expect(isTaskInMyDay(trip, "2026-09-07", { includeDueToday: true })).toBe(true);
     expect(isTaskOverdueOnDate(trip, "2026-09-07", "23:59")).toBe(false);
-    expect(isTaskOverdueOnDate(trip, "2026-09-09", "00:01")).toBe(true);
+    // 跨天任务即日程：结束后也不算逾期
+    expect(isTaskOverdueOnDate(trip, "2026-09-09", "00:01")).toBe(false);
+
+    const deadline = makeTask({ dueDate: "2026-09-08" });
+    expect(isTaskOverdueOnDate(deadline, "2026-09-09", "00:01")).toBe(true);
 
     expect(getSpanDayProgress(trip, "2026-09-07")).toEqual({ current: 2, total: 3 });
     expect(formatSpanProgressLabel(trip, "2026-09-07", "zh-CN")).toBe("第 2/3 天");
@@ -449,7 +453,12 @@ describe("cross-day My Day inclusion, progress, Planned buckets & Calendar layou
 
     expect(plannedBucketKey(trip, "2026-09-07", "2026-09-08", "2026-09-13")).toBe("today");
     expect(plannedBucketKey(trip, "2026-09-05", "2026-09-06", "2026-09-11")).toBe("tomorrow");
-    expect(plannedBucketKey(trip, "2026-09-09", "2026-09-10", "2026-09-15")).toBe("overdue");
+    expect(plannedBucketKey(trip, "2026-09-09", "2026-09-10", "2026-09-15")).not.toBe(
+      "overdue",
+    );
+    expect(
+      plannedBucketKey(deadline, "2026-09-09", "2026-09-10", "2026-09-15"),
+    ).toBe("overdue");
   });
 
   it("formats schedule labels for point, same-day span, and multi-day span", () => {
@@ -563,6 +572,36 @@ describe("event semantics", () => {
         "10:00",
       ),
     ).toBe(false);
+  });
+
+  it("normalizes schedule by kind: todos drop start fields, events derive start and drop recurrence", () => {
+    const rule = { freq: "daily" as const, interval: 1 };
+    const todo = normalizeTaskSchedule(
+      {
+        startDate: "2026-09-06",
+        startTime: "09:00",
+        dueDate: "2026-09-07",
+        dueTime: "10:00",
+        recurrence: rule,
+      },
+      undefined,
+      { kind: "todo" },
+    );
+    expect(todo.startDate).toBeUndefined();
+    expect(todo.startTime).toBeUndefined();
+    expect(todo.dueDate).toBe("2026-09-07");
+    expect(todo.dueTime).toBe("10:00");
+    expect(todo.recurrence).toEqual(rule);
+
+    const event = normalizeTaskSchedule(
+      { dueDate: "2026-09-07", dueTime: "10:00", recurrence: rule },
+      undefined,
+      { kind: "event" },
+    );
+    expect(event.startDate).toBe("2026-09-07");
+    expect(event.startTime).toBe("09:00");
+    expect(event.dueTime).toBe("10:00");
+    expect(event.recurrence).toBeUndefined();
   });
 });
 

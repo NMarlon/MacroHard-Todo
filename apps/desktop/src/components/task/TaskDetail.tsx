@@ -54,7 +54,6 @@ import {
   normalizeTaskSchedule,
   primaryReminderAt,
   reminderKey,
-  switchScheduleMode,
   taskToScheduleFields,
   todayISO,
   toggleScheduleAllDay,
@@ -384,14 +383,13 @@ export function TaskDetail() {
     setPicker(which);
   };
 
-  const isSpan = isSpanTask(task);
   const allDay = isTaskAllDay(task);
   const scheduleOverdue = !task.completed && isTaskOverdueOnDate(task, today);
   const isEvent = isEventTask(task);
   const spanProgress = !task.completed
     ? formatSpanProgressLabel(task, today, locale)
     : null;
-  const spanDuration = isSpan
+  const spanDuration = isEvent
     ? formatScheduleDurationLabel(task, locale)
     : null;
   const activeReminders = task.reminders ?? [];
@@ -646,48 +644,7 @@ export function TaskDetail() {
           ) : null}
         </div>
 
-        <div
-          className="detail-mode-switch"
-          role="tablist"
-          aria-label={t("schedule.title")}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isSpan}
-            className={`detail-mode-tab ${!isSpan ? "active" : ""}`}
-            onClick={() => {
-              if (!isSpan) return;
-              setMenu(null);
-              setPicker(null);
-              updateTask(
-                task.id,
-                switchScheduleMode(taskToScheduleFields(task), "date", today),
-              );
-            }}
-          >
-            {t("schedule.modeDate")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isSpan}
-            className={`detail-mode-tab ${isSpan ? "active" : ""}`}
-            onClick={() => {
-              if (isSpan) return;
-              setMenu(null);
-              setPicker(null);
-              updateTask(task.id, {
-                ...switchScheduleMode(taskToScheduleFields(task), "span", today),
-                myDay: null,
-              });
-            }}
-          >
-            {t("schedule.modeSpan")}
-          </button>
-        </div>
-
-        {!isSpan ? (
+        {!isEvent ? (
           <div className="detail-block">
             <button
               className="detail-row"
@@ -747,7 +704,7 @@ export function TaskDetail() {
         ) : null}
 
         <div className="detail-block">
-          {isSpan ? (
+          {isEvent ? (
             <>
               <div className="detail-row-wrap">
                 <button
@@ -1917,7 +1874,7 @@ export function TaskDetail() {
       <RepeatDialog
         rule={task.recurrence}
         dueDate={task.startDate ?? task.dueDate}
-        hideCompletionBasis={isSpan}
+        hideCompletionBasis={isEvent}
         onCancel={() => setRepeatDialogOpen(false)}
         onSave={(rule) => {
           applyRepeat(rule);

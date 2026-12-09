@@ -576,7 +576,6 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
         .object({
           id: z.string().min(1),
           title: z.string().min(1).optional(),
-          kind: kindSchema.optional(),
           notes: z.string().nullable().optional(),
           startDate: dateSchema("startDate").nullable().optional(),
           startTime: timeSchema("startTime").nullable().optional(),
@@ -598,7 +597,6 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           (db, agentId, config) => {
             const patch: TaskPatch = {};
             if (args.title !== undefined) patch.title = args.title;
-            if (args.kind !== undefined) patch.kind = args.kind;
             if (args.notes !== undefined) patch.notes = args.notes;
             if (args.startDate !== undefined) patch.startDate = args.startDate;
             if (args.startTime !== undefined) patch.startTime = args.startTime;
@@ -637,7 +635,7 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
             if (Object.keys(patch).length === 0) {
               throw new BridgeError(
                 "INVALID_INPUT",
-                "Nothing to update. Provide at least one of title, kind, notes, dueDate, dueTime, importance, myDay, reminderAt, reminderInMinutes or clearReminder.",
+                "Nothing to update. Provide at least one of title, notes, dueDate, dueTime, importance, myDay, reminderAt, reminderInMinutes or clearReminder.",
               );
             }
             const outcome = updateTask(db, args.id, patch, agentId);

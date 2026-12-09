@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
-import { todayISO } from "@macrohard-todo/core";
+import { todayISO, type TaskKind } from "@macrohard-todo/core";
 import { PlusIcon } from "../ui/icons";
 
 export function QuickAdd({
@@ -22,6 +22,7 @@ export function QuickAdd({
   const { t } = useI18n();
   const [value, setValue] = useState("");
   const [editing, setEditing] = useState(false);
+  const [kind, setKind] = useState<TaskKind>("todo");
   const addTask = useStore((s) => s.addTask);
   const nonce = useStore((s) => s.quickAddNonce);
   const ref = useRef<HTMLInputElement>(null);
@@ -38,21 +39,27 @@ export function QuickAdd({
 
   const submit = () => {
     if (!listId) return;
+    const date = defaultDueDate ?? (dueToday ? todayISO() : undefined);
+    const isEvent = kind === "event";
     const id = addTask({
       listId,
       title: value,
-      myDay,
-      importance: important ? "high" : "normal",
-      dueDate: defaultDueDate ?? (dueToday ? todayISO() : undefined),
+      kind,
+      myDay: isEvent ? false : myDay,
+      importance: isEvent ? "normal" : important ? "high" : "normal",
+      startDate: isEvent ? (date ?? todayISO()) : undefined,
+      dueDate: isEvent ? undefined : date,
     });
     if (id) {
       setValue("");
+      setKind("todo");
       ref.current?.focus();
     }
   };
 
   const cancel = () => {
     setValue("");
+    setKind("todo");
     setEditing(false);
   };
 
@@ -92,6 +99,16 @@ export function QuickAdd({
               if (!value.trim()) setEditing(false);
             }}
           />
+          <button
+            type="button"
+            className={`quick-add-kind ${kind === "event" ? "active" : ""}`}
+            onClick={() => setKind((k) => (k === "event" ? "todo" : "event"))}
+            aria-label={t("task.kind")}
+            aria-pressed={kind === "event"}
+            title={t("task.kind")}
+          >
+            {t(kind === "event" ? "task.kind.event" : "task.kind.todo")}
+          </button>
           <span className="hint">{t("quickAdd.enterHint")}</span>
         </div>
       ) : (

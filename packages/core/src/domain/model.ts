@@ -1,4 +1,5 @@
 import { t, type LanguageSetting, type Locale, type MessageKey } from "../i18n";
+import { todayISO } from "./dates";
 
 export type ID = string;
 
@@ -801,19 +802,29 @@ export function createTask(
   input: Partial<Task> & { listId: string; title: string },
 ): Task {
   const now = nowMs();
+  const kind: TaskKind =
+    input.kind === "todo"
+      ? "todo"
+      : input.kind === "event"
+        ? "event"
+        : input.startDate
+          ? "event"
+          : "todo";
+  const isEvent = kind === "event";
   return {
     id: uid("task"),
     listId: input.listId,
     title: input.title,
-    kind: input.kind === "event" ? "event" : "todo",
+    kind,
     notes: input.notes,
     completed: input.completed ?? false,
     completedAt: input.completedAt,
     createdAt: now,
     updatedAt: now,
     updatedBy: deviceId,
-    startDate: input.startDate,
-    startTime: input.startTime,
+    // 日程必须占用时间：缺失日期时按截止日期或今天兜底，保持 todo ⇔ 无 startDate 的不变量
+    startDate: isEvent ? (input.startDate ?? input.dueDate ?? todayISO()) : undefined,
+    startTime: isEvent ? input.startTime : undefined,
     dueDate: input.dueDate,
     dueTime: input.dueTime,
     isAllDay: input.isAllDay,
@@ -822,7 +833,7 @@ export function createTask(
     importance: input.importance ?? "normal",
     myDay: input.myDay ?? null,
     steps: input.steps ?? [],
-    recurrence: input.recurrence,
+    recurrence: isEvent ? undefined : input.recurrence,
     tags: input.tags,
     attachments: input.attachments,
     seriesId: input.seriesId,

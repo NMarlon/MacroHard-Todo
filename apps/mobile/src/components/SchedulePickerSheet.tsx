@@ -26,16 +26,15 @@ import {
   describeRecurrence,
   describeTaskReminder,
   formatYearMonth,
-  getTaskScheduleMode,
   isTaskAllDay,
   isoToDate,
   normalizeTaskSchedule,
   reminderKey,
   resolveWeekStartsOn,
-  switchScheduleMode,
   todayISO,
   toggleScheduleAllDay,
   type MessageKey,
+  type TaskKind,
   type TaskReminder,
   type TaskScheduleFields,
   type WeekStartsOnSetting,
@@ -49,6 +48,7 @@ import { TimeWheelPicker, YearMonthWheelPicker } from "./TimeWheelPicker";
 interface SchedulePickerSheetProps {
   visible: boolean;
   value: TaskScheduleFields;
+  kind: TaskKind;
   weekStartsOn: WeekStartsOnSetting;
   onClose: () => void;
   onConfirm: (next: TaskScheduleFields) => void;
@@ -70,6 +70,7 @@ function formatHHmm(hour: number, minute: number): string {
 export function SchedulePickerSheet({
   visible,
   value,
+  kind,
   weekStartsOn,
   onClose,
   onConfirm,
@@ -82,7 +83,7 @@ export function SchedulePickerSheet({
   const today = todayISO();
 
   const [draft, setDraft] = useState<TaskScheduleFields>(() =>
-    normalizeTaskSchedule(value),
+    normalizeTaskSchedule(value, undefined, { kind }),
   );
   const [cursorYear, setCursorYear] = useState(() => isoToDate(today).getFullYear());
   const [cursorMonth, setCursorMonth] = useState(() => isoToDate(today).getMonth());
@@ -93,7 +94,7 @@ export function SchedulePickerSheet({
 
   useEffect(() => {
     if (!visible) return;
-    const norm = normalizeTaskSchedule(value);
+    const norm = normalizeTaskSchedule(value, undefined, { kind });
     setDraft(norm);
     const anchor = norm.startDate ?? norm.dueDate ?? today;
     const d = isoToDate(anchor);
@@ -103,9 +104,10 @@ export function SchedulePickerSheet({
     setActiveField("start");
     setEditingTime(null);
     setReminderExpanded(false);
-  }, [visible, value, today]);
+  }, [visible, value, kind, today]);
 
-  const mode = getTaskScheduleMode(draft);
+  // 形态由类型决定：日程只有时间段，待办只有日期
+  const mode = kind === "event" ? "span" : "date";
   const allDay = isTaskAllDay(draft);
   const reminders = draft.reminders ?? [];
   const reminderKeys = useMemo(
@@ -220,25 +222,29 @@ export function SchedulePickerSheet({
       <View style={[styles.handle, { backgroundColor: palette.border }]} />
 
       <View style={styles.headerRow}>
-        <Pressable
-          style={styles.headerSide}
-          onPress={() => {
-            onConfirm(clearTaskSchedule());
-            onClose();
-          }}
-          hitSlop={10}
-        >
-          <Text style={{ color: palette.danger, fontSize: 15 }}>
-            {t("schedule.clear")}
-          </Text>
-        </Pressable>
+        {kind === "todo" ? (
+          <Pressable
+            style={styles.headerSide}
+            onPress={() => {
+              onConfirm(clearTaskSchedule());
+              onClose();
+            }}
+            hitSlop={10}
+          >
+            <Text style={{ color: palette.danger, fontSize: 15 }}>
+              {t("schedule.clear")}
+            </Text>
+          </Pressable>
+        ) : (
+          <View style={styles.headerSide} />
+        )}
         <Text style={[styles.headerTitle, { color: palette.text }]}>
           {t("schedule.title")}
         </Text>
         <Pressable
           style={[styles.headerSide, styles.headerRight]}
           onPress={() => {
-            onConfirm(normalizeTaskSchedule(draft));
+            onConfirm(normalizeTaskSchedule(draft, undefined, { kind }));
             onClose();
           }}
           hitSlop={10}
@@ -254,49 +260,6 @@ export function SchedulePickerSheet({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.tabs, { backgroundColor: palette.bgGrouped }]}>
-          <Pressable
-            style={[
-              styles.tab,
-              mode === "date" && { backgroundColor: palette.card },
-            ]}
-            onPress={() => {
-              setEditingTime(null);
-              setDraft((prev) => switchScheduleMode(prev, "date", today));
-            }}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                { color: mode === "date" ? palette.text : palette.textSecondary },
-                mode === "date" && styles.tabTextActive,
-              ]}
-            >
-              {t("schedule.modeDate")}
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[
-              styles.tab,
-              mode === "span" && { backgroundColor: palette.card },
-            ]}
-            onPress={() => {
-              setEditingTime(null);
-              setDraft((prev) => switchScheduleMode(prev, "span", today));
-            }}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                { color: mode === "span" ? palette.text : palette.textSecondary },
-                mode === "span" && styles.tabTextActive,
-              ]}
-            >
-              {t("schedule.modeSpan")}
-            </Text>
-          </Pressable>
-        </View>
-
         <View style={styles.monthHeader}>
           <Pressable
             style={styles.monthTitleBtn}
@@ -628,11 +591,11 @@ export function SchedulePickerSheet({
             </View>
           ) : null}
 
-          {onOpenRepeat ? (
+          {onOpenRepeat && kind === "todo" ? (
             <Pressable
               style={styles.row}
               onPress={() => {
-                onConfirm(normalizeTaskSchedule(draft));
+                onConfirm(normalizeTaskSchedule(draft, undefined, { kind }));
                 onClose();
                 onOpenRepeat();
               }}

@@ -401,10 +401,10 @@ describe("task mutations", () => {
     const updated = updateTask(
       created.db,
       created.result.id,
-      { startDate: null, dueTime: "15:00", isAllDay: false },
+      { dueTime: "15:00", isAllDay: false },
       AGENT_ID,
     );
-    expect(updated.result.startDate).toBeUndefined();
+    expect(updated.result.startDate).toBe(today);
     expect(updated.result.dueTime).toBe("15:00");
     expect(updated.result.isAllDay).toBe(false);
     expectPreserved(db, updated.db);
@@ -540,7 +540,7 @@ describe("step mutations", () => {
 });
 
 describe("event semantics", () => {
-  it("creates events, ignores completion, and allows switching kind", () => {
+  it("creates events, derives kind from startDate, and rejects invalid ranges", () => {
     const db = seedDb();
     const created = createTask(
       db,
@@ -553,25 +553,55 @@ describe("event semantics", () => {
       AGENT_ID,
     );
     expect(created.result.kind).toBe("event");
+    expect(created.result.startDate).toBe("2026-12-09");
 
     const completed = completeTask(created.db, created.result.id, true, AGENT_ID);
     expect(completed.result.completed).toBe(false);
 
-    const updated = updateTask(
-      created.db,
-      created.result.id,
-      { kind: "todo" },
+    const derived = createTask(
+      db,
+      { listId: DEFAULT_LIST_ID, title: "出差", startDate: "2026-12-09" },
       AGENT_ID,
     );
-    expect(updated.result.kind).toBe("todo");
+    expect(derived.result.kind).toBe("event");
 
     expectCode(
       () =>
         createTask(
-          created.db,
-          { listId: DEFAULT_LIST_ID, title: "x", kind: "bad" as never },
+          db,
+          {
+            listId: DEFAULT_LIST_ID,
+            title: "x",
+            kind: "todo",
+            startDate: "2026-12-09",
+          },
           AGENT_ID,
         ),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () =>
+        createTask(
+          db,
+          { listId: DEFAULT_LIST_ID, title: "y", kind: "event" },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+
+    const todo = createTask(
+      db,
+      { listId: DEFAULT_LIST_ID, title: "买菜", dueDate: "2026-12-09" },
+      AGENT_ID,
+    );
+    expect(todo.result.kind).toBe("todo");
+    expectCode(
+      () =>
+        updateTask(todo.db, todo.result.id, { startDate: "2026-12-09" }, AGENT_ID),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () => updateTask(created.db, created.result.id, { startDate: null }, AGENT_ID),
       "INVALID_INPUT",
     );
   });
