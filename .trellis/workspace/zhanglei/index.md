@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 24
+- **Total Sessions**: 25
 - **Last Active**: 2026-12-09
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~665 | Active |
+| `journal-1.md` | ~700 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 25 | 2026-12-09 | 移动端日历：月视图任务卡与周视图时间轴 | `9fa9742` | `master` |
 | 24 | 2026-12-09 | 日历重复任务标记与任务状态样式统一 | `b19f0b5` | `master` |
 | 23 | 2026-12-09 | Desktop 侧栏收起为图标栏 + 日历任务胶囊样式收紧 | `354ed41`, `01046bd` | `master` |
 | 22 | 2026-12-09 | v0.3.0 里程碑收尾：全量验证与任务归档 | `a63acea`, `5e70bed` | `master` |

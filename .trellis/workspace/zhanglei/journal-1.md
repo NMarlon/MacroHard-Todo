@@ -663,3 +663,38 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 桌面端手动回归：月/周视图重复图标与金色条、浅色/深色、标题截断
+
+
+## Session 25: 移动端日历：月视图任务卡与周视图时间轴
+<!-- trellis-session: v=2 fp=48e45b88aa392cea -->
+
+**Date**: 2026-12-09
+**Task**: 移动端日历：月视图任务卡与周视图时间轴
+**Branch**: `master`
+
+### Summary
+
+重写移动端 CalendarPanel：月视图用任务卡替代圆点（时间+标题、自适应 2-3 条、+N、状态色与重复图标），周视图升级为 7 天表头 + 全天跨天条 + 24 小时可滚动时间轴（时间块、勾选、当前时间线、初始滚动 08:00），复用 core 日历算法并保留选中日任务列表。
+
+### Main Changes
+
+- 月视图任务卡与溢出 +N；周视图时间轴/全天区/时间块/当前时间线；重复图标与逾期/完成状态统一
+- 修复今日列硬编码蓝色、周视图重进时当前时间线滞后、移除无用导入
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9fa9742` | feat(mobile): add calendar month chips and week timeline |
+
+### Testing
+
+- [OK] npm run verify 通过（含 mobile:typecheck、tsc、Vitest、desktop build、Rust 单测）
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真机/模拟器手动回归：375/430 宽度、浅色/深色、月视图溢出与周视图滚动
