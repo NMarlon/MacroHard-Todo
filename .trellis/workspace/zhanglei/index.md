@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 26
+- **Total Sessions**: 27
 - **Last Active**: 2026-12-09
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~734 | Active |
+| `journal-1.md` | ~770 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 27 | 2026-12-09 | 待办 / 日程语义分离（Task.kind） | `88e3f2c` | `master` |
 | 26 | 2026-12-09 | 移动端沉浸式日历：单行头部与下钻 | `bf889e7` | `master` |
 | 25 | 2026-12-09 | 移动端日历：月视图任务卡与周视图时间轴 | `9fa9742` | `master` |
 | 24 | 2026-12-09 | 日历重复任务标记与任务状态样式统一 | `b19f0b5` | `master` |

@@ -732,3 +732,39 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - MuMu 真机回归沉浸式头部、下钻、空白格新建与返回
+
+
+## Session 27: 待办 / 日程语义分离（Task.kind）
+<!-- trellis-session: v=2 fp=bacf801e5d04daec -->
+
+**Date**: 2026-12-09
+**Task**: 待办 / 日程语义分离（Task.kind）
+**Branch**: `master`
+
+### Summary
+
+为统一 Task 模型引入 kind（todo|event）：日程不再有完成/逾期语义，计划内/已完成/统计/建议正确排除；桌面与移动端隐藏勾选与重复控件、使用中性/过去灰色样式；清单快速添加新增类型切换，日历空白格/加号默认日程；Agent Bridge 支持 kind。
+
+### Main Changes
+
+- core: TaskKind + normalize/createTask 默认；isEventTask 与逾期短路；views 计划内/已完成/统计/建议事件感知；store.toggleComplete 对 event 短路
+- desktop/mobile: 任务行与卡片用日历图标替代勾选、隐藏星标/重复；日历胶囊/条/时间块隐藏勾选并中性化；详情类型切换；QuickAddBar 待办/日程切换
+- agent-bridge: CreateTaskInput/TaskPatch kind、CLI --kind、MCP kind 字段与单测；i18n 与前端 spec 同步
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `88e3f2c` | feat(tasks): distinguish todo and event semantics |
+
+### Testing
+
+- [OK] npm run verify 通过（exit 0）；schedule/grouping/mutations 67 项单测通过；MuMu 真机验证月/周视图事件无勾选、过去活动灰色、详情类型切换
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 后续可选：日程重复（recurring events）、独立「日程」智能列表、日程考勤状态
