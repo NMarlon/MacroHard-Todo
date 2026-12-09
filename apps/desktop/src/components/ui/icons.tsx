@@ -74,6 +74,8 @@ export {
   BarChart3 as StatsIcon,
   Zap as QuickAddIcon,
   SunMoon as ThemeIcon,
+  PanelLeftClose as PanelLeftCloseIcon,
+  PanelLeftOpen as PanelLeftOpenIcon,
 } from "lucide-react";
 
 export function StarFilledIcon(props: LucideProps) {

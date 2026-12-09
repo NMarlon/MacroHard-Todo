@@ -209,6 +209,10 @@ export function normalizeDb(raw: Partial<DB>): DB {
       raw.settings.skippedUpdateVersion.trim()
         ? raw.settings.skippedUpdateVersion.trim()
         : undefined,
+    sidebarCollapsed:
+      typeof raw.settings?.sidebarCollapsed === "boolean"
+        ? raw.settings.sidebarCollapsed
+        : DEFAULT_SETTINGS.sidebarCollapsed,
     smartListVisibility: {
       ...DEFAULT_SETTINGS.smartListVisibility,
       ...(raw.settings?.smartListVisibility ?? {}),

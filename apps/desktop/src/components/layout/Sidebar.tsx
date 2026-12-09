@@ -56,6 +56,8 @@ import {
   HomeIcon,
   ListLinesIcon,
   NewGroupIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
@@ -108,7 +110,13 @@ const SMART_ITEMS: readonly {
 
 const UNGROUPED_KEY = UNGROUPED_SECTION_KEY;
 
-export function Sidebar() {
+export function Sidebar({
+  collapsed = false,
+  onExpand,
+}: {
+  collapsed?: boolean;
+  onExpand?: () => void;
+}) {
   const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const view = useStore((s) => s.view);
@@ -116,6 +124,7 @@ export function Sidebar() {
   const setQuery = useStore((s) => s.setQuery);
   const setView = useStore((s) => s.setView);
   const openSettings = useStore((s) => s.openSettings);
+  const updateSettings = useStore((s) => s.updateSettings);
   const openDialog = useStore((s) => s.openDialog);
   const confirmDelete = useStore((s) => s.confirmDelete);
   const sync = useStore((s) => s.sync);
@@ -352,6 +361,109 @@ export function Sidebar() {
     />
   );
 
+  if (collapsed) {
+    const defaultListName = defaultList
+      ? displayListName(defaultList, locale)
+      : t("list.defaultName");
+    return (
+      <aside
+        className="sidebar sidebar-rail"
+        aria-label={t("desktop.sidebarExpand")}
+      >
+        <button
+          type="button"
+          className="sidebar-rail-btn"
+          onClick={onExpand}
+          title={t("desktop.sidebarExpand")}
+          aria-label={t("desktop.sidebarExpand")}
+          aria-expanded={false}
+        >
+          <PanelLeftOpenIcon size={16} strokeWidth={1.5} />
+        </button>
+        <button
+          type="button"
+          className="sidebar-rail-logo"
+          onClick={onExpand}
+          title={t("desktop.sidebarToggleShortcut")}
+          aria-label={t("desktop.sidebarExpand")}
+        >
+          <img src={avatarUrl ?? assetUrl("logo.png")} alt="" />
+        </button>
+        <div className="sidebar-divider" />
+        <div className="sidebar-rail-nav">
+          <button
+            type="button"
+            className={`sidebar-rail-btn ${
+              view.type === "smart" && view.id === "myday" ? "active" : ""
+            }`}
+            onClick={() => setView({ type: "smart", id: "myday" })}
+            title={t("view.myday")}
+            aria-label={t("view.myday")}
+            aria-current={
+              view.type === "smart" && view.id === "myday" ? "page" : undefined
+            }
+          >
+            <SunIcon
+              size={16}
+              strokeWidth={1.5}
+              style={{ color: "var(--accent)" }}
+            />
+          </button>
+          <button
+            type="button"
+            className={`sidebar-rail-btn ${
+              view.type === "list" && view.id === DEFAULT_LIST_ID ? "active" : ""
+            }`}
+            onClick={() => setView({ type: "list", id: DEFAULT_LIST_ID })}
+            title={defaultListName}
+            aria-label={defaultListName}
+            aria-current={
+              view.type === "list" && view.id === DEFAULT_LIST_ID
+                ? "page"
+                : undefined
+            }
+          >
+            <HomeIcon size={16} strokeWidth={1.5} />
+          </button>
+          {SMART_ITEMS.filter(({ id }) =>
+            isSmartViewVisible(db, id, counts, view),
+          ).map(({ id, labelKey, Icon, color }) => {
+            const active = view.type === "smart" && view.id === id;
+            const count = counts[id];
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`sidebar-rail-btn ${active ? "active" : ""}`}
+                onClick={() => setView({ type: "smart", id })}
+                title={t(labelKey)}
+                aria-label={t(labelKey)}
+                aria-current={active ? "page" : undefined}
+              >
+                <Icon size={16} strokeWidth={1.5} style={{ color }} />
+                {id !== "completed" && count > 0 ? (
+                  <span className="sidebar-rail-badge">
+                    {count > 99 ? "99+" : count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        <div className="sidebar-rail-spacer" />
+        <button
+          type="button"
+          className="sidebar-rail-btn"
+          onClick={() => openSettings()}
+          title={t("settings.title")}
+          aria-label={t("settings.title")}
+        >
+          <SettingsIcon size={16} strokeWidth={1.5} />
+        </button>
+      </aside>
+    );
+  }
+
   return (
     <aside className={`sidebar ${dragging ? "drag-active" : ""}`}>
       <div className="brand-wrap" ref={accountRef}>
@@ -394,6 +506,19 @@ export function Sidebar() {
             ) : null}
           </div>
         </div>
+        <button
+          type="button"
+          className="sidebar-collapse-btn"
+          onClick={(event) => {
+            event.stopPropagation();
+            updateSettings({ sidebarCollapsed: true });
+          }}
+          title={t("desktop.sidebarToggleShortcut")}
+          aria-label={t("desktop.sidebarCollapse")}
+          aria-expanded={!collapsed}
+        >
+          <PanelLeftCloseIcon size={16} strokeWidth={1.5} />
+        </button>
         {accountOpen ? (
           <div className="menu account-menu" role="menu">
             <div className="account-head">

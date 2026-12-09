@@ -522,6 +522,9 @@ export const en: MessageDictionary = {
 
   // Misc Desktop
   "desktop.sidebarResizeTitle": "Drag to resize sidebar, double-click to reset",
+  "desktop.sidebarCollapse": "Collapse sidebar",
+  "desktop.sidebarExpand": "Expand sidebar",
+  "desktop.sidebarToggleShortcut": "Toggle sidebar (Ctrl+B)",
   "desktop.openSidebar": "Open sidebar",
   "desktop.closeDetail": "Close details",
   "desktop.saved": "Saved",

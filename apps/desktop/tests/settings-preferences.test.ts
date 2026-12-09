@@ -94,6 +94,23 @@ describe("normalizeDb settings backward compatibility", () => {
       expect(db.settings.weekStartsOn).toBe(value);
     }
   });
+
+  it("sidebarCollapsed 仅接受 boolean，非法值回退为展开", () => {
+    const collapsed = normalizeDb({
+      ...createDB("dev"),
+      settings: { ...DEFAULT_SETTINGS, sidebarCollapsed: true },
+    });
+    expect(collapsed.settings.sidebarCollapsed).toBe(true);
+
+    const invalid = normalizeDb({
+      ...createDB("dev"),
+      settings: {
+        ...DEFAULT_SETTINGS,
+        sidebarCollapsed: "yes" as unknown as boolean,
+      },
+    });
+    expect(invalid.settings.sidebarCollapsed).toBe(false);
+  });
 });
 
 describe("addTasksOnTop & moveStarredToTop", () => {

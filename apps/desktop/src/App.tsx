@@ -66,6 +66,7 @@ const updaterLog = createLogger("desktop.updater");
 
 const notified = new Set<string>();
 const NARROW_QUERY = "(max-width: 760px)";
+const SIDEBAR_RAIL_WIDTH = 44;
 
 export default function App() {
   const ready = useStore((s) => s.ready);
@@ -87,6 +88,8 @@ export default function App() {
 
   const savedSidebarWidth = db.settings.sidebarWidth;
   const [sidebarWidth, setSidebarWidth] = useState(savedSidebarWidth ?? 240);
+  const [sidebarResizing, setSidebarResizing] = useState(false);
+  const sidebarCollapsed = !narrow && (db.settings.sidebarCollapsed ?? false);
   const resizeDrag = useRef<{ startX: number; startWidth: number } | null>(
     null,
   );
@@ -103,6 +106,7 @@ export default function App() {
   const startSidebarResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     resizeDrag.current = { startX: event.clientX, startWidth: sidebarWidth };
+    setSidebarResizing(true);
     document.body.style.cursor = "col-resize";
     document.body.style.userSelect = "none";
 
@@ -118,6 +122,7 @@ export default function App() {
     };
     const cleanup = () => {
       resizeDrag.current = null;
+      setSidebarResizing(false);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", cleanup);
@@ -259,6 +264,15 @@ export default function App() {
       );
       if (inEditable) return;
 
+      if (!narrow && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        const st = useStore.getState();
+        st.updateSettings({
+          sidebarCollapsed: !(st.db.settings.sidebarCollapsed ?? false),
+        });
+        return;
+      }
+
       const st = useStore.getState();
       if (
         st.settingsOpen ||
@@ -295,7 +309,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sidebarOpen]);
+  }, [sidebarOpen, narrow]);
 
   // 提醒
   useEffect(() => {
@@ -681,15 +695,24 @@ export default function App() {
   return (
     <div
       className={`app-shell ${sidebarOpen ? "sidebar-open" : ""} ${
+        sidebarCollapsed ? "sidebar-collapsed" : ""
+      } ${sidebarResizing ? "sidebar-resizing" : ""} ${
         settingsOpen ? "settings-mode" : ""
       }`}
-      style={{ "--sidebar-w": `${sidebarWidth}px` } as CSSProperties}
+      style={
+        {
+          "--sidebar-w": `${sidebarCollapsed ? SIDEBAR_RAIL_WIDTH : sidebarWidth}px`,
+        } as CSSProperties
+      }
     >
       {settingsOpen ? (
         <SettingsPage />
       ) : (
         <>
-          <Sidebar />
+          <Sidebar
+            collapsed={sidebarCollapsed}
+            onExpand={() => updateSettings({ sidebarCollapsed: false })}
+          />
           {narrow && sidebarOpen ? (
             <div
               className="sidebar-scrim"
@@ -697,17 +720,19 @@ export default function App() {
               onClick={() => setSidebarOpen(false)}
             />
           ) : null}
-          <div
-            className="sidebar-resizer"
-            role="separator"
-            aria-orientation="vertical"
-            aria-valuemin={200}
-            aria-valuemax={420}
-            aria-valuenow={Math.round(sidebarWidth)}
-            title={t("desktop.sidebarResizeTitle")}
-            onPointerDown={startSidebarResize}
-            onDoubleClick={resetSidebarWidth}
-          />
+          {sidebarCollapsed ? null : (
+            <div
+              className="sidebar-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-valuemin={200}
+              aria-valuemax={420}
+              aria-valuenow={Math.round(sidebarWidth)}
+              title={t("desktop.sidebarResizeTitle")}
+              onPointerDown={startSidebarResize}
+              onDoubleClick={resetSidebarWidth}
+            />
+          )}
           <MainPane
             onOpenSidebar={() => setSidebarOpen(true)}
             narrow={narrow}

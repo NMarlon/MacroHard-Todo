@@ -520,6 +520,9 @@ export const zhCN = {
 
   // Misc Desktop
   "desktop.sidebarResizeTitle": "拖动调整侧栏宽度，双击恢复默认",
+  "desktop.sidebarCollapse": "收起侧栏",
+  "desktop.sidebarExpand": "展开侧栏",
+  "desktop.sidebarToggleShortcut": "切换侧栏 (Ctrl+B)",
   "desktop.openSidebar": "打开侧边栏",
   "desktop.closeDetail": "关闭详情",
   "desktop.saved": "已保存",

@@ -537,6 +537,8 @@ export interface Settings {
   collapsedSections?: Record<string, string[]>;
   /** 侧栏宽度（px）；仅本地保存 */
   sidebarWidth?: number;
+  /** 侧栏是否收起为图标栏；仅本地保存 */
+  sidebarCollapsed?: boolean;
   /** 本地头像；仅本地保存 */
   avatar?: ThemeImage;
   /** 本地自定义显示名称；未填时回退为 MacroHard Todo */
@@ -689,6 +691,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sortBy: {},
   collapsedGroups: [],
   sidebarWidth: 240,
+  sidebarCollapsed: false,
   addTasksOnTop: true,
   moveStarredToTop: true,
   playCompletionSound: true,
