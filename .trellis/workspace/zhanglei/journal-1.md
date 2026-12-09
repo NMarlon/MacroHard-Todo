@@ -768,3 +768,39 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 后续可选：日程重复（recurring events）、独立「日程」智能列表、日程考勤状态
+
+
+## Session 28: 待办仅日期 / 日程时间段：调度形态绑定类型
+<!-- trellis-session: v=2 fp=8441bee4f77aff6f -->
+
+**Date**: 2026-12-10
+**Task**: 待办仅日期 / 日程时间段：调度形态绑定类型
+**Branch**: `master`
+
+### Summary
+
+将调度形态与条目类型绑定：待办只有截止日期（可选时间），日程必须有开始日期并支持全天或时间段；删除桌面/移动端的日期-时间段模式切换，类型只在快速添加的待办/日程开关中选择；normalizeDb 按 startDate 推导 kind，createTask/addTask/updateTask 与 Agent Bridge 全链路维护不变量。
+
+### Main Changes
+
+- core: resolveTaskKind + normalizeTaskSchedule({kind})；normalizeDb 由 startDate 推导；store 写入按 kind 清洗；事件不再保留重复/步骤
+- desktop/mobile: 移除模式切换，调度编辑器按类型显示；QuickAdd 增加待办/日程开关；事件清空/删除入口修正
+- agent-bridge: 创建接受 kind 并校验/补全 startDate；更新不再接受 kind
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5f4beac` | feat(tasks): bind scheduling shape to todo and event type |
+
+### Testing
+
+- [OK] npm run verify 通过（exit 0）；399 项测试通过；MuMu 真机验证待办仅截止日期、日程仅全天/起止、快速添加日程生成 startDate
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 可选后续：日程重复、同步路径 normalize 加固
