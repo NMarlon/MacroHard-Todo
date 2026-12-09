@@ -944,6 +944,7 @@ export default function TaskDetailScreen() {
       <RepeatPickerSheet
         visible={repeatSheetOpen}
         value={task.recurrence}
+        hideCompletionBasis={isSpanTask(task)}
         onClose={() => setRepeatSheetOpen(false)}
         onConfirm={(recurrence) =>
           updateTask(task.id, {

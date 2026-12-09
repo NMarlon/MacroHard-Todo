@@ -31,6 +31,7 @@ import {
 interface RepeatPickerSheetProps {
   visible: boolean;
   value?: RecurrenceRule;
+  hideCompletionBasis?: boolean;
   onClose: () => void;
   onDismiss?: () => void;
   onConfirm: (rule: RecurrenceRule | undefined) => void;
@@ -80,6 +81,7 @@ function PresetIcon({ id, color }: { id: string; color: string }) {
 export function RepeatPickerSheet({
   visible,
   value,
+  hideCompletionBasis,
   onClose,
   onDismiss,
   onConfirm,
@@ -147,7 +149,7 @@ export function RepeatPickerSheet({
     const next: RecurrenceRule = {
       freq,
       interval: Math.max(1, interval),
-      basis,
+      basis: hideCompletionBasis ? "schedule" : basis,
       ...(freq === "weekly" && weekdays.length > 0
         ? { byWeekday: weekdays }
         : {}),
@@ -343,47 +345,49 @@ export function RepeatPickerSheet({
               })}
             </View>
           ) : null}
-          <View style={styles.basisSection}>
-            <Text style={[styles.basisLabel, { color: palette.textSecondary }]}>
-              {t("repeat.basis")}
-            </Text>
-            <View style={[styles.basisTabs, { backgroundColor: palette.bgGrouped }]}>
-              <Pressable
-                style={[
-                  styles.basisTab,
-                  basis === "schedule" && { backgroundColor: palette.card },
-                ]}
-                onPress={() => setBasis("schedule")}
-              >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: basis === "schedule" ? "600" : "400",
-                    color: basis === "schedule" ? palette.text : palette.textSecondary,
-                  }}
+          {!hideCompletionBasis ? (
+            <View style={styles.basisSection}>
+              <Text style={[styles.basisLabel, { color: palette.textSecondary }]}>
+                {t("repeat.basis")}
+              </Text>
+              <View style={[styles.basisTabs, { backgroundColor: palette.bgGrouped }]}>
+                <Pressable
+                  style={[
+                    styles.basisTab,
+                    basis === "schedule" && { backgroundColor: palette.card },
+                  ]}
+                  onPress={() => setBasis("schedule")}
                 >
-                  {t("repeat.basisSchedule")}
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.basisTab,
-                  basis === "completion" && { backgroundColor: palette.card },
-                ]}
-                onPress={() => setBasis("completion")}
-              >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: basis === "completion" ? "600" : "400",
-                    color: basis === "completion" ? palette.text : palette.textSecondary,
-                  }}
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: basis === "schedule" ? "600" : "400",
+                      color: basis === "schedule" ? palette.text : palette.textSecondary,
+                    }}
+                  >
+                    {t("repeat.basisSchedule")}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.basisTab,
+                    basis === "completion" && { backgroundColor: palette.card },
+                  ]}
+                  onPress={() => setBasis("completion")}
                 >
-                  {t("repeat.basisCompletion")}
-                </Text>
-              </Pressable>
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: basis === "completion" ? "600" : "400",
+                      color: basis === "completion" ? palette.text : palette.textSecondary,
+                    }}
+                  >
+                    {t("repeat.basisCompletion")}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
+          ) : null}
         </>
       )}
     </BottomSheetOverlay>

@@ -41,6 +41,7 @@ import {
   dayLabel,
   daysBetweenISO,
   describeTaskReminder,
+  formatScheduleDurationLabel,
   formatSpanProgressLabel,
   getTaskSpanDays,
   isSpanTask,
@@ -387,6 +388,9 @@ export function TaskDetail() {
   const scheduleOverdue = !task.completed && isTaskOverdueOnDate(task, today);
   const spanProgress = !task.completed
     ? formatSpanProgressLabel(task, today, locale)
+    : null;
+  const spanDuration = isSpan
+    ? formatScheduleDurationLabel(task, locale)
     : null;
   const activeReminders = task.reminders ?? [];
   const activeReminderKeys = new Set(activeReminders.map(reminderKey));
@@ -851,7 +855,11 @@ export function TaskDetail() {
                       {dayLabel(task.dueDate ?? task.startDate ?? today, locale)}
                       {!allDay && task.dueTime ? ` ${task.dueTime}` : ""}
                     </span>
-                    <span className="row-sub">{t("schedule.end")}</span>
+                    <span className="row-sub">
+                      {spanDuration
+                        ? `${t("schedule.end")} · ${spanDuration}`
+                        : t("schedule.end")}
+                    </span>
                   </span>
                 </button>
                 {picker === "end" ? (
@@ -921,7 +929,8 @@ export function TaskDetail() {
                           {describeTaskReminder(activeReminders[0], locale)}
                         </span>
                       </>
-                    ) : activeReminders.length === 1 ? (
+                    ) : activeReminders.length === 1 &&
+                      activeReminders[0].kind !== "absolute" ? (
                       <>
                         <span
                           className={`row-main ${
@@ -931,7 +940,9 @@ export function TaskDetail() {
                           {describeTaskReminder(activeReminders[0], locale)}
                         </span>
                         <span className="row-sub">
-                          {t("schedule.reminderAnchorStart")}
+                          {allDay
+                            ? t("schedule.reminderAnchorStartDate")
+                            : t("schedule.reminderAnchorStart")}
                         </span>
                       </>
                     ) : task.reminderAt ? (
@@ -1891,7 +1902,8 @@ export function TaskDetail() {
     {repeatDialogOpen ? (
       <RepeatDialog
         rule={task.recurrence}
-        dueDate={task.dueDate}
+        dueDate={task.startDate ?? task.dueDate}
+        hideCompletionBasis={isSpan}
         onCancel={() => setRepeatDialogOpen(false)}
         onSave={(rule) => {
           applyRepeat(rule);

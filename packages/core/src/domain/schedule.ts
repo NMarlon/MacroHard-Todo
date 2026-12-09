@@ -494,9 +494,18 @@ export function toggleScheduleAllDay(
     const converted: TaskReminder[] = existingReminders.map((r) => {
       if (r.kind === "absolute") return r;
       if (nextAllDay) {
+        if (r.kind === "dayOffset") return r;
+        const absMin = Math.abs(r.minutes);
+        if (r.minutes <= -1440) {
+          const days = -Math.max(1, Math.round(absMin / 1440));
+          return { kind: "dayOffset", days, time: "09:00" };
+        }
         return { kind: "dayOffset", days: 0, time: "09:00" };
       }
-      return { kind: "offset", minutes: 0 };
+      if (r.kind === "offset") return r;
+      if (r.days === 0) return { kind: "offset", minutes: 0 };
+      if (r.days === -1) return { kind: "offset", minutes: -1440 };
+      return r;
     });
     mappedReminders = sanitizeTaskReminders(converted);
   }
@@ -713,6 +722,49 @@ export function formatSpanProgressLabel(
     : `Day ${progress.current}/${progress.total}`;
 }
 
+/** 日程总时长/跨度标签（全天单日返回 null；全天跨天显示共 N 天；时段同日显示小时/分钟） */
+export function formatScheduleDurationLabel(
+  task: Pick<Task, "startDate" | "startTime" | "dueDate" | "dueTime" | "isAllDay">,
+  locale?: Locale,
+): string | null {
+  if (!isValidISODate(task.startDate)) return null;
+  const endDate = isValidISODate(task.dueDate) ? task.dueDate : task.startDate;
+  const loc = locale ?? getActiveLocale();
+  const isZh = loc === "zh-CN";
+  const allDay = isTaskAllDay(task);
+
+  if (allDay) {
+    const days = Math.max(0, daysBetweenISO(task.startDate, endDate)) + 1;
+    if (days <= 1) return null;
+    return isZh ? `共 ${days} 天` : `${days} days`;
+  }
+
+  if (isValidHHmm(task.startTime) && isValidHHmm(task.dueTime)) {
+    const mins = diffDateTimeMinutes(
+      task.startDate,
+      task.startTime,
+      endDate,
+      task.dueTime,
+    );
+    if (mins <= 0) return null;
+    if (endDate !== task.startDate) {
+      const days = Math.max(0, daysBetweenISO(task.startDate, endDate)) + 1;
+      return isZh ? `共 ${days} 天` : `${days} days`;
+    }
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0 && m > 0) {
+      return isZh ? `${h} 小时 ${m} 分钟` : `${h}h ${m}m`;
+    }
+    if (h > 0) {
+      return isZh ? `${h} 小时` : `${h}h`;
+    }
+    return isZh ? `${m} 分钟` : `${m}m`;
+  }
+
+  return null;
+}
+
 /** 人类可读的单条提醒描述 */
 export function describeTaskReminder(
   reminder: TaskReminder,
@@ -740,6 +792,10 @@ export function describeTaskReminder(
   const m = reminder.minutes;
   if (m === 0) return isZh ? "准时" : "On time";
   const abs = Math.abs(m);
+  if (abs % 1440 === 0) {
+    const d = abs / 1440;
+    return isZh ? `提前 ${d} 天` : `${d}d before`;
+  }
   if (abs % 60 === 0) {
     const h = abs / 60;
     return isZh ? `提前 ${h} 小时` : `${h}h before`;

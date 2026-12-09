@@ -10,6 +10,7 @@ import {
   createDB,
   createTask,
   describeTaskReminder,
+  formatScheduleDurationLabel,
   formatSpanProgressLabel,
   formatTaskScheduleLabel,
   fromRRule,
@@ -242,6 +243,82 @@ describe("reminder anchors & multi-reminder scheduling", () => {
     expect(describeTaskReminder({ kind: "offset", minutes: 0 }, "zh-CN")).toBe("准时");
     expect(describeTaskReminder({ kind: "offset", minutes: -30 }, "zh-CN")).toBe("提前 30 分钟");
     expect(describeTaskReminder({ kind: "offset", minutes: -60 }, "en")).toBe("1h before");
+    expect(describeTaskReminder({ kind: "offset", minutes: -1440 }, "zh-CN")).toBe("提前 1 天");
+    expect(describeTaskReminder({ kind: "offset", minutes: -1440 }, "en")).toBe("1d before");
+  });
+
+  it("preserves day-level relative reminders losslessly when toggling all-day on/off", () => {
+    const timed = toggleScheduleAllDay(
+      {
+        startDate: "2026-09-06",
+        dueDate: "2026-09-06",
+        isAllDay: true,
+        reminders: [
+          { kind: "dayOffset", days: 0, time: "09:00" },
+          { kind: "dayOffset", days: -1, time: "09:00" },
+          { kind: "dayOffset", days: -7, time: "09:00" },
+        ],
+      },
+      false,
+      "2026-09-06",
+      new Date(2026, 8, 6, 8, 15, 0, 0),
+    );
+    expect(timed.reminders).toEqual([
+      { kind: "offset", minutes: 0 },
+      { kind: "offset", minutes: -1440 },
+      { kind: "dayOffset", days: -7, time: "09:00" },
+    ]);
+
+    const backAllDay = toggleScheduleAllDay(
+      timed,
+      true,
+      "2026-09-06",
+      new Date(2026, 8, 6, 8, 15, 0, 0),
+    );
+    expect(backAllDay.reminders).toEqual([
+      { kind: "dayOffset", days: 0, time: "09:00" },
+      { kind: "dayOffset", days: -1, time: "09:00" },
+      { kind: "dayOffset", days: -7, time: "09:00" },
+    ]);
+  });
+
+  it("formats schedule duration labels for all-day spans and timed blocks", () => {
+    expect(
+      formatScheduleDurationLabel(
+        { startDate: "2026-09-06", dueDate: "2026-09-06", isAllDay: true },
+        "zh-CN",
+      ),
+    ).toBeNull();
+    expect(
+      formatScheduleDurationLabel(
+        { startDate: "2026-09-06", dueDate: "2026-09-08", isAllDay: true },
+        "zh-CN",
+      ),
+    ).toBe("共 3 天");
+    expect(
+      formatScheduleDurationLabel(
+        {
+          startDate: "2026-09-06",
+          startTime: "14:00",
+          dueDate: "2026-09-06",
+          dueTime: "15:30",
+          isAllDay: false,
+        },
+        "zh-CN",
+      ),
+    ).toBe("1 小时 30 分钟");
+    expect(
+      formatScheduleDurationLabel(
+        {
+          startDate: "2026-09-06",
+          startTime: "14:00",
+          dueDate: "2026-09-06",
+          dueTime: "14:45",
+          isAllDay: false,
+        },
+        "en",
+      ),
+    ).toBe("45m");
   });
 
   it("drops minute-offset reminders when switching a point task to all-day while keeping dayOffset and absolute", () => {

@@ -124,6 +124,7 @@ export const en: MessageDictionary = {
   "schedule.reminderAnchorDue": "Anchored to due time",
   "schedule.reminderAnchorDueDate": "Anchored to due date",
   "schedule.reminderAnchorStart": "Anchored to start time",
+  "schedule.reminderAnchorStartDate": "Anchored to start date",
   "schedule.clearDueTime": "Clear due time",
   "schedule.dayProgress": "Day {current}/{total}",
   "repeat.basis": "Repeat from",

@@ -122,6 +122,7 @@ export const zhCN = {
   "schedule.reminderAnchorDue": "按截止时间提醒",
   "schedule.reminderAnchorDueDate": "按截止日期提醒",
   "schedule.reminderAnchorStart": "按开始时间提醒",
+  "schedule.reminderAnchorStartDate": "按开始日期提醒",
   "schedule.clearDueTime": "清除具体时间",
   "schedule.dayProgress": "第 {current}/{total} 天",
   "repeat.basis": "重复方式",
