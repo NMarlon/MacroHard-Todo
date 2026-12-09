@@ -557,3 +557,38 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Status
 
 [OK] **Completed**
+
+
+## Session 22: v0.3.0 里程碑收尾：全量验证与任务归档
+<!-- trellis-session: v=2 fp=098532e64060f44e -->
+
+**Date**: 2026-12-09
+**Task**: v0.3.0 里程碑收尾：全量验证与任务归档
+**Branch**: `master`
+
+### Summary
+
+对统一时间点/时间段调度及 v0.3.0 六个功能任务做收尾：运行完整 verify（tsc/Vitest/前端构建/agent-bridge/Rust），归档 7 个已完成任务并把里程碑推进为 in_progress，提交 .trellis 任务产物。
+
+### Main Changes
+
+- 归档 12-07-tomorrow-myday-rollover、12-07-cn-workday-recurrence、12-07-markdown-notes、12-08-calendar-view、12-08-desktop-widget、12-08-inapp-updater、12-09-task-schedule-span 并提交任务产物
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `a63acea` | feat(schedule): unify point and span task scheduling with detail panel redesign |
+| `5e70bed` | feat(schedule): polish span duration labels, all-day reminder mapping, and repeat basis |
+
+### Testing
+
+- [OK] npm run verify 通过（Rust 23 项单测全绿，exit 0）
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 执行 npm run bump 0.3.0 并更新 CHANGELOG，随后 check:release / verify 并打 v0.3.0 tag
