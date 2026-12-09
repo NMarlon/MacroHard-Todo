@@ -123,9 +123,20 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const dateSchema = (label: string) =>
   z.string().regex(DATE_RE, `${label} must be a YYYY-MM-DD date string`);
 
-const timeSchema = z
-  .string()
-  .regex(TIME_RE, "dueTime must be a HH:mm time string");
+const timeSchema = (label = "dueTime") =>
+  z.string().regex(TIME_RE, `${label} must be a HH:mm time string`);
+
+const taskReminderSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("offset"), minutes: z.number().finite() }).strict(),
+  z
+    .object({
+      kind: z.literal("dayOffset"),
+      days: z.number().int(),
+      time: timeSchema("time"),
+    })
+    .strict(),
+  z.object({ kind: z.literal("absolute"), at: z.number().positive() }).strict(),
+]);
 
 const reminderAtSchema = z.union([z.string().min(1), z.number()]);
 const reminderInMinutesSchema = z.number().positive();
@@ -476,8 +487,12 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           title: z.string().min(1),
           listId: z.string().min(1).optional(),
           notes: z.string().optional(),
+          startDate: dateSchema("startDate").optional(),
+          startTime: timeSchema("startTime").optional(),
           dueDate: dateSchema("dueDate").optional(),
-          dueTime: timeSchema.optional(),
+          dueTime: timeSchema("dueTime").optional(),
+          isAllDay: z.boolean().optional(),
+          reminders: z.array(taskReminderSchema).optional(),
           importance: importanceSchema.optional(),
           myDay: z
             .union([z.boolean(), dateSchema("myDay")])
@@ -532,8 +547,12 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
                 listId,
                 title: args.title,
                 notes: args.notes,
+                startDate: args.startDate,
+                startTime: args.startTime,
                 dueDate: args.dueDate,
                 dueTime: args.dueTime,
+                isAllDay: args.isAllDay,
+                reminders: args.reminders,
                 reminderAt,
                 importance: args.importance,
                 myDay: args.myDay,
@@ -555,8 +574,12 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           id: z.string().min(1),
           title: z.string().min(1).optional(),
           notes: z.string().nullable().optional(),
+          startDate: dateSchema("startDate").nullable().optional(),
+          startTime: timeSchema("startTime").nullable().optional(),
           dueDate: dateSchema("dueDate").nullable().optional(),
-          dueTime: timeSchema.nullable().optional(),
+          dueTime: timeSchema("dueTime").nullable().optional(),
+          isAllDay: z.boolean().nullable().optional(),
+          reminders: z.array(taskReminderSchema).nullable().optional(),
           importance: importanceSchema.optional(),
           myDay: myDayDateSchema.optional(),
           reminderAt: reminderAtSchema.optional(),
@@ -572,8 +595,12 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
             const patch: TaskPatch = {};
             if (args.title !== undefined) patch.title = args.title;
             if (args.notes !== undefined) patch.notes = args.notes;
+            if (args.startDate !== undefined) patch.startDate = args.startDate;
+            if (args.startTime !== undefined) patch.startTime = args.startTime;
             if (args.dueDate !== undefined) patch.dueDate = args.dueDate;
             if (args.dueTime !== undefined) patch.dueTime = args.dueTime;
+            if (args.isAllDay !== undefined) patch.isAllDay = args.isAllDay;
+            if (args.reminders !== undefined) patch.reminders = args.reminders;
             if (args.importance !== undefined) patch.importance = args.importance;
             if (args.myDay !== undefined) {
               patch.myDay = resolveMyDayDate(args.myDay);

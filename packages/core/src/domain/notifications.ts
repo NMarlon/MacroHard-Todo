@@ -1,4 +1,4 @@
-import { dueLabel, todayISO } from "./dates";
+import { todayISO } from "./dates";
 import { resolveLocale, t, type Locale } from "../i18n";
 import {
   activeLists,
@@ -6,8 +6,14 @@ import {
   displayListName,
   type AppBadgeMode,
   type DB,
+  type Task,
 } from "./model";
 import { isTaskInMyDay, myDayOptionsFromSettings } from "./views";
+import {
+  formatTaskScheduleLabel,
+  isTaskActiveOnDate,
+  resolveTaskReminderTimestamps,
+} from "./schedule";
 
 /** iOS restricts local scheduled notifications to 64 per app; keep a 4-slot safety margin */
 export const MAX_SCHEDULED_REMINDERS = 60;
@@ -45,37 +51,54 @@ export function selectPendingReminders(
   const locale = options?.locale ?? resolveLocale(db.settings.language);
   const listById = new Map(activeLists(db).map((l) => [l.id, l]));
 
-  const upcoming = activeTasks(db)
-    .filter(
-      (task) =>
-        !task.completed &&
-        typeof task.reminderAt === "number" &&
-        Number.isFinite(task.reminderAt) &&
-        task.reminderAt > now,
-    )
+  interface PendingEntry {
+    task: Task;
+    reminderAt: number;
+    index: number;
+    total: number;
+  }
+
+  const entries: PendingEntry[] = [];
+  for (const task of activeTasks(db)) {
+    if (task.completed) continue;
+    const stamps = resolveTaskReminderTimestamps(task).filter((ts) => ts > now);
+    for (let i = 0; i < stamps.length; i += 1) {
+      entries.push({
+        task,
+        reminderAt: stamps[i],
+        index: i,
+        total: stamps.length,
+      });
+    }
+  }
+
+  const upcoming = entries
     .sort((a, b) => {
-      const diff = (a.reminderAt ?? 0) - (b.reminderAt ?? 0);
+      const diff = a.reminderAt - b.reminderAt;
       if (diff !== 0) return diff;
-      if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
-      return a.id.localeCompare(b.id);
+      if (a.task.createdAt !== b.task.createdAt) {
+        return a.task.createdAt - b.task.createdAt;
+      }
+      return a.task.id.localeCompare(b.task.id) || a.index - b.index;
     })
     .slice(0, Math.max(0, maxCount));
 
-  return upcoming.map((task) => {
+  return upcoming.map(({ task, reminderAt, index }) => {
     const list = listById.get(task.listId);
     const listLabel = list
       ? displayListName(list, locale)
       : displayListName({ id: task.listId, name: "" }, locale);
-    const due = task.dueDate
-      ? dueLabel(task.dueDate, task.dueTime, locale)
-      : "";
-    const body = due ? `${listLabel} · ${due}` : listLabel;
+    const schedule = formatTaskScheduleLabel(task, locale);
+    const body = schedule ? `${listLabel} · ${schedule}` : listLabel;
     return {
-      id: reminderNotificationId(task.id),
+      id:
+        index === 0
+          ? reminderNotificationId(task.id)
+          : `${reminderNotificationId(task.id)}:${index}`,
       taskId: task.id,
       title: task.title,
       body,
-      reminderAt: task.reminderAt!,
+      reminderAt,
     };
   });
 }
@@ -84,7 +107,7 @@ export function selectPendingReminders(
  * 计算移动端 App 图标角标数量：
  * - `off`: 0
  * - `myday`: 「我的一天」未完成任务数（遵守 `showDueTodayInMyDay`）
- * - `overdue_and_today`: 截止日期为今天或已逾期的未完成任务数
+ * - `overdue_and_today`: 截止日期为今天、正在进行的跨天任务或已逾期的未完成任务数
  */
 export function computeAppBadgeCount(
   db: DB,
@@ -99,7 +122,9 @@ export function computeAppBadgeCount(
     return incomplete.filter((task) => isTaskInMyDay(task, today, myDayOpts)).length;
   }
   return incomplete.filter(
-    (task) => Boolean(task.dueDate && task.dueDate <= today),
+    (task) =>
+      isTaskActiveOnDate(task, today) ||
+      Boolean(task.dueDate && task.dueDate < today),
   ).length;
 }
 

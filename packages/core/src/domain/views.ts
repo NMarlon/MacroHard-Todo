@@ -18,11 +18,16 @@ import {
 import {
   addDaysISO,
   dateToISO,
-  isOverdue,
   isoToDate,
   todayISO,
   tomorrowISO,
 } from "./dates";
+import {
+  isTaskActiveOnDate,
+  isTaskAllDay,
+  isTaskOverdueOnDate,
+  isValidISODate,
+} from "./schedule";
 
 export type View =
   | { type: "smart"; id: SmartViewId }
@@ -52,10 +57,10 @@ export function viewKey(view: View): string {
   return `${view.type}:${view.id}`;
 }
 
-/** 比较截止日期：升序，无日期视为最大值。返回 -1 / 0 / 1 */
+/** 比较排期日期：段状优先按 startDate，否则 dueDate；升序，无日期视为最大值 */
 function compareDueDate(a: Task, b: Task): number {
-  const dateA = a.dueDate ?? "9999-99-99";
-  const dateB = b.dueDate ?? "9999-99-99";
+  const dateA = a.startDate ?? a.dueDate ?? "9999-99-99";
+  const dateB = b.startDate ?? b.dueDate ?? "9999-99-99";
   if (dateA === dateB) return 0;
   return dateA < dateB ? -1 : 1;
 }
@@ -81,8 +86,8 @@ function compareBySort(a: Task, b: Task, sort: SortKey): number {
     case "due": {
       const byDate = compareDueDate(a, b);
       if (byDate !== 0) return byDate;
-      const timeA = a.dueTime ?? "99:99";
-      const timeB = b.dueTime ?? "99:99";
+      const timeA = isTaskAllDay(a) ? "99:99" : (a.startTime ?? a.dueTime ?? "99:99");
+      const timeB = isTaskAllDay(b) ? "99:99" : (b.startTime ?? b.dueTime ?? "99:99");
       if (timeA !== timeB) return timeA < timeB ? -1 : 1;
       return 0;
     }
@@ -113,7 +118,7 @@ export function myDayOptionsFromSettings(
   };
 }
 
-/** 判断任务是否属于「我的一天」：手动加入今天、今天到期（可选）或未完成已逾期（可选） */
+/** 判断任务是否属于「我的一天」：手动加入今天、今日激活（点状今天到期或段状 startDate<=今天<=dueDate）或未完成已逾期 */
 export function isTaskInMyDay(
   task: Task,
   today = todayISO(),
@@ -124,7 +129,7 @@ export function isTaskInMyDay(
   const includeOverdue =
     typeof options === "boolean" ? false : (options.includeOverdue ?? false);
   if (task.myDay === today) return true;
-  if (includeDueToday && task.dueDate === today) return true;
+  if (includeDueToday && isTaskActiveOnDate(task, today)) return true;
   if (
     includeOverdue &&
     !task.completed &&
@@ -135,13 +140,13 @@ export function isTaskInMyDay(
   return false;
 }
 
-/** 判断任务是否属于「明天」规划视图：手动加入明天，或开启“今天到期自动显示”且明天到期 */
+/** 判断任务是否属于「明天」规划视图：手动加入明天，或开启“今天到期自动显示”且明天处于排期激活状态 */
 export function isTaskInTomorrow(
   task: Task,
   tomorrow = tomorrowISO(),
   includeDueTomorrow = true,
 ): boolean {
-  return task.myDay === tomorrow || (includeDueTomorrow && task.dueDate === tomorrow);
+  return task.myDay === tomorrow || (includeDueTomorrow && isTaskActiveOnDate(task, tomorrow));
 }
 
 /** 返回满足顺延条件的历史未完成 My Day 任务（支持跨周末/休假 + 水位线保护） */
@@ -210,7 +215,11 @@ export function tasksForView(db: DB, view: View): Task[] {
     case "planned":
     case "calendar":
       return all
-        .filter((t) => !t.completed && (t.dueDate || t.reminderAt))
+        .filter(
+          (t) =>
+            !t.completed &&
+            (t.startDate || t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0),
+        )
         .sort((a, b) => compareDueDate(a, b) || a.order - b.order);
     case "completed":
       return all
@@ -239,20 +248,23 @@ export interface TaskSection {
 
 export type PlannedBucketKey = "overdue" | "today" | "tomorrow" | "next5" | "later";
 
-/** 计划内任务的生效日期：截止日期优先，否则取提醒时间的日期 */
+/** 计划内任务的生效日期：段状优先 startDate，点状优先 dueDate，否则取提醒时间的日期 */
 function effectiveDate(task: Task): string | undefined {
-  if (task.dueDate) return task.dueDate;
+  if (isValidISODate(task.startDate)) return task.startDate;
+  if (isValidISODate(task.dueDate)) return task.dueDate;
   if (task.reminderAt != null) return dateToISO(new Date(task.reminderAt));
   return undefined;
 }
 
-/** 计划内日期桶：逾期按日期比较（今天已过点仍留在「今天」） */
+/** 计划内日期桶：跨天进行中归入「今天」，已过结束日归入「逾期」 */
 export function plannedBucketKey(
   task: Task,
   today: string,
   tomorrow: string,
   next5End: string,
 ): PlannedBucketKey {
+  if (isValidISODate(task.dueDate) && task.dueDate < today) return "overdue";
+  if (isTaskActiveOnDate(task, today)) return "today";
   const date = effectiveDate(task);
   if (!date) return "later";
   if (date < today) return "overdue";
@@ -444,6 +456,71 @@ export function completedTasksForView(db: DB, view: View): Task[] {
   }
 }
 
+/**
+ * 桌面小组件列表分组：计划内 / 全部复用应用侧分组；
+ * 其余平铺视图按「逾期 / 今天 / 明天 / 更晚 / 无日期」分桶，便于小组件呈现信息层级。
+ */
+export function widgetTaskSections(
+  db: DB,
+  view: View,
+  tasks: Task[],
+  locale?: Locale,
+): TaskSection[] {
+  if (view.type === "smart" && (view.id === "planned" || view.id === "all")) {
+    return sectionsForView(db, view, tasks, locale);
+  }
+  if (view.type === "smart" && view.id === "completed") return [];
+
+  const today = todayISO();
+  const tomorrow = addDaysISO(today, 1);
+  const fallbackDate =
+    view.type === "smart" && view.id === "myday"
+      ? today
+      : view.type === "smart" && view.id === "tomorrow"
+        ? tomorrow
+        : undefined;
+  const buckets: Record<
+    "overdue" | "today" | "tomorrow" | "later" | "noDate",
+    Task[]
+  > = { overdue: [], today: [], tomorrow: [], later: [], noDate: [] };
+
+  for (const task of tasks) {
+    // 跨天进行中归入今天；已过结束日归入逾期
+    if (isValidISODate(task.dueDate) && task.dueDate < today) {
+      buckets.overdue.push(task);
+      continue;
+    }
+    if (isTaskActiveOnDate(task, today)) {
+      buckets.today.push(task);
+      continue;
+    }
+    // 「我的一天 / 明天」中手动加入但无截止日期的任务，应归入对应日期桶
+    const date = task.startDate ?? task.dueDate ?? fallbackDate;
+    if (!date) buckets.noDate.push(task);
+    else if (date < today) buckets.overdue.push(task);
+    else if (date === today) buckets.today.push(task);
+    else if (date === tomorrow) buckets.tomorrow.push(task);
+    else buckets.later.push(task);
+  }
+
+  const sort = db.settings.sortBy?.[viewKey(view)] ?? "manual";
+  const order: { key: keyof typeof buckets; title: string }[] = [
+    { key: "overdue", title: t("section.overdue", undefined, locale) },
+    { key: "today", title: t("section.today", undefined, locale) },
+    { key: "tomorrow", title: t("section.tomorrow", undefined, locale) },
+    { key: "later", title: t("section.later", undefined, locale) },
+    { key: "noDate", title: t("widget.noDate", undefined, locale) },
+  ];
+
+  const sections: TaskSection[] = [];
+  for (const { key, title } of order) {
+    const bucket = buckets[key];
+    if (bucket.length === 0) continue;
+    sections.push({ key, title, tasks: sortTasks(bucket, sort) });
+  }
+  return sections;
+}
+
 export function smartCounts(db: DB): Record<SmartViewId, number> {
   const all = activeTasks(db);
   const today = todayISO();
@@ -457,8 +534,16 @@ export function smartCounts(db: DB): Record<SmartViewId, number> {
       (t) => !t.completed && isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
     ).length,
     important: all.filter((t) => !t.completed && t.importance === "high").length,
-    planned: all.filter((t) => !t.completed && (t.dueDate || t.reminderAt)).length,
-    calendar: all.filter((t) => !t.completed && (t.dueDate || t.reminderAt)).length,
+    planned: all.filter(
+      (t) =>
+        !t.completed &&
+        (t.startDate || t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0),
+    ).length,
+    calendar: all.filter(
+      (t) =>
+        !t.completed &&
+        (t.startDate || t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0),
+    ).length,
     all: all.filter((t) => !t.completed).length,
     completed: all.filter((t) => t.completed).length,
   };
@@ -575,7 +660,7 @@ export function myDaySuggestions(db: DB): Task[] {
       (t) =>
         !t.completed &&
         !isTaskInMyDay(t, today, myDayOpts) &&
-        (t.dueDate === today || isOverdue(t.dueDate, t.dueTime)),
+        (isTaskActiveOnDate(t, today) || isTaskOverdueOnDate(t, today)),
     )
     .sort((a, b) => compareDueDate(a, b) || a.order - b.order);
 }

@@ -5,8 +5,17 @@ import {
   type ReactNode,
 } from "react";
 import type { Task } from "@macrohard-todo/core";
-import { dateToISO, dueDateLabel, todayISO, tomorrowISO } from "@macrohard-todo/core";
-import { stepProgress } from "@macrohard-todo/core";
+import {
+  dateToISO,
+  dueDateLabel,
+  formatSpanProgressLabel,
+  formatTaskScheduleLabel,
+  isTaskActiveOnDate,
+  isTaskOverdueOnDate,
+  stepProgress,
+  todayISO,
+  tomorrowISO,
+} from "@macrohard-todo/core";
 import { useI18n } from "../../hooks/useI18n";
 import {
   AttachIcon,
@@ -54,8 +63,10 @@ export function TaskRow({
   const today = todayISO();
   const tomorrow = tomorrowISO(today);
   const { done, total } = stepProgress(task);
-  const overdue = !task.completed && Boolean(task.dueDate && task.dueDate < today);
-  const dueToday = !task.completed && task.dueDate === today;
+  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const dueToday = !task.completed && !overdue && isTaskActiveOnDate(task, today);
+  const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
+  const spanProgress = !task.completed ? formatSpanProgressLabel(task, today, locale) : null;
   const overdueRecurring = overdue && Boolean(task.recurrence);
   const attachments = (task.attachments ?? []).filter((a) => !a.deletedAt).length;
   const hasNotes = Boolean(task.notes?.trim());
@@ -98,7 +109,7 @@ export function TaskRow({
       ),
     });
   }
-  if (task.dueDate) {
+  if (scheduleLabel) {
     meta.push({
       key: "due",
       node: (
@@ -106,7 +117,10 @@ export function TaskRow({
           className={`meta ${overdue ? "overdue" : dueToday ? "due-today" : ""}`}
         >
           <CalendarIcon strokeWidth={1.6} />
-          <span>{dueDateLabel(task.dueDate, locale)}</span>
+          <span>{scheduleLabel}</span>
+          {spanProgress ? (
+            <span className="meta-span-progress">{spanProgress}</span>
+          ) : null}
           {task.recurrence ? (
             <RepeatIcon
               className="meta-repeat"

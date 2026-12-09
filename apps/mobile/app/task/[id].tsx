@@ -23,6 +23,7 @@ import {
   Camera,
   Check,
   ChevronLeft,
+  Clock,
   FileText,
   FolderInput,
   FolderOpen,
@@ -38,19 +39,30 @@ import {
   X,
 } from "lucide-react-native";
 import {
+  addDaysISO,
+  clearTaskDueDate,
+  clearTaskSchedule,
   describeRecurrence,
+  describeTaskReminder,
   displayListName,
-  dueLabel,
   formatShortMonthDayWeekday,
-  isOverdue,
+  formatSpanProgressLabel,
+  formatTaskScheduleLabel,
+  getTaskSpanDays,
+  isSpanTask,
+  isTaskAllDay,
   isTaskInMyDay,
   isTaskInTomorrow,
+  isTaskOverdueOnDate,
   listById,
   myDayOptionsFromSettings,
   nextOccurrenceOnOrAfter,
   reminderLabel,
+  switchScheduleMode,
   taskById,
+  taskToScheduleFields,
   todayISO,
+  toggleScheduleAllDay,
   tomorrowISO,
   type Attachment,
 } from "@macrohard-todo/core";
@@ -60,7 +72,7 @@ import {
   setPendingAttachmentMeta,
 } from "../../src/adapter/mobileAdapter";
 import { ActionSheet } from "../../src/components/ActionSheet";
-import { DatePickerSheet } from "../../src/components/DatePickerSheet";
+import { SchedulePickerSheet } from "../../src/components/SchedulePickerSheet";
 import { DraggableStepList } from "../../src/components/DraggableStepList";
 import { MarkdownView } from "../../src/components/MarkdownView";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
@@ -161,14 +173,20 @@ export default function TaskDetailScreen() {
     tomorrow,
     db.settings.showDueTodayInMyDay ?? true,
   );
-  const overdue = !task.completed && isOverdue(task.dueDate, task.dueTime);
+  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const isSpan = isSpanTask(task);
+  const allDay = isTaskAllDay(task);
+  const scheduleSummary = formatTaskScheduleLabel(task, locale, today);
+  const spanProgress = !task.completed ? formatSpanProgressLabel(task, today, locale) : null;
+  const activeReminders = task.reminders ?? [];
   const activeSteps = task.steps
     .filter((s) => !s.deletedAt)
     .sort((a, b) => a.order - b.order);
 
+  const jumpAnchor = task.startDate ?? task.dueDate;
   const jumpTarget =
-    overdue && task.recurrence && task.dueDate
-      ? nextOccurrenceOnOrAfter(task.dueDate, task.recurrence, today)
+    overdue && task.recurrence && jumpAnchor
+      ? nextOccurrenceOnOrAfter(jumpAnchor, task.recurrence, today)
       : null;
 
   const ownerListName = ownerList
@@ -450,79 +468,158 @@ export default function TaskDetailScreen() {
           />
         </View>
 
-        {/* 添加到我的一天 */}
-        <Pressable
-          style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={() => setMyDay(task.id, manuallyInMyDay ? null : today)}
-        >
-          <Sun size={20} color={inMyDay ? palette.accent : palette.textSecondary} />
-          <Text
+        {/* 待办 / 日程模式切换 */}
+        <View style={styles.modeSwitchWrap}>
+          <View
             style={[
-              styles.attrText,
-              { color: inMyDay ? palette.accent : palette.textSecondary },
+              styles.modeSwitch,
+              {
+                backgroundColor: palette.bgGrouped,
+                borderColor: palette.border,
+              },
             ]}
           >
-            {inMyDay ? t("task.addedToMyDay") : t("task.addToMyDay")}
-          </Text>
-          {manuallyInMyDay ? (
-            <Pressable onPress={() => setMyDay(task.id, null)} hitSlop={10}>
-              <X size={17} color={palette.textMuted} />
-            </Pressable>
-          ) : null}
-        </Pressable>
-
-        {/* 添加到明天的我的一天 */}
-        <Pressable
-          style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={() => setMyDay(task.id, manuallyInTomorrow ? null : tomorrow)}
-        >
-          <Sunrise
-            size={20}
-            color={inTomorrow ? palette.accent : palette.textSecondary}
-          />
-          <Text
-            style={[
-              styles.attrText,
-              { color: inTomorrow ? palette.accent : palette.textSecondary },
-            ]}
-          >
-            {inTomorrow ? t("task.addedToTomorrow") : t("task.addToTomorrow")}
-          </Text>
-          {manuallyInTomorrow ? (
-            <Pressable onPress={() => setMyDay(task.id, null)} hitSlop={10}>
-              <X size={17} color={palette.textMuted} />
-            </Pressable>
-          ) : null}
-        </Pressable>
-
-        {/* 提醒我 */}
-        <Pressable
-          style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={() => setReminderSheetOpen(true)}
-        >
-          <Bell
-            size={20}
-            color={task.reminderAt ? palette.accent : palette.textSecondary}
-          />
-          <Text
-            style={[
-              styles.attrText,
-              { color: task.reminderAt ? palette.accent : palette.textSecondary },
-            ]}
-          >
-            {task.reminderAt ? reminderLabel(task.reminderAt, locale) : t("date.remindMe")}
-          </Text>
-          {task.reminderAt ? (
             <Pressable
-              onPress={() => updateTask(task.id, { reminderAt: undefined })}
-              hitSlop={10}
+              style={[
+                styles.modeTab,
+                !isSpan && { backgroundColor: palette.card },
+              ]}
+              onPress={() => {
+                if (!isSpan) return;
+                updateTask(
+                  task.id,
+                  switchScheduleMode(taskToScheduleFields(task), "date", today),
+                );
+              }}
             >
-              <X size={17} color={palette.textMuted} />
+              <Text
+                style={[
+                  styles.modeTabText,
+                  {
+                    color: !isSpan ? palette.accent : palette.textSecondary,
+                    fontWeight: !isSpan ? "600" : "400",
+                  },
+                ]}
+              >
+                {t("schedule.modeTodo")}
+              </Text>
             </Pressable>
-          ) : null}
-        </Pressable>
+            <Pressable
+              style={[
+                styles.modeTab,
+                isSpan && { backgroundColor: palette.card },
+              ]}
+              onPress={() => {
+                if (isSpan) return;
+                updateTask(task.id, {
+                  ...switchScheduleMode(taskToScheduleFields(task), "span", today),
+                  myDay: null,
+                });
+              }}
+            >
+              <Text
+                style={[
+                  styles.modeTabText,
+                  {
+                    color: isSpan ? palette.accent : palette.textSecondary,
+                    fontWeight: isSpan ? "600" : "400",
+                  },
+                ]}
+              >
+                {t("schedule.modeEvent")}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
 
-        {/* 截止日期 */}
+        {/* 仅待办模式显示「添加到我的一天 / 明天」，日程完全由起止日期驱动 */}
+        {!isSpan ? (
+          <>
+            <Pressable
+              style={[styles.attrRow, { borderBottomColor: palette.border }]}
+              onPress={() => setMyDay(task.id, manuallyInMyDay ? null : today)}
+            >
+              <Sun size={20} color={inMyDay ? palette.accent : palette.textSecondary} />
+              <Text
+                style={[
+                  styles.attrText,
+                  { color: inMyDay ? palette.accent : palette.textSecondary },
+                ]}
+              >
+                {inMyDay ? t("task.addedToMyDay") : t("task.addToMyDay")}
+              </Text>
+              {manuallyInMyDay ? (
+                <Pressable onPress={() => setMyDay(task.id, null)} hitSlop={10}>
+                  <X size={17} color={palette.textMuted} />
+                </Pressable>
+              ) : null}
+            </Pressable>
+
+            <Pressable
+              style={[styles.attrRow, { borderBottomColor: palette.border }]}
+              onPress={() => setMyDay(task.id, manuallyInTomorrow ? null : tomorrow)}
+            >
+              <Sunrise
+                size={20}
+                color={inTomorrow ? palette.accent : palette.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.attrText,
+                  { color: inTomorrow ? palette.accent : palette.textSecondary },
+                ]}
+              >
+                {inTomorrow ? t("task.addedToTomorrow") : t("task.addToTomorrow")}
+              </Text>
+              {manuallyInTomorrow ? (
+                <Pressable onPress={() => setMyDay(task.id, null)} hitSlop={10}>
+                  <X size={17} color={palette.textMuted} />
+                </Pressable>
+              ) : null}
+            </Pressable>
+          </>
+        ) : null}
+
+        {/* 日程全天行（与「我的一天」交互一致：开启高亮+×，关闭置灰点击开启） */}
+        {isSpan ? (
+          <Pressable
+            style={[styles.attrRow, { borderBottomColor: palette.border }]}
+            onPress={() =>
+              updateTask(
+                task.id,
+                toggleScheduleAllDay(taskToScheduleFields(task), !allDay, today),
+              )
+            }
+          >
+            <Clock
+              size={20}
+              color={allDay ? palette.accent : palette.textSecondary}
+            />
+            <Text
+              style={[
+                styles.attrText,
+                { color: allDay ? palette.accent : palette.textSecondary },
+              ]}
+            >
+              {allDay ? t("schedule.allDay") : t("schedule.setAllDay")}
+            </Text>
+            {allDay ? (
+              <Pressable
+                onPress={() =>
+                  updateTask(
+                    task.id,
+                    toggleScheduleAllDay(taskToScheduleFields(task), false, today),
+                  )
+                }
+                hitSlop={10}
+              >
+                <X size={17} color={palette.textMuted} />
+              </Pressable>
+            ) : null}
+          </Pressable>
+        ) : null}
+
+        {/* 日期与时间段 */}
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
           onPress={() => setDueSheetOpen(true)}
@@ -532,7 +629,7 @@ export default function TaskDetailScreen() {
             color={
               overdue
                 ? palette.danger
-                : task.dueDate
+                : scheduleSummary
                   ? palette.accent
                   : palette.textSecondary
             }
@@ -543,20 +640,70 @@ export default function TaskDetailScreen() {
               {
                 color: overdue
                   ? palette.danger
-                  : task.dueDate
+                  : scheduleSummary
                     ? palette.accent
                     : palette.textSecondary,
               },
             ]}
           >
-            {task.dueDate
-              ? t("date.dueSuffix", { date: dueLabel(task.dueDate, task.dueTime, locale) })
-              : t("date.addDueDate")}
+            {scheduleSummary
+              ? `${
+                  isSpanTask(task)
+                    ? scheduleSummary
+                    : t("date.dueSuffix", { date: scheduleSummary })
+                }${spanProgress ? ` · ${spanProgress}` : ""}`
+              : t("schedule.add")}
           </Text>
-          {task.dueDate ? (
+          {scheduleSummary ? (
             <Pressable
               onPress={() =>
-                updateTask(task.id, { dueDate: undefined, dueTime: undefined })
+                updateTask(
+                  task.id,
+                  isSpanTask(task)
+                    ? clearTaskSchedule()
+                    : clearTaskDueDate(taskToScheduleFields(task)),
+                )
+              }
+              hitSlop={10}
+            >
+              <X size={17} color={palette.textMuted} />
+            </Pressable>
+          ) : null}
+        </Pressable>
+
+        {/* 提醒 */}
+        <Pressable
+          style={[styles.attrRow, { borderBottomColor: palette.border }]}
+          onPress={() => {
+            if (task.startDate || task.dueDate) {
+              setDueSheetOpen(true);
+            } else {
+              setReminderSheetOpen(true);
+            }
+          }}
+        >
+          <Bell
+            size={20}
+            color={task.reminderAt || activeReminders.length > 0 ? palette.accent : palette.textSecondary}
+          />
+          <Text
+            style={[
+              styles.attrText,
+              { color: task.reminderAt || activeReminders.length > 0 ? palette.accent : palette.textSecondary },
+            ]}
+          >
+            {activeReminders.length > 1
+              ? t("schedule.reminderCount", { count: activeReminders.length })
+              : activeReminders.length === 1 && activeReminders[0].kind !== "absolute"
+                ? describeTaskReminder(activeReminders[0], locale)
+                : task.reminderAt
+                  ? reminderLabel(task.reminderAt, locale)
+                  : t("date.remindMe")}
+          </Text>
+          {task.reminderAt || activeReminders.length > 0 ? (
+            <Pressable
+              onPress={() =>
+                updateTask(task.id, { reminderAt: undefined, reminders: undefined })
               }
               hitSlop={10}
             >
@@ -580,7 +727,13 @@ export default function TaskDetailScreen() {
               { color: task.recurrence ? palette.accent : palette.textSecondary },
             ]}
           >
-            {task.recurrence ? describeRecurrence(task.recurrence, locale) : t("repeat.label")}
+            {task.recurrence
+              ? `${describeRecurrence(task.recurrence, locale)}${
+                  task.recurrence.basis === "completion"
+                    ? ` · ${t("repeat.basisCompletion")}`
+                    : ""
+                }`
+              : t("repeat.label")}
           </Text>
           {task.recurrence ? (
             <Pressable
@@ -603,7 +756,17 @@ export default function TaskDetailScreen() {
             </Text>
             <Pressable
               style={styles.warnBtn}
-              onPress={() => updateTask(task.id, { dueDate: jumpTarget })}
+              onPress={() => {
+                if (isSpanTask(task)) {
+                  const spanDays = getTaskSpanDays(task);
+                  updateTask(task.id, {
+                    startDate: jumpTarget,
+                    dueDate: addDaysISO(jumpTarget, spanDays),
+                  });
+                } else {
+                  updateTask(task.id, { dueDate: jumpTarget });
+                }
+              }}
             >
               <Text style={[styles.warnBtnText, { color: palette.warnText }]}>
                 {t("repeat.jumpToCurrent")}
@@ -740,13 +903,22 @@ export default function TaskDetailScreen() {
 
       </KeyboardAvoidingView>
 
-      <DatePickerSheet
+      <SchedulePickerSheet
         visible={dueSheetOpen}
-        value={task.dueDate}
-        timeValue={task.dueTime}
+        value={taskToScheduleFields(task)}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setDueSheetOpen(false)}
-        onConfirm={(dueDate, dueTime) => updateTask(task.id, { dueDate, dueTime })}
+        onOpenRepeat={() => setRepeatSheetOpen(true)}
+        onConfirm={(next) => {
+          updateTask(task.id, next);
+          if (next.reminderAt && db.settings.reminderEnabled) {
+            void ensureNotificationPermissionWithAlert(t).then((st) => {
+              if (st === "granted") {
+                void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
+              }
+            });
+          }
+        }}
       />
       <ReminderPickerSheet
         visible={reminderSheetOpen}
@@ -754,7 +926,12 @@ export default function TaskDetailScreen() {
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setReminderSheetOpen(false)}
         onConfirm={(reminderAt) => {
-          updateTask(task.id, { reminderAt });
+          updateTask(task.id, {
+            reminderAt,
+            reminders: reminderAt
+              ? [{ kind: "absolute", at: reminderAt }]
+              : undefined,
+          });
           if (reminderAt && db.settings.reminderEnabled) {
             void ensureNotificationPermissionWithAlert(t).then((st) => {
               if (st === "granted") {
@@ -947,6 +1124,27 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  modeSwitchWrap: {
+    paddingTop: 12,
+    paddingBottom: 6,
+  },
+  modeSwitch: {
+    flexDirection: "row",
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 3,
+    gap: 3,
+  },
+  modeTab: {
+    flex: 1,
+    height: 32,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modeTabText: {
+    fontSize: 14,
   },
   attrText: {
     flex: 1,

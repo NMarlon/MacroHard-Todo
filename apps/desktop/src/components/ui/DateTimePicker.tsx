@@ -16,7 +16,7 @@ function parseISO(iso?: string): Date | undefined {
 }
 
 /** 替换组件自带的原生 select：换成可定制的下拉菜单 */
-function CalendarDropdown({
+export function CalendarDropdown({
   options = [],
   value,
   onChange,
@@ -101,6 +101,83 @@ function CalendarDropdown({
         </div>
       ) : null}
     </span>
+  );
+}
+
+/** 与 DateTimePicker 风格一致的 24 小时制 HH:mm 数字输入（避免 WebView2 原生 time 控件割裂感） */
+export function FluentTimeInput({
+  value,
+  onChange,
+  compact = false,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  compact?: boolean;
+}) {
+  const { t } = useI18n();
+  const [hStr = "09", mStr = "00"] = value.split(":");
+  const [hoursDraft, setHoursDraft] = useState(hStr.padStart(2, "0"));
+  const [minutesDraft, setMinutesDraft] = useState(mStr.padStart(2, "0"));
+
+  useEffect(() => {
+    const [h = "09", m = "00"] = value.split(":");
+    setHoursDraft(h.padStart(2, "0"));
+    setMinutesDraft(m.padStart(2, "0"));
+  }, [value]);
+
+  const clamp = (n: number, min: number, max: number) =>
+    Math.min(max, Math.max(min, n));
+
+  const commit = (rawH: string, rawM: string) => {
+    const h = clamp(Number(rawH) || 0, 0, 23);
+    const m = clamp(Number(rawM) || 0, 0, 59);
+    const fh = String(h).padStart(2, "0");
+    const fm = String(m).padStart(2, "0");
+    setHoursDraft(fh);
+    setMinutesDraft(fm);
+    onChange(`${fh}:${fm}`);
+  };
+
+  return (
+    <div className={`fluent-time-input ${compact ? "compact" : ""}`}>
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={2}
+        value={hoursDraft}
+        aria-label={t("date.hourAria")}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => {
+          const raw = e.target.value.replace(/\D/g, "").slice(0, 2);
+          setHoursDraft(raw);
+          if (raw.length === 2) {
+            const h = clamp(Number(raw), 0, 23);
+            const m = clamp(Number(minutesDraft) || 0, 0, 59);
+            onChange(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+          }
+        }}
+        onBlur={() => commit(hoursDraft, minutesDraft)}
+      />
+      <span>:</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={2}
+        value={minutesDraft}
+        aria-label={t("date.minuteAria")}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => {
+          const raw = e.target.value.replace(/\D/g, "").slice(0, 2);
+          setMinutesDraft(raw);
+          if (raw.length === 2) {
+            const h = clamp(Number(hoursDraft) || 0, 0, 23);
+            const m = clamp(Number(raw), 0, 59);
+            onChange(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+          }
+        }}
+        onBlur={() => commit(hoursDraft, minutesDraft)}
+      />
+    </div>
   );
 }
 

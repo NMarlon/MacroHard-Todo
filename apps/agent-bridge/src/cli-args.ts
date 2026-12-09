@@ -21,8 +21,11 @@ const OPTIONS = {
   group: { type: "string" },
   confirm: { type: "boolean" },
   search: { type: "string" },
+  start: { type: "string" },
+  "start-time": { type: "string" },
   due: { type: "string" },
   time: { type: "string" },
+  "all-day": { type: "boolean" },
   importance: { type: "string" },
   notes: { type: "string" },
   step: { type: "string", multiple: true },
@@ -49,8 +52,11 @@ export interface CliFlags {
   group: string | undefined;
   confirm: boolean;
   search: string | undefined;
+  start: string | undefined;
+  startTime: string | undefined;
   due: string | undefined;
   time: string | undefined;
+  allDay: boolean | undefined;
   importance: string | undefined;
   notes: string | undefined;
   steps: string[];
@@ -85,8 +91,11 @@ interface ParsedValues {
   group?: string;
   confirm?: boolean;
   search?: string;
+  start?: string;
+  "start-time"?: string;
   due?: string;
   time?: string;
+  "all-day"?: boolean;
   importance?: string;
   notes?: string;
   step?: string[];
@@ -137,8 +146,11 @@ export function parseCliArgs(argv: string[]): ParsedCli {
       group: values.group,
       confirm: values.confirm === true,
       search: values.search,
+      start: values.start,
+      startTime: values["start-time"],
       due: values.due,
       time: values.time,
+      allDay: values["all-day"],
       importance: values.importance,
       notes: values.notes,
       steps: Array.isArray(values.step) ? values.step : [],

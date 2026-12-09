@@ -211,6 +211,11 @@ function formatTaskLine(task: Task): string {
     `id=${task.id}`,
     `list=${task.listId}`,
   ];
+  if (task.startDate) {
+    parts.push(
+      `start=${task.startDate}${task.startTime ? ` ${task.startTime}` : ""}`,
+    );
+  }
   if (task.dueDate) {
     parts.push(`due=${task.dueDate}${task.dueTime ? ` ${task.dueTime}` : ""}`);
   }
@@ -229,6 +234,11 @@ function formatTaskDetail(task: Task): string {
     `  id: ${task.id}`,
     `  list: ${task.listId}`,
   ];
+  if (task.startDate) {
+    lines.push(
+      `  start: ${task.startDate}${task.startTime ? ` ${task.startTime}` : ""}`,
+    );
+  }
   if (task.dueDate) {
     lines.push(`  due: ${task.dueDate}${task.dueTime ? ` ${task.dueTime}` : ""}`);
   }
@@ -440,8 +450,11 @@ async function runAdd(
   const input = {
     title,
     notes: flags.notes,
+    startDate: optionalDate(flags.start),
+    startTime: optionalTime(flags.startTime),
     dueDate: optionalDate(flags.due),
     dueTime: optionalTime(flags.time),
+    isAllDay: flags.allDay,
     importance: flags.importance ? parseImportance(flags.importance) : ("normal" as const),
     myDay: flags.myday ? true : undefined,
     steps: flags.steps.length > 0 ? flags.steps : undefined,
@@ -507,11 +520,21 @@ async function runUpdate(
 
   const patch: TaskPatch = {};
   if (flags.title !== undefined) patch.title = flags.title;
+  if (flags.start !== undefined) {
+    patch.startDate = flags.start.trim() === "" ? null : resolveDateArg(flags.start);
+  }
+  if (flags.startTime !== undefined) {
+    patch.startTime =
+      flags.startTime.trim() === "" ? null : resolveTimeArg(flags.startTime);
+  }
   if (flags.due !== undefined) {
     patch.dueDate = flags.due.trim() === "" ? null : resolveDateArg(flags.due);
   }
   if (flags.time !== undefined) {
     patch.dueTime = flags.time.trim() === "" ? null : resolveTimeArg(flags.time);
+  }
+  if (flags.allDay !== undefined) {
+    patch.isAllDay = flags.allDay;
   }
   if (flags.importance !== undefined) patch.importance = parseImportance(flags.importance);
   if (flags.notes !== undefined) patch.notes = flags.notes === "" ? null : flags.notes;

@@ -4,9 +4,13 @@ import {
   activeTasks,
   buildNextTask,
   createTask as coreCreateTask,
-  isOverdue,
+  dateToISO,
+  isTaskActiveOnDate,
+  isTaskOverdueOnDate,
   matchesQuery,
   nextDateForTask,
+  normalizeTaskSchedule,
+  sanitizeTaskReminders,
   taskById,
   todayISO,
   uid,
@@ -15,6 +19,7 @@ import {
   type Task,
   type TaskGroup,
   type TaskList,
+  type TaskReminder,
 } from "@macrohard-todo/core";
 import { BridgeError } from "./errors";
 
@@ -53,8 +58,12 @@ export interface CreateTaskInput {
   listId: string;
   title: string;
   notes?: string;
+  startDate?: string;
+  startTime?: string;
   dueDate?: string;
   dueTime?: string;
+  isAllDay?: boolean;
+  reminders?: TaskReminder[];
   /** Epoch milliseconds. Reminder scheduling itself follows the app's settings. */
   reminderAt?: number;
   importance?: "normal" | "high";
@@ -69,8 +78,12 @@ export interface CreateTaskInput {
 export interface TaskPatch {
   title?: string;
   notes?: string | null;
+  startDate?: string | null;
+  startTime?: string | null;
   dueDate?: string | null;
   dueTime?: string | null;
+  isAllDay?: boolean | null;
+  reminders?: TaskReminder[] | null;
   reminderAt?: number | null;
   importance?: "normal" | "high";
   myDay?: string | null;
@@ -100,8 +113,12 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MUTABLE_TASK_FIELDS = [
   "title",
   "notes",
+  "startDate",
+  "startTime",
   "dueDate",
   "dueTime",
+  "isAllDay",
+  "reminders",
   "reminderAt",
   "importance",
   "myDay",
@@ -279,15 +296,75 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
   const next: Task = { ...task };
   if (patch.title !== undefined) next.title = requireTitle(patch.title);
   if (patch.notes !== undefined) next.notes = patch.notes === null ? undefined : patch.notes;
+  const touchesSchedule =
+    patch.startDate !== undefined ||
+    patch.startTime !== undefined ||
+    patch.dueDate !== undefined ||
+    patch.dueTime !== undefined ||
+    patch.isAllDay !== undefined ||
+    patch.reminders !== undefined;
+
+  if (patch.startDate !== undefined) {
+    next.startDate =
+      patch.startDate === null ? undefined : requireDate(patch.startDate, "startDate");
+  }
+  if (patch.startTime !== undefined) {
+    next.startTime =
+      patch.startTime === null ? undefined : requireTime(patch.startTime, "startTime");
+  }
   if (patch.dueDate !== undefined) {
     next.dueDate = patch.dueDate === null ? undefined : requireDate(patch.dueDate, "dueDate");
   }
   if (patch.dueTime !== undefined) {
     next.dueTime = patch.dueTime === null ? undefined : requireTime(patch.dueTime, "dueTime");
   }
+  if (patch.isAllDay !== undefined) {
+    if (patch.isAllDay !== null && typeof patch.isAllDay !== "boolean") {
+      throw invalidInput("isAllDay must be a boolean or null.");
+    }
+    next.isAllDay = patch.isAllDay === null ? undefined : patch.isAllDay;
+  }
+  if (patch.reminders !== undefined) {
+    next.reminders =
+      patch.reminders === null ? undefined : sanitizeTaskReminders(patch.reminders);
+  }
   if (patch.reminderAt !== undefined) {
     next.reminderAt =
       patch.reminderAt === null ? undefined : requireTimestamp(patch.reminderAt, "reminderAt");
+  }
+  if (touchesSchedule) {
+    const normalized = normalizeTaskSchedule(
+      {
+        startDate: next.startDate,
+        startTime: next.startTime,
+        dueDate: next.dueDate,
+        dueTime: next.dueTime,
+        isAllDay:
+          patch.isAllDay !== undefined
+            ? next.isAllDay
+            : patch.startTime !== undefined || patch.dueTime !== undefined
+              ? !(next.startTime || next.dueTime)
+              : next.isAllDay,
+        reminders: patch.reminders === null ? [] : next.reminders,
+        reminderAt: next.reminderAt,
+      },
+      {
+        startDate: task.startDate,
+        startTime: task.startTime,
+        dueDate: task.dueDate,
+        dueTime: task.dueTime,
+        isAllDay: task.isAllDay,
+      },
+    );
+    next.startDate = normalized.startDate;
+    next.startTime = normalized.startTime;
+    next.dueDate = normalized.dueDate;
+    next.dueTime = normalized.dueTime;
+    next.isAllDay = normalized.isAllDay;
+    next.reminders = normalized.reminders;
+    if (patch.reminders !== undefined || (next.reminders && next.reminders.length > 0)) {
+      next.reminderAt = normalized.reminderAt;
+    }
   }
   if (patch.importance !== undefined) next.importance = requireImportance(patch.importance);
   if (patch.myDay !== undefined) {
@@ -341,19 +418,19 @@ export function listTasks(db: DB, filters: TaskFilters = {}): OperationResult<Ta
           (task) =>
             !task.completed &&
             (task.myDay === today ||
-              (includeDueToday && task.dueDate === today) ||
+              (includeDueToday && isTaskActiveOnDate(task, today)) ||
               (includeOverdue && Boolean(task.dueDate && task.dueDate < today))),
         )
         .sort((a, b) => a.order - b.order);
       break;
     case "today":
       result = result
-        .filter((task) => !task.completed && task.dueDate === today)
+        .filter((task) => !task.completed && isTaskActiveOnDate(task, today))
         .sort((a, b) => a.order - b.order);
       break;
     case "overdue":
       result = result
-        .filter((task) => !task.completed && isOverdue(task.dueDate, task.dueTime))
+        .filter((task) => !task.completed && isTaskOverdueOnDate(task, today))
         .sort((a, b) => a.order - b.order);
       break;
     case "all":
@@ -486,16 +563,50 @@ export function createTask(
   }
   const title = requireTitle(input.title);
   const list = requireActiveList(db, input.listId);
+  const startDate =
+    input.startDate !== undefined ? requireDate(input.startDate, "startDate") : undefined;
+  const startTime =
+    input.startTime !== undefined ? requireTime(input.startTime, "startTime") : undefined;
   const dueDate =
     input.dueDate !== undefined ? requireDate(input.dueDate, "dueDate") : undefined;
   const dueTime =
     input.dueTime !== undefined ? requireTime(input.dueTime, "dueTime") : undefined;
+  if (input.isAllDay !== undefined && typeof input.isAllDay !== "boolean") {
+    throw invalidInput("isAllDay must be a boolean.");
+  }
+  const reminders =
+    input.reminders !== undefined ? sanitizeTaskReminders(input.reminders) : undefined;
   const reminderAt =
     input.reminderAt !== undefined
       ? requireTimestamp(input.reminderAt, "reminderAt")
       : undefined;
   const importance = requireImportance(input.importance ?? "normal");
   const myDay = resolveMyDay(input.myDay);
+
+  const hasSpanOrSchedule =
+    startDate !== undefined ||
+    startTime !== undefined ||
+    input.isAllDay !== undefined ||
+    reminders !== undefined;
+  const normalizedSchedule = hasSpanOrSchedule
+    ? normalizeTaskSchedule({
+        startDate,
+        startTime,
+        dueDate,
+        dueTime,
+        isAllDay: input.isAllDay,
+        reminders,
+        reminderAt,
+      })
+    : {
+        startDate,
+        startTime,
+        dueDate,
+        dueTime,
+        isAllDay: undefined,
+        reminders,
+        reminderAt,
+      };
 
   const siblingOrders = activeTasks(db)
     .filter((task) => task.listId === list.id)
@@ -513,9 +624,13 @@ export function createTask(
     listId: list.id,
     title,
     notes: input.notes,
-    dueDate,
-    dueTime,
-    reminderAt,
+    startDate: normalizedSchedule.startDate,
+    startTime: normalizedSchedule.startTime,
+    dueDate: normalizedSchedule.dueDate,
+    dueTime: normalizedSchedule.dueTime,
+    isAllDay: normalizedSchedule.isAllDay,
+    reminders: normalizedSchedule.reminders,
+    reminderAt: normalizedSchedule.reminderAt,
     importance,
     myDay,
     order,
@@ -577,7 +692,7 @@ export function completeTask(
   // next occurrence, unless it already exists. Uncompleting never removes it.
   let nextTask: Task | null = null;
   if (completed && !task.completed) {
-    const nextDate = nextDateForTask(task);
+    const nextDate = nextDateForTask(task, dateToISO(new Date(now)));
     if (nextDate) {
       const key = `${task.seriesId ?? task.id}:${nextDate}`;
       const exists = db.tasks.some(

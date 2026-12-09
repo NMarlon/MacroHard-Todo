@@ -17,20 +17,34 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import {
+  activeTasks,
   addDaysISO,
+  addMinutesToDateTime,
+  buildDayTimeBlocks,
+  buildWeekSpanLanes,
   calendarMonthGrid,
   calendarWeekDays,
   dateToISO,
+  diffDateTimeMinutes,
   formatCalendarWeekRange,
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
+  getTaskSpanDays,
   groupTasksByCalendarDate,
+  isSpanTask,
+  isTaskAllDay,
+  isTaskOverdueOnDate,
   isoToDate,
+  minutesToHHmm,
+  normalizeTaskSchedule,
   resolveWeekStartsOn,
   taskCalendarDate,
+  taskToScheduleFields,
   todayISO,
   type CalendarDayCell,
+  type CalendarSpanSegment,
+  type CalendarTimeBlock,
   type ChineseDaySubLabel,
   type MessageKey,
   type Task,
@@ -71,6 +85,12 @@ interface CalendarViewProps {
 }
 
 const MONTH_MAX_PILLS = 10;
+const HOUR_HEIGHT = 48;
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+
+function isMultiDaySpan(task: Task): boolean {
+  return isSpanTask(task) && Boolean(task.dueDate && task.dueDate > task.startDate!);
+}
 
 export function CalendarView({
   selectedDate,
@@ -96,7 +116,25 @@ export function CalendarView({
   const [pickerYear, setPickerYear] = useState(() => isoToDate(today).getFullYear());
   const monthPickerRef = useRef<HTMLDivElement>(null);
   const monthGridRef = useRef<HTMLDivElement>(null);
+  const timelineScrollRef = useRef<HTMLDivElement>(null);
   const [cellRowHeight, setCellRowHeight] = useState(110);
+  const [nowMinutes, setNowMinutes] = useState(() => {
+    const n = new Date();
+    return n.getHours() * 60 + n.getMinutes();
+  });
+
+  useEffect(() => {
+    if (mode !== "week") return;
+    const el = timelineScrollRef.current;
+    if (el) {
+      el.scrollTop = Math.max(0, 8 * HOUR_HEIGHT - 24);
+    }
+    const timer = setInterval(() => {
+      const n = new Date();
+      setNowMinutes(n.getHours() * 60 + n.getMinutes());
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [mode]);
 
   useEffect(() => {
     if (!monthPickerOpen) return;
@@ -149,7 +187,15 @@ export function CalendarView({
     [cursorDate, weekStartsOn],
   );
 
-  const weekRowCount = Math.max(1, monthCells.length / 7);
+  const monthWeekRows = useMemo(() => {
+    const rows: CalendarDayCell[][] = [];
+    for (let i = 0; i < monthCells.length; i += 7) {
+      rows.push(monthCells.slice(i, i + 7));
+    }
+    return rows;
+  }, [monthCells]);
+
+  const weekRowCount = Math.max(1, monthWeekRows.length);
 
   useEffect(() => {
     if (mode !== "month") return;
@@ -171,6 +217,18 @@ export function CalendarView({
     [cursorISO, weekStartsOn],
   );
 
+  const visibleTasks = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return activeTasks(db).filter((item) => {
+      if (!showCompleted && item.completed) return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        (item.notes?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [db, showCompleted, query]);
+
   const tasksByDate = useMemo(() => {
     const grouped = groupTasksByCalendarDate(db, {
       includeCompleted: showCompleted,
@@ -188,6 +246,25 @@ export function CalendarView({
     }
     return filtered;
   }, [db, showCompleted, query]);
+
+  const multiDayTasks = useMemo(
+    () => visibleTasks.filter(isMultiDaySpan),
+    [visibleTasks],
+  );
+
+  const weekAllDayLanes = useMemo(() => {
+    const weekDates = weekCells.map((c) => c.iso);
+    const allDayOrMulti = visibleTasks.filter(
+      (task) => isTaskAllDay(task) || isMultiDaySpan(task),
+    );
+    return buildWeekSpanLanes(allDayOrMulti, weekDates);
+  }, [visibleTasks, weekCells]);
+
+  const weekAllDayLaneCount = useMemo(
+    () =>
+      weekAllDayLanes.reduce((max, seg) => Math.max(max, seg.lane + 1), 0),
+    [weekAllDayLanes],
+  );
 
   const periodTitle = useMemo(() => {
     if (mode === "month") {
@@ -234,13 +311,72 @@ export function CalendarView({
   const handleDragEnd = (event: DragEndEvent) => {
     setDraggingTask(null);
     const overId = event.over ? String(event.over.id) : "";
-    if (!overId.startsWith("day:")) return;
-    const targetISO = overId.slice(4);
     const task = event.active.data.current?.task as Task | undefined;
     if (!task) return;
-    if (taskCalendarDate(task) === targetISO) return;
-    updateTask(task.id, { dueDate: targetISO });
-    onSelectDate(targetISO);
+
+    if (overId.startsWith("day:")) {
+      const targetISO = overId.slice(4);
+      if (taskCalendarDate(task) === targetISO) return;
+      const base = taskToScheduleFields(task);
+      if (isSpanTask(task)) {
+        const spanDays = getTaskSpanDays(task);
+        const next = normalizeTaskSchedule({
+          ...base,
+          startDate: targetISO,
+          dueDate: addDaysISO(targetISO, spanDays),
+        });
+        updateTask(task.id, next);
+      } else {
+        const next = normalizeTaskSchedule({
+          ...base,
+          dueDate: targetISO,
+        });
+        updateTask(task.id, next);
+      }
+      onSelectDate(targetISO);
+      return;
+    }
+
+    if (overId.startsWith("hour:")) {
+      const [, targetISO, hourStr] = overId.split(":");
+      const targetHour = Number(hourStr);
+      if (!targetISO || !Number.isFinite(targetHour)) return;
+      const newStartTime = minutesToHHmm(targetHour * 60);
+      const base = taskToScheduleFields(task);
+      if (isSpanTask(task)) {
+        const prevDuration =
+          task.startDate && task.dueDate && task.startTime && task.dueTime
+            ? Math.max(
+                30,
+                diffDateTimeMinutes(
+                  task.startDate,
+                  task.startTime,
+                  task.dueDate,
+                  task.dueTime,
+                ),
+              )
+            : 60;
+        const end = addMinutesToDateTime(targetISO, newStartTime, prevDuration);
+        const next = normalizeTaskSchedule({
+          ...base,
+          startDate: targetISO,
+          startTime: newStartTime,
+          dueDate: end.iso,
+          dueTime: end.time,
+          isAllDay: false,
+        });
+        updateTask(task.id, next);
+      } else {
+        const next = normalizeTaskSchedule({
+          ...base,
+          dueDate: targetISO,
+          dueTime: newStartTime,
+          isAllDay: false,
+        });
+        updateTask(task.id, next);
+      }
+      onSelectDate(targetISO);
+    }
   };
 
   return (
@@ -400,69 +536,225 @@ export function CalendarView({
             </div>
             <div
               ref={monthGridRef}
-              className="cal-month-grid"
+              className="cal-month-rows"
               style={{
                 gridTemplateRows: `repeat(${weekRowCount}, minmax(0, 1fr))`,
               }}
             >
-              {monthCells.map((cell, idx) => {
-                const items = tasksByDate.get(cell.iso) ?? [];
-                const badge = isZh ? getChineseDayBadge(cell.iso) : null;
-                const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
-                const isWeekend = weekdayEntries[idx % 7]?.isWeekend ?? false;
+              {monthWeekRows.map((rowCells) => {
+                const rowDates = rowCells.map((c) => c.iso);
+                const spanLanes = buildWeekSpanLanes(multiDayTasks, rowDates);
+                const maxSpanLanes = Math.min(
+                  3,
+                  spanLanes.reduce((m, s) => Math.max(m, s.lane + 1), 0),
+                );
+                const visibleSpans = spanLanes.filter((s) => s.lane < maxSpanLanes);
+                const spanTaskIds = new Set(visibleSpans.map((s) => s.task.id));
                 return (
-                  <CalendarDayCellBox
-                    key={cell.iso}
-                    cell={cell}
-                    today={today}
-                    selected={selectedDate === cell.iso}
-                    isWeekend={isWeekend}
-                    badge={badge}
-                    subLabel={subLabel}
-                    items={items}
-                    rowHeight={cellRowHeight}
-                    selectedTaskId={selectedTaskId}
-                    onSelectDay={() => onSelectDate(cell.iso)}
-                    onExpandDay={() => {
-                      onSelectDate(cell.iso);
-                      setCursorISO(cell.iso);
-                      setMode("week");
-                    }}
-                    onSelectTask={onSelectTask}
-                    onToggleComplete={toggleComplete}
-                    onContextMenuTask={onContextMenuTask}
-                  />
+                  <div key={rowDates[0]} className="cal-month-week-row">
+                    <div className="cal-month-week-cells">
+                      {rowCells.map((cell, idx) => {
+                        const allItems = tasksByDate.get(cell.iso) ?? [];
+                        const singleDayItems = allItems.filter(
+                          (item) => !spanTaskIds.has(item.id),
+                        );
+                        const badge = isZh ? getChineseDayBadge(cell.iso) : null;
+                        const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
+                        const isWeekend = weekdayEntries[idx]?.isWeekend ?? false;
+                        return (
+                          <CalendarDayCellBox
+                            key={cell.iso}
+                            cell={cell}
+                            today={today}
+                            selected={selectedDate === cell.iso}
+                            isWeekend={isWeekend}
+                            badge={badge}
+                            subLabel={subLabel}
+                            items={singleDayItems}
+                            spanTopReserve={maxSpanLanes * 21}
+                            rowHeight={cellRowHeight}
+                            selectedTaskId={selectedTaskId}
+                            onSelectDay={() => onSelectDate(cell.iso)}
+                            onExpandDay={() => {
+                              onSelectDate(cell.iso);
+                              setCursorISO(cell.iso);
+                              setMode("week");
+                            }}
+                            onSelectTask={onSelectTask}
+                            onToggleComplete={toggleComplete}
+                            onContextMenuTask={onContextMenuTask}
+                          />
+                        );
+                      })}
+                    </div>
+                    {visibleSpans.length > 0 ? (
+                      <div className="cal-month-span-layer">
+                        {visibleSpans.map((seg) => (
+                          <CalendarSpanBar
+                            key={`${seg.task.id}:${rowDates[0]}`}
+                            segment={seg}
+                            today={today}
+                            selected={selectedTaskId === seg.task.id}
+                            onSelect={() => onSelectTask(seg.task.id)}
+                            onToggleComplete={() => toggleComplete(seg.task.id)}
+                            onContextMenu={(ev) => onContextMenuTask(seg.task, ev)}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
           </div>
         ) : (
-          <div className="cal-week-grid">
-            {weekCells.map((cell, idx) => {
-              const items = tasksByDate.get(cell.iso) ?? [];
-              const badge = isZh ? getChineseDayBadge(cell.iso) : null;
-              const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
-              const entry = weekdayEntries[idx];
-              return (
-                <CalendarWeekColumn
-                  key={cell.iso}
-                  cell={cell}
-                  weekdayLabel={entry?.label ?? ""}
-                  isWeekend={entry?.isWeekend ?? false}
-                  today={today}
-                  selected={selectedDate === cell.iso}
-                  badge={badge}
-                  subLabel={subLabel}
-                  items={items}
-                  listNames={listNames}
-                  selectedTaskId={selectedTaskId}
-                  onSelectDay={() => onSelectDate(cell.iso)}
-                  onSelectTask={onSelectTask}
-                  onToggleComplete={toggleComplete}
-                  onContextMenuTask={onContextMenuTask}
-                />
-              );
-            })}
+          <div className="cal-week-shell">
+            <div className="cal-week-top-header">
+              <div className="cal-week-gutter" />
+              {weekCells.map((cell, idx) => {
+                const badge = isZh ? getChineseDayBadge(cell.iso) : null;
+                const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
+                const entry = weekdayEntries[idx];
+                const isToday = cell.iso === today;
+                const dayText =
+                  cell.day === 1
+                    ? isZh
+                      ? `${cell.month + 1}月1日`
+                      : `${EN_MONTH_SHORT[cell.month]} 1`
+                    : String(cell.day);
+                return (
+                  <div
+                    key={cell.iso}
+                    className={`cal-week-head ${entry?.isWeekend ? "weekend" : ""} ${
+                      isToday ? "today" : ""
+                    } ${selectedDate === cell.iso ? "selected" : ""}`}
+                    onClick={() => onSelectDate(cell.iso)}
+                  >
+                    <div className="cal-week-head-top">
+                      <span className="cal-week-wd">{entry?.label ?? ""}</span>
+                      {subLabel ? (
+                        <span className={`cal-lunar-label ${subLabel.kind}`}>
+                          {subLabel.text}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="cal-week-head-bottom">
+                      <span
+                        className={`cal-day-num ${isToday ? "today" : ""} ${
+                          cell.day === 1 ? "month-start" : ""
+                        }`}
+                      >
+                        {dayText}
+                      </span>
+                      {badge ? (
+                        <span className={`cal-cn-badge ${badge}`}>
+                          {badge === "holiday"
+                            ? t("calendar.holidayBadge")
+                            : t("calendar.makeupBadge")}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="cal-week-allday-row">
+              <div className="cal-week-gutter cal-week-allday-label">
+                {t("calendar.allDay")}
+              </div>
+              <div className="cal-week-allday-grid">
+                <div className="cal-week-allday-drop-cols">
+                  {weekCells.map((cell) => (
+                    <WeekAllDayDropCol
+                      key={cell.iso}
+                      iso={cell.iso}
+                      selected={selectedDate === cell.iso}
+                      onSelect={() => onSelectDate(cell.iso)}
+                    />
+                  ))}
+                </div>
+                <div
+                  className="cal-week-allday-lanes"
+                  style={{
+                    minHeight: `${Math.max(30, weekAllDayLaneCount * 24 + 6)}px`,
+                  }}
+                >
+                  {weekAllDayLanes.map((seg) => (
+                    <CalendarSpanBar
+                      key={`wd:${seg.task.id}`}
+                      segment={seg}
+                      today={today}
+                      selected={selectedTaskId === seg.task.id}
+                      onSelect={() => onSelectTask(seg.task.id)}
+                      onToggleComplete={() => toggleComplete(seg.task.id)}
+                      onContextMenu={(ev) => onContextMenuTask(seg.task, ev)}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="cal-week-timeline-scroll" ref={timelineScrollRef}>
+              <div
+                className="cal-week-timeline-inner"
+                style={{ height: `${24 * HOUR_HEIGHT}px` }}
+              >
+                <div className="cal-week-time-axis">
+                  {HOURS.map((h) => (
+                    <div
+                      key={h}
+                      className="cal-week-axis-hour"
+                      style={{ height: `${HOUR_HEIGHT}px` }}
+                    >
+                      {h > 0 ? `${String(h).padStart(2, "0")}:00` : ""}
+                    </div>
+                  ))}
+                </div>
+                <div className="cal-week-time-cols">
+                  {weekCells.map((cell, idx) => {
+                    const blocks = buildDayTimeBlocks(visibleTasks, cell.iso);
+                    const isWeekend = weekdayEntries[idx]?.isWeekend ?? false;
+                    const isToday = cell.iso === today;
+                    return (
+                      <div
+                        key={cell.iso}
+                        className={`cal-week-day-track ${isWeekend ? "weekend" : ""} ${
+                          selectedDate === cell.iso ? "selected" : ""
+                        }`}
+                        onClick={() => onSelectDate(cell.iso)}
+                      >
+                        {HOURS.map((h) => (
+                          <WeekHourDropSlot
+                            key={h}
+                            iso={cell.iso}
+                            hour={h}
+                          />
+                        ))}
+                        {isToday ? (
+                          <div
+                            className="cal-week-now-line"
+                            style={{ top: `${(nowMinutes / 60) * HOUR_HEIGHT}px` }}
+                          />
+                        ) : null}
+                        {blocks.map((block) => (
+                          <CalendarTimeBlockCard
+                            key={`${block.task.id}:${cell.iso}`}
+                            block={block}
+                            today={today}
+                            listName={listNames.get(block.task.listId)}
+                            selected={selectedTaskId === block.task.id}
+                            onSelect={() => onSelectTask(block.task.id)}
+                            onToggleComplete={() => toggleComplete(block.task.id)}
+                            onContextMenu={(ev) => onContextMenuTask(block.task, ev)}
+                          />
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -474,6 +766,197 @@ export function CalendarView({
           ) : null}
         </DragOverlay>
       </DndContext>
+    </div>
+  );
+}
+
+function CalendarSpanBar({
+  segment,
+  today,
+  selected,
+  onSelect,
+  onToggleComplete,
+  onContextMenu,
+}: {
+  segment: CalendarSpanSegment;
+  today: string;
+  selected: boolean;
+  onSelect: () => void;
+  onToggleComplete: () => void;
+  onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void;
+}) {
+  const { t } = useI18n();
+  const { task } = segment;
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `span:${task.id}:${segment.startCol}:${segment.lane}`,
+    data: { task },
+  });
+  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className={`cal-span-bar ${selected ? "selected" : ""} ${
+        task.completed ? "done" : ""
+      } ${overdue ? "overdue" : ""} ${
+        segment.continuesBefore ? "cont-left" : ""
+      } ${segment.continuesAfter ? "cont-right" : ""} ${
+        isDragging ? "dragging" : ""
+      }`}
+      style={{
+        gridColumn: `${segment.startCol + 1} / span ${segment.spanCols}`,
+        gridRow: segment.lane + 1,
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onContextMenu(e);
+      }}
+    >
+      <button
+        type="button"
+        className={`cal-pill-check ${task.completed ? "checked" : ""}`}
+        aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleComplete();
+        }}
+      >
+        {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
+      </button>
+      <span className="cal-span-title">{task.title}</span>
+      {task.importance === "high" && !task.completed ? (
+        <span className="cal-pill-star" aria-hidden>
+          <StarFilledIcon size={10} />
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function WeekAllDayDropCol({
+  iso,
+  selected,
+  onSelect,
+}: {
+  iso: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const { isOver, setNodeRef } = useDroppable({
+    id: `day:${iso}`,
+    data: { iso },
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`cal-week-allday-col ${selected ? "selected" : ""} ${
+        isOver ? "drop-over" : ""
+      }`}
+      onClick={onSelect}
+    />
+  );
+}
+
+function WeekHourDropSlot({ iso, hour }: { iso: string; hour: number }) {
+  const { isOver, setNodeRef } = useDroppable({
+    id: `hour:${iso}:${hour}`,
+    data: { iso, hour },
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`cal-week-hour-slot ${isOver ? "drop-over" : ""}`}
+      style={{ height: `${HOUR_HEIGHT}px` }}
+    />
+  );
+}
+
+function CalendarTimeBlockCard({
+  block,
+  today,
+  listName,
+  selected,
+  onSelect,
+  onToggleComplete,
+  onContextMenu,
+}: {
+  block: CalendarTimeBlock;
+  today: string;
+  listName?: string;
+  selected: boolean;
+  onSelect: () => void;
+  onToggleComplete: () => void;
+  onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void;
+}) {
+  const { t } = useI18n();
+  const { task } = block;
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `block:${task.id}:${block.startMinutes}`,
+    data: { task },
+  });
+  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const top = (block.startMinutes / 60) * HOUR_HEIGHT;
+  const height = Math.max(22, ((block.endMinutes - block.startMinutes) / 60) * HOUR_HEIGHT);
+  const widthPct = 100 / block.totalColumns;
+  const leftPct = block.column * widthPct;
+  const timeRange =
+    task.startTime && task.dueTime
+      ? `${task.startTime}–${task.dueTime}`
+      : (task.startTime ?? task.dueTime ?? "");
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className={`cal-time-block ${selected ? "selected" : ""} ${
+        task.completed ? "done" : ""
+      } ${overdue ? "overdue" : ""} ${isDragging ? "dragging" : ""}`}
+      style={{
+        top: `${top}px`,
+        height: `${height}px`,
+        left: `calc(${leftPct}% + 2px)`,
+        width: `calc(${widthPct}% - 4px)`,
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onContextMenu(e);
+      }}
+    >
+      <div className="cal-time-block-head">
+        <button
+          type="button"
+          className={`cal-pill-check ${task.completed ? "checked" : ""}`}
+          aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleComplete();
+          }}
+        >
+          {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
+        </button>
+        <span className="cal-time-block-title">{task.title}</span>
+      </div>
+      {height >= 36 ? (
+        <div className="cal-time-block-meta">
+          <span>{timeRange}</span>
+          {listName ? <span> · {listName}</span> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -502,7 +985,12 @@ function CalendarTaskPill({
     id: task.id,
     data: { task },
   });
-  const overdue = !task.completed && Boolean(task.dueDate && task.dueDate < today);
+  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const timeText = isTaskAllDay(task)
+    ? undefined
+    : task.startTime && task.dueTime
+      ? `${task.startTime}`
+      : (task.startTime ?? task.dueTime);
 
   return (
     <div
@@ -538,9 +1026,7 @@ function CalendarTaskPill({
       </button>
       <div className="cal-pill-body">
         <span className="cal-pill-title">
-          {task.dueTime ? (
-            <span className="cal-pill-time">{task.dueTime}</span>
-          ) : null}
+          {timeText ? <span className="cal-pill-time">{timeText}</span> : null}
           {task.title}
         </span>
         {showListName && listName ? (
@@ -564,6 +1050,7 @@ function CalendarDayCellBox({
   badge,
   subLabel,
   items,
+  spanTopReserve,
   rowHeight,
   selectedTaskId,
   onSelectDay,
@@ -579,6 +1066,7 @@ function CalendarDayCellBox({
   badge: "holiday" | "makeup" | null;
   subLabel: ChineseDaySubLabel | null;
   items: Task[];
+  spanTopReserve: number;
   rowHeight: number;
   selectedTaskId: string | null;
   onSelectDay: () => void;
@@ -593,10 +1081,12 @@ function CalendarDayCellBox({
     data: { iso: cell.iso },
   });
   const isToday = cell.iso === today;
-  // +N 徽标内联在最后一条待办右侧，不额外占行；头部+内边距约 33px，单条紧凑胶囊约 22px
   const visibleLimit = Math.max(
     1,
-    Math.min(MONTH_MAX_PILLS, Math.floor((rowHeight - 33) / 22)),
+    Math.min(
+      MONTH_MAX_PILLS,
+      Math.floor((rowHeight - 33 - spanTopReserve) / 22),
+    ),
   );
   const shown = items.slice(0, visibleLimit);
   const overflow = items.length - shown.length;
@@ -629,7 +1119,10 @@ function CalendarDayCellBox({
         ) : null}
       </div>
 
-      <div className="cal-cell-items">
+      <div
+        className="cal-cell-items"
+        style={spanTopReserve > 0 ? { paddingTop: `${spanTopReserve}px` } : undefined}
+      >
         {shown.map((task, idx) => {
           const isLastWithMore = overflow > 0 && idx === shown.length - 1;
           const pill = (
@@ -662,108 +1155,6 @@ function CalendarDayCellBox({
             </div>
           );
         })}
-      </div>
-    </div>
-  );
-}
-
-function CalendarWeekColumn({
-  cell,
-  weekdayLabel,
-  isWeekend,
-  today,
-  selected,
-  badge,
-  subLabel,
-  items,
-  listNames,
-  selectedTaskId,
-  onSelectDay,
-  onSelectTask,
-  onToggleComplete,
-  onContextMenuTask,
-}: {
-  cell: CalendarDayCell;
-  weekdayLabel: string;
-  isWeekend: boolean;
-  today: string;
-  selected: boolean;
-  badge: "holiday" | "makeup" | null;
-  subLabel: ChineseDaySubLabel | null;
-  items: Task[];
-  listNames: Map<string, string>;
-  selectedTaskId: string | null;
-  onSelectDay: () => void;
-  onSelectTask: (id: string) => void;
-  onToggleComplete: (id: string) => void;
-  onContextMenuTask: (task: Task, event: ReactMouseEvent<HTMLElement>) => void;
-}) {
-  const { locale, t } = useI18n();
-  const isZh = locale === "zh-CN";
-  const { isOver, setNodeRef } = useDroppable({
-    id: `day:${cell.iso}`,
-    data: { iso: cell.iso },
-  });
-  const isToday = cell.iso === today;
-  const dayText =
-    cell.day === 1
-      ? isZh
-        ? `${cell.month + 1}月1日`
-        : `${EN_MONTH_SHORT[cell.month]} 1`
-      : String(cell.day);
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={`cal-week-col ${isWeekend ? "weekend" : ""} ${
-        isToday ? "today" : ""
-      } ${selected ? "selected" : ""} ${isOver ? "drop-over" : ""}`}
-      onClick={onSelectDay}
-    >
-      <div className="cal-week-head">
-        <div className="cal-week-head-top">
-          <span className="cal-week-wd">{weekdayLabel}</span>
-          {subLabel ? (
-            <span className={`cal-lunar-label ${subLabel.kind}`}>
-              {subLabel.text}
-            </span>
-          ) : null}
-        </div>
-        <div className="cal-week-head-bottom">
-          <span
-            className={`cal-day-num ${isToday ? "today" : ""} ${
-              cell.day === 1 ? "month-start" : ""
-            }`}
-          >
-            {dayText}
-          </span>
-          {badge ? (
-            <span className={`cal-cn-badge ${badge}`}>
-              {badge === "holiday"
-                ? t("calendar.holidayBadge")
-                : t("calendar.makeupBadge")}
-            </span>
-          ) : null}
-          {items.length > 0 ? (
-            <span className="cal-week-count">{items.length}</span>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="cal-week-body">
-        {items.map((task) => (
-          <CalendarTaskPill
-            key={task.id}
-            task={task}
-            today={today}
-            selected={selectedTaskId === task.id}
-            listName={listNames.get(task.listId)}
-            showListName
-            onSelect={() => onSelectTask(task.id)}
-            onToggleComplete={() => onToggleComplete(task.id)}
-            onContextMenu={(ev) => onContextMenuTask(task, ev)}
-          />
-        ))}
       </div>
     </div>
   );

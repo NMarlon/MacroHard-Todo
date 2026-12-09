@@ -31,13 +31,20 @@ import {
   uid,
   type DB,
   type ListTheme,
+  type RecurrenceRule,
   type Settings,
   type SharedProfile,
   type SortKey,
   type Step,
   type Task,
+  type TaskReminder,
 } from "../domain/model";
 import { buildNextTask, nextDateForTask } from "../domain/recurrence";
+import {
+  isValidHHmm,
+  isValidISODate,
+  sanitizeTaskReminders,
+} from "../domain/schedule";
 import { mergeDB } from "../sync/merge";
 import { doSyncWith, resolveDataUrl, type SyncConfig } from "../sync/syncClient";
 import {
@@ -45,7 +52,7 @@ import {
   eligibleMyDayRolloverTasks,
   type View,
 } from "../domain/views";
-import { todayISO, yesterdayISO } from "../domain/dates";
+import { dateToISO, todayISO, yesterdayISO } from "../domain/dates";
 
 const LS_KEY = "macrohard-todo-db";
 const DEVICE_KEY = "mht-device-id";
@@ -114,7 +121,14 @@ export interface StoreState {
   addTask: (input: {
     listId: string;
     title: string;
+    startDate?: string;
+    startTime?: string;
     dueDate?: string;
+    dueTime?: string;
+    isAllDay?: boolean;
+    reminders?: TaskReminder[];
+    reminderAt?: number;
+    recurrence?: RecurrenceRule;
     myDay?: boolean | string;
     importance?: "normal" | "high";
   }) => string | null;
@@ -208,6 +222,10 @@ export function normalizeDb(raw: Partial<DB>): DB {
     tasks: Array.isArray(raw.tasks)
       ? raw.tasks.map((t) => ({
           ...t,
+          startDate: isValidISODate(t.startDate) ? t.startDate : undefined,
+          startTime: isValidHHmm(t.startTime) ? t.startTime : undefined,
+          isAllDay: typeof t.isAllDay === "boolean" ? t.isAllDay : undefined,
+          reminders: sanitizeTaskReminders(t.reminders),
           steps: Array.isArray(t.steps) ? t.steps : [],
           attachments: Array.isArray(t.attachments) ? t.attachments : [],
         }))
@@ -699,7 +717,20 @@ export function createTodoStore(adapter: PlatformAdapter) {
         });
       },
 
-      addTask: ({ listId, title, dueDate, myDay, importance }) => {
+      addTask: ({
+        listId,
+        title,
+        startDate,
+        startTime,
+        dueDate,
+        dueTime,
+        isAllDay,
+        reminders,
+        reminderAt,
+        recurrence,
+        myDay,
+        importance,
+      }) => {
         const trimmed = title.trim();
         if (!trimmed) return null;
         const db = get().db;
@@ -718,7 +749,14 @@ export function createTodoStore(adapter: PlatformAdapter) {
         const task = createTask(db.deviceId, {
           listId,
           title: trimmed,
+          startDate,
+          startTime,
           dueDate,
+          dueTime,
+          isAllDay,
+          reminders,
+          reminderAt,
+          recurrence,
           myDay: resolvedMyDay,
           importance: importance ?? "normal",
           order,
@@ -738,7 +776,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
         const now = nowMs();
         if (!task.completed) {
           let nextTask: Task | null = null;
-          const nextDate = nextDateForTask(task);
+          const nextDate = nextDateForTask(task, dateToISO(new Date(now)));
           if (nextDate) {
             const key = `${task.seriesId ?? task.id}:${nextDate}`;
             const exists = db.tasks.some(

@@ -1,4 +1,4 @@
-import { DEFAULT_LIST_ID, todayISO, type DB } from "@macrohard-todo/core";
+import { DEFAULT_LIST_ID, addDaysISO, todayISO, type DB } from "@macrohard-todo/core";
 import { describe, expect, it } from "vitest";
 import {
   addStep,
@@ -366,6 +366,48 @@ describe("task mutations", () => {
       () => moveTask(created.db, created.result.id, "list_missing", AGENT_ID),
       "NOT_FOUND",
     );
+  });
+
+  it("creates, updates and lists span tasks preserving settings and active-day filtering", () => {
+    const db = seedDb();
+    const today = todayISO();
+    const created = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "Beijing trip",
+        startDate: today,
+        dueDate: addDaysISO(today, 2),
+        isAllDay: true,
+        reminders: [{ kind: "dayOffset", days: 0, time: "09:00" }],
+      },
+      AGENT_ID,
+    );
+    expect(created.result.startDate).toBe(today);
+    expect(created.result.dueDate).toBe(addDaysISO(today, 2));
+    expect(created.result.isAllDay).toBe(true);
+    expect(created.result.reminders).toEqual([
+      { kind: "dayOffset", days: 0, time: "09:00" },
+    ]);
+    expect(typeof created.result.reminderAt).toBe("number");
+    expect(listTasks(created.db, { filter: "today" }).result.map((t) => t.id)).toContain(
+      created.result.id,
+    );
+    expect(listTasks(created.db, { filter: "overdue" }).result.map((t) => t.id)).not.toContain(
+      created.result.id,
+    );
+    expectPreserved(db, created.db);
+
+    const updated = updateTask(
+      created.db,
+      created.result.id,
+      { startDate: null, dueTime: "15:00", isAllDay: false },
+      AGENT_ID,
+    );
+    expect(updated.result.startDate).toBeUndefined();
+    expect(updated.result.dueTime).toBe("15:00");
+    expect(updated.result.isAllDay).toBe(false);
+    expectPreserved(db, updated.db);
   });
 });
 

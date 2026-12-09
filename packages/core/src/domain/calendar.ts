@@ -1,6 +1,13 @@
-import { addDaysISO, dateToISO, isoToDate } from "./dates";
+import { addDaysISO, dateToISO, daysBetweenISO, isoToDate } from "./dates";
 import { activeTasks, type DB, type Task, type WeekStartDay } from "./model";
 import { getActiveLocale, type Locale } from "../i18n";
+import {
+  hhmmToMinutes,
+  isSpanTask,
+  isTaskAllDay,
+  isValidHHmm,
+  isValidISODate,
+} from "./schedule";
 
 const EN_MONTHS_SHORT = [
   "Jan",
@@ -25,11 +32,33 @@ export interface CalendarDayCell {
   inMonth: boolean;
 }
 
-/** 日历中任务的生效日期：截止日期优先，否则取提醒时间的本地日期 */
+/** 日历中任务的生效起始日期：开始日期优先，其次截止日期，否则取提醒时间的本地日期 */
 export function taskCalendarDate(task: Task): string | undefined {
-  if (task.dueDate) return task.dueDate;
+  if (isValidISODate(task.startDate)) return task.startDate;
+  if (isValidISODate(task.dueDate)) return task.dueDate;
   if (task.reminderAt != null) return dateToISO(new Date(task.reminderAt));
   return undefined;
+}
+
+/** 日历中任务的起止日期区间（单日任务 start === end） */
+export function taskCalendarRange(
+  task: Task,
+): { start: string; end: string } | null {
+  if (isValidISODate(task.startDate)) {
+    const end =
+      isValidISODate(task.dueDate) && task.dueDate >= task.startDate
+        ? task.dueDate
+        : task.startDate;
+    return { start: task.startDate, end };
+  }
+  if (isValidISODate(task.dueDate)) {
+    return { start: task.dueDate, end: task.dueDate };
+  }
+  if (task.reminderAt != null) {
+    const d = dateToISO(new Date(task.reminderAt));
+    return { start: d, end: d };
+  }
+  return null;
 }
 
 /** 生成某个月的完整日历网格（按周起始日对齐，35 或 42 格） */
@@ -82,18 +111,27 @@ export function calendarWeekDays(
 
 function compareCalendarTasks(a: Task, b: Task): number {
   if (a.completed !== b.completed) return a.completed ? 1 : -1;
-  if (a.dueTime && b.dueTime && a.dueTime !== b.dueTime) {
-    return a.dueTime.localeCompare(b.dueTime);
+  const aAllDay = isTaskAllDay(a);
+  const bAllDay = isTaskAllDay(b);
+  const aSpan = isSpanTask(a) && (a.dueDate ?? a.startDate) !== a.startDate;
+  const bSpan = isSpanTask(b) && (b.dueDate ?? b.startDate) !== b.startDate;
+  if (aSpan !== bSpan) return aSpan ? -1 : 1;
+  const aTime = aAllDay ? undefined : (a.startTime ?? a.dueTime);
+  const bTime = bAllDay ? undefined : (b.startTime ?? b.dueTime);
+  if (aTime && bTime && aTime !== bTime) {
+    return aTime.localeCompare(bTime);
   }
-  if (a.dueTime && !b.dueTime) return -1;
-  if (!a.dueTime && b.dueTime) return 1;
+  if (aTime && !bTime) return -1;
+  if (!aTime && bTime) return 1;
   if (a.importance !== b.importance) {
     return a.importance === "high" ? -1 : 1;
   }
   return a.order - b.order;
 }
 
-/** 按日期聚合有排期任务（支持包含或排除已完成任务） */
+const MAX_CALENDAR_SPAN_DAYS = 366;
+
+/** 按日期聚合有排期任务（跨天段状任务会出现在覆盖的每一天） */
 export function groupTasksByCalendarDate(
   db: DB,
   options?: { includeCompleted?: boolean },
@@ -102,16 +140,202 @@ export function groupTasksByCalendarDate(
   const map = new Map<string, Task[]>();
   for (const task of activeTasks(db)) {
     if (!includeCompleted && task.completed) continue;
-    const date = taskCalendarDate(task);
-    if (!date) continue;
-    const list = map.get(date);
-    if (list) list.push(task);
-    else map.set(date, [task]);
+    const range = taskCalendarRange(task);
+    if (!range) continue;
+    const spanDays = Math.min(
+      MAX_CALENDAR_SPAN_DAYS,
+      Math.max(0, daysBetweenISO(range.start, range.end)),
+    );
+    for (let offset = 0; offset <= spanDays; offset += 1) {
+      const date = offset === 0 ? range.start : addDaysISO(range.start, offset);
+      const list = map.get(date);
+      if (list) list.push(task);
+      else map.set(date, [task]);
+    }
   }
   for (const list of map.values()) {
     list.sort(compareCalendarTasks);
   }
   return map;
+}
+
+export interface CalendarSpanSegment {
+  task: Task;
+  lane: number;
+  startCol: number; // 0..6
+  spanCols: number; // 1..7
+  continuesBefore: boolean;
+  continuesAfter: boolean;
+}
+
+/**
+ * 为 7 天周行计算跨天/全天横幅条的不重叠泳道布局（供月视图每行和周视图顶部全天区复用）。
+ * 调用方可传入已过滤好的跨天任务或全天任务集合。
+ */
+export function buildWeekSpanLanes(
+  tasks: readonly Task[],
+  weekDates: readonly string[],
+): CalendarSpanSegment[] {
+  if (weekDates.length === 0) return [];
+  const weekStart = weekDates[0];
+  const weekEnd = weekDates[weekDates.length - 1];
+  const colCount = weekDates.length;
+
+  interface Candidate {
+    task: Task;
+    startCol: number;
+    endCol: number;
+    continuesBefore: boolean;
+    continuesAfter: boolean;
+  }
+
+  const candidates: Candidate[] = [];
+  for (const task of tasks) {
+    const range = taskCalendarRange(task);
+    if (!range) continue;
+    if (range.end < weekStart || range.start > weekEnd) continue;
+    const clampedStart = range.start < weekStart ? weekStart : range.start;
+    const clampedEnd = range.end > weekEnd ? weekEnd : range.end;
+    const startCol = Math.max(0, Math.min(colCount - 1, daysBetweenISO(weekStart, clampedStart)));
+    const endCol = Math.max(startCol, Math.min(colCount - 1, daysBetweenISO(weekStart, clampedEnd)));
+    candidates.push({
+      task,
+      startCol,
+      endCol,
+      continuesBefore: range.start < weekStart,
+      continuesAfter: range.end > weekEnd,
+    });
+  }
+
+  candidates.sort((a, b) => {
+    if (a.startCol !== b.startCol) return a.startCol - b.startCol;
+    const lenDiff = b.endCol - b.startCol - (a.endCol - a.startCol);
+    if (lenDiff !== 0) return lenDiff;
+    return compareCalendarTasks(a.task, b.task);
+  });
+
+  // laneEnd[lane] 记录该泳道已占用的最大列索引
+  const laneEnds: number[] = [];
+  const segments: CalendarSpanSegment[] = [];
+
+  for (const cand of candidates) {
+    let assignedLane = -1;
+    for (let lane = 0; lane < laneEnds.length; lane += 1) {
+      if (laneEnds[lane] < cand.startCol) {
+        assignedLane = lane;
+        laneEnds[lane] = cand.endCol;
+        break;
+      }
+    }
+    if (assignedLane === -1) {
+      assignedLane = laneEnds.length;
+      laneEnds.push(cand.endCol);
+    }
+    segments.push({
+      task: cand.task,
+      lane: assignedLane,
+      startCol: cand.startCol,
+      spanCols: cand.endCol - cand.startCol + 1,
+      continuesBefore: cand.continuesBefore,
+      continuesAfter: cand.continuesAfter,
+    });
+  }
+
+  return segments;
+}
+
+export interface CalendarTimeBlock {
+  task: Task;
+  startMinutes: number; // 0..1439
+  endMinutes: number;   // > startMinutes, <= 1440
+  column: number;       // 0..totalColumns-1
+  totalColumns: number;
+}
+
+/** 为单日非全天任务计算小时时间块坐标与并排重叠列排布 */
+export function buildDayTimeBlocks(
+  tasks: readonly Task[],
+  dateISO: string,
+): CalendarTimeBlock[] {
+  interface RawBlock {
+    task: Task;
+    startMinutes: number;
+    endMinutes: number;
+  }
+
+  const raw: RawBlock[] = [];
+  for (const task of tasks) {
+    if (isTaskAllDay(task)) continue;
+    const range = taskCalendarRange(task);
+    if (!range || dateISO < range.start || dateISO > range.end) continue;
+
+    let startMin: number;
+    let endMin: number;
+    if (isSpanTask(task)) {
+      const s = isValidHHmm(task.startTime) ? hhmmToMinutes(task.startTime) : 540;
+      const e = isValidHHmm(task.dueTime) ? hhmmToMinutes(task.dueTime) : Math.min(1440, s + 60);
+      startMin = dateISO === range.start ? s : 0;
+      endMin = dateISO === range.end ? e : 1440;
+      if (endMin <= startMin) endMin = Math.min(1440, startMin + 30);
+    } else {
+      if (!isValidHHmm(task.dueTime)) continue;
+      startMin = hhmmToMinutes(task.dueTime);
+      endMin = Math.min(1440, startMin + 30);
+    }
+    raw.push({ task, startMinutes: startMin, endMinutes: Math.max(startMin + 15, endMin) });
+  }
+
+  if (raw.length === 0) return [];
+  raw.sort(
+    (a, b) =>
+      a.startMinutes - b.startMinutes ||
+      b.endMinutes - a.endMinutes ||
+      a.task.order - b.task.order,
+  );
+
+  // 将互相重叠的块分组为 cluster，每组内做贪心分列
+  const result: CalendarTimeBlock[] = [];
+  let cluster: RawBlock[] = [];
+  let clusterMaxEnd = -1;
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return;
+    const colEnds: number[] = [];
+    const placed: { raw: RawBlock; col: number }[] = [];
+    for (const item of cluster) {
+      let col = colEnds.findIndex((end) => end <= item.startMinutes);
+      if (col === -1) {
+        col = colEnds.length;
+        colEnds.push(item.endMinutes);
+      } else {
+        colEnds[col] = item.endMinutes;
+      }
+      placed.push({ raw: item, col });
+    }
+    const totalColumns = Math.max(1, colEnds.length);
+    for (const p of placed) {
+      result.push({
+        task: p.raw.task,
+        startMinutes: p.raw.startMinutes,
+        endMinutes: p.raw.endMinutes,
+        column: p.col,
+        totalColumns,
+      });
+    }
+    cluster = [];
+    clusterMaxEnd = -1;
+  };
+
+  for (const item of raw) {
+    if (cluster.length > 0 && item.startMinutes >= clusterMaxEnd) {
+      flushCluster();
+    }
+    cluster.push(item);
+    clusterMaxEnd = Math.max(clusterMaxEnd, item.endMinutes);
+  }
+  flushCluster();
+
+  return result;
 }
 
 /** 格式化日历周视图顶部日期范围：`2026年12月7日 – 12月13日` / `Dec 7 – 13, 2026` */

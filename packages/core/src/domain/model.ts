@@ -47,6 +47,13 @@ export interface Step {
   deletedAt?: number;
 }
 
+export type TaskReminder =
+  | { kind: "offset"; minutes: number }
+  | { kind: "dayOffset"; days: number; time: string }
+  | { kind: "absolute"; at: number };
+
+export type RecurrenceBasis = "schedule" | "completion";
+
 export type RecurrenceFreq =
   | "daily"
   | "weekly"
@@ -69,6 +76,8 @@ export interface RecurrenceRule {
   totalOccurrences?: number;
   /** 当前实例序号，从 1 开始 */
   occurrenceIndex?: number;
+  /** 重复基准：schedule（按原计划日期，默认）/ completion（按实际完成日期） */
+  basis?: RecurrenceBasis;
 }
 
 export interface Task {
@@ -82,8 +91,18 @@ export interface Task {
   updatedAt: number;
   updatedBy?: string;
   deletedAt?: number;
+  /** 开始日期 YYYY-MM-DD；为空表示日期（点状）模式，非空表示时间段（段状）模式 */
+  startDate?: string;
+  /** 开始时间 HH:mm；仅段状且非全天模式生效 */
+  startTime?: string;
+  /** 截止/结束日期 YYYY-MM-DD */
   dueDate?: string;
+  /** 截止/结束时间 HH:mm；仅非全天模式生效 */
   dueTime?: string;
+  /** 是否全天；缺省时按 !startTime && !dueTime 推导 */
+  isAllDay?: boolean;
+  /** 多提醒规则；同步维护最早触发时间戳到 reminderAt 保证旧客户端兼容 */
+  reminders?: TaskReminder[];
   reminderAt?: number;
   importance: "normal" | "high";
   myDay?: string | null;
@@ -269,13 +288,104 @@ export function isValidDesktopWidgetPinMode(
   return value === "normal" || value === "top" || value === "bottom";
 }
 
-/** PC 桌面小组件显示模式：列表 / 迷你月历 */
-export type DesktopWidgetDisplayMode = "list" | "calendar";
+/** PC 桌面小组件显示模式：列表 / 迷你月历 / 今日时间轴 / 完成统计 / 快速添加 */
+export type DesktopWidgetDisplayMode =
+  | "list"
+  | "calendar"
+  | "timeline"
+  | "stats"
+  | "quickadd";
 
 export function isValidDesktopWidgetDisplayMode(
   value: unknown,
 ): value is DesktopWidgetDisplayMode {
-  return value === "list" || value === "calendar";
+  return (
+    value === "list" ||
+    value === "calendar" ||
+    value === "timeline" ||
+    value === "stats" ||
+    value === "quickadd"
+  );
+}
+
+/** PC 桌面小组件尺寸档位 */
+export type DesktopWidgetSizePreset = "compact" | "standard" | "large" | "custom";
+
+export const DESKTOP_WIDGET_SIZE_PRESETS: Record<
+  Exclude<DesktopWidgetSizePreset, "custom">,
+  { width: number; height: number }
+> = {
+  compact: { width: 280, height: 260 },
+  standard: { width: 320, height: 440 },
+  large: { width: 400, height: 620 },
+};
+
+export function isValidDesktopWidgetSizePreset(
+  value: unknown,
+): value is DesktopWidgetSizePreset {
+  return (
+    value === "compact" ||
+    value === "standard" ||
+    value === "large" ||
+    value === "custom"
+  );
+}
+
+/** 根据窗口尺寸反推尺寸档位；与任一档位误差 ≤ 2px 视为该档位，否则自定义 */
+export function matchDesktopWidgetSizePreset(
+  width: number | undefined,
+  height: number | undefined,
+): DesktopWidgetSizePreset {
+  if (
+    typeof width !== "number" ||
+    typeof height !== "number" ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height)
+  ) {
+    return "custom";
+  }
+  for (const [preset, size] of Object.entries(DESKTOP_WIDGET_SIZE_PRESETS) as [
+    Exclude<DesktopWidgetSizePreset, "custom">,
+    { width: number; height: number },
+  ][]) {
+    if (
+      Math.abs(size.width - width) <= 2 &&
+      Math.abs(size.height - height) <= 2
+    ) {
+      return preset;
+    }
+  }
+  return "custom";
+}
+
+/** PC 桌面小组件主题模式：跟随应用 / 浅色 / 深色 / 夜间自动（19:00–07:00 深色） */
+export type DesktopWidgetThemeMode = "follow" | "light" | "dark" | "night";
+
+export function isValidDesktopWidgetThemeMode(
+  value: unknown,
+): value is DesktopWidgetThemeMode {
+  return (
+    value === "follow" ||
+    value === "light" ||
+    value === "dark" ||
+    value === "night"
+  );
+}
+
+export type ResolvedTheme = "light" | "dark";
+
+/** 解析小组件最终主题；night 模式下 19:00–07:00 使用深色 */
+export function resolveDesktopWidgetTheme(
+  themeMode: DesktopWidgetThemeMode,
+  appTheme: ResolvedTheme,
+  now: Date = new Date(),
+): ResolvedTheme {
+  if (themeMode === "light" || themeMode === "dark") return themeMode;
+  if (themeMode === "night") {
+    const hour = now.getHours();
+    return hour >= 19 || hour < 7 ? "dark" : "light";
+  }
+  return appTheme;
 }
 
 /** PC 桌面小组件本地配置（仅本地保存，不跨设备同步） */
@@ -283,9 +393,17 @@ export interface DesktopWidgetSettings {
   enabled: boolean;
   /** `smart:myday` | `smart:tomorrow` | `smart:important` | `smart:planned` | `list:<id>` */
   viewKey: string;
-  /** 显示模式：list（清单列表）| calendar（迷你月历） */
+  /** 显示模式：list / calendar / timeline / stats / quickadd */
   displayMode: DesktopWidgetDisplayMode;
   pinMode: DesktopWidgetPinMode;
+  /** 尺寸档位；手动缩放后为 custom */
+  sizePreset: DesktopWidgetSizePreset;
+  /** 组件独立主题 */
+  themeMode: DesktopWidgetThemeMode;
+  /** 是否显示底部「已完成」折叠区 */
+  showCompleted: boolean;
+  /** 鼠标穿透（壁纸模式），需从托盘菜单关闭 */
+  clickThrough: boolean;
   locked: boolean;
   /** 窗口背景不透明度：0.0（全透明融壁纸） - 1.0 */
   opacity: number;
@@ -300,6 +418,10 @@ export const DEFAULT_DESKTOP_WIDGET_SETTINGS: DesktopWidgetSettings = {
   viewKey: "smart:myday",
   displayMode: "list",
   pinMode: "normal",
+  sizePreset: "standard",
+  themeMode: "follow",
+  showCompleted: true,
+  clickThrough: false,
   locked: false,
   opacity: 0.85,
   width: 320,
@@ -327,6 +449,22 @@ export function normalizeDesktopWidgetSettings(
     typeof raw?.y === "number" && Number.isFinite(raw.y)
       ? Math.round(raw.y)
       : undefined;
+  const width = Math.round(
+    clampFinite(
+      raw?.width,
+      240,
+      800,
+      DEFAULT_DESKTOP_WIDGET_SETTINGS.width ?? 320,
+    ),
+  );
+  const height = Math.round(
+    clampFinite(
+      raw?.height,
+      120,
+      1000,
+      DEFAULT_DESKTOP_WIDGET_SETTINGS.height ?? 440,
+    ),
+  );
   return {
     enabled:
       typeof raw?.enabled === "boolean"
@@ -343,6 +481,20 @@ export function normalizeDesktopWidgetSettings(
     pinMode: isValidDesktopWidgetPinMode(raw?.pinMode)
       ? raw.pinMode
       : DEFAULT_DESKTOP_WIDGET_SETTINGS.pinMode,
+    sizePreset: isValidDesktopWidgetSizePreset(raw?.sizePreset)
+      ? raw.sizePreset
+      : matchDesktopWidgetSizePreset(width, height),
+    themeMode: isValidDesktopWidgetThemeMode(raw?.themeMode)
+      ? raw.themeMode
+      : DEFAULT_DESKTOP_WIDGET_SETTINGS.themeMode,
+    showCompleted:
+      typeof raw?.showCompleted === "boolean"
+        ? raw.showCompleted
+        : DEFAULT_DESKTOP_WIDGET_SETTINGS.showCompleted,
+    clickThrough:
+      typeof raw?.clickThrough === "boolean"
+        ? raw.clickThrough
+        : DEFAULT_DESKTOP_WIDGET_SETTINGS.clickThrough,
     locked:
       typeof raw?.locked === "boolean"
         ? raw.locked
@@ -357,22 +509,8 @@ export function normalizeDesktopWidgetSettings(
     ),
     x,
     y,
-    width: Math.round(
-      clampFinite(
-        raw?.width,
-        260,
-        800,
-        DEFAULT_DESKTOP_WIDGET_SETTINGS.width ?? 320,
-      ),
-    ),
-    height: Math.round(
-      clampFinite(
-        raw?.height,
-        260,
-        1000,
-        DEFAULT_DESKTOP_WIDGET_SETTINGS.height ?? 440,
-      ),
-    ),
+    width,
+    height,
   };
 }
 
@@ -666,8 +804,12 @@ export function createTask(
     createdAt: now,
     updatedAt: now,
     updatedBy: deviceId,
+    startDate: input.startDate,
+    startTime: input.startTime,
     dueDate: input.dueDate,
     dueTime: input.dueTime,
+    isAllDay: input.isAllDay,
+    reminders: input.reminders,
     reminderAt: input.reminderAt,
     importance: input.importance ?? "normal",
     myDay: input.myDay ?? null,

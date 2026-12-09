@@ -19,9 +19,10 @@ import {
   Trash2,
 } from "lucide-react-native";
 import {
-  dueDateLabel,
-  isOverdue,
+  formatSpanProgressLabel,
+  formatTaskScheduleLabel,
   isTaskInMyDay,
+  isTaskOverdueOnDate,
   todayISO,
   tomorrowISO,
   type Task,
@@ -85,12 +86,16 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     [task.attachments],
   );
   const dueText = useMemo(
-    () => dueDateLabel(task.dueDate, locale),
-    [task.dueDate, locale],
+    () => formatTaskScheduleLabel(task, locale, today),
+    [task, locale, today],
+  );
+  const spanProgress = useMemo(
+    () => (!task.completed ? formatSpanProgressLabel(task, today, locale) : null),
+    [task, today, locale],
   );
   const pastDue = useMemo(
-    () => isOverdue(task.dueDate, task.dueTime),
-    [task.dueDate, task.dueTime],
+    () => isTaskOverdueOnDate(task, today),
+    [task, today],
   );
   const overdue = !task.completed && pastDue;
   const recurringOverdue = overdue && Boolean(task.recurrence);
@@ -263,7 +268,9 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
       node: (
         <View style={styles.metaChip}>
           <Calendar size={12} color={dueColor} />
-          <Text style={[styles.metaText, { color: dueColor }]}>{dueText}</Text>
+          <Text style={[styles.metaText, { color: dueColor }]}>
+            {spanProgress ? `${dueText} · ${spanProgress}` : dueText}
+          </Text>
           {task.recurrence ? <Repeat size={11.5} color={dueColor} /> : null}
         </View>
       ),

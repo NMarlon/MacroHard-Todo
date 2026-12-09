@@ -15,6 +15,7 @@ import {
 } from "lucide-react-native";
 import {
   type MessageKey,
+  type RecurrenceBasis,
   type RecurrenceFreq,
   type RecurrenceRule,
 } from "@macrohard-todo/core";
@@ -90,6 +91,7 @@ export function RepeatPickerSheet({
   const [freq, setFreq] = useState<RecurrenceFreq>("weekly");
   const [interval, setInterval] = useState(1);
   const [weekdays, setWeekdays] = useState<number[]>([new Date().getDay()]);
+  const [basis, setBasis] = useState<RecurrenceBasis>("schedule");
 
   const freqOptions = useMemo<WheelOption<RecurrenceFreq>[]>(
     () => [
@@ -130,6 +132,7 @@ export function RepeatPickerSheet({
         ? value.byWeekday
         : [new Date().getDay()],
     );
+    setBasis(value?.basis ?? "schedule");
   }, [visible, value]);
 
   const toggleWeekday = (day: number) => {
@@ -144,6 +147,7 @@ export function RepeatPickerSheet({
     const next: RecurrenceRule = {
       freq,
       interval: Math.max(1, interval),
+      basis,
       ...(freq === "weekly" && weekdays.length > 0
         ? { byWeekday: weekdays }
         : {}),
@@ -221,7 +225,7 @@ export function RepeatPickerSheet({
                     pressed && { backgroundColor: palette.bgGrouped },
                   ]}
                   onPress={() => {
-                    onConfirm(p.rule);
+                    onConfirm({ ...p.rule, basis });
                     onClose();
                   }}
                 >
@@ -339,6 +343,47 @@ export function RepeatPickerSheet({
               })}
             </View>
           ) : null}
+          <View style={styles.basisSection}>
+            <Text style={[styles.basisLabel, { color: palette.textSecondary }]}>
+              {t("repeat.basis")}
+            </Text>
+            <View style={[styles.basisTabs, { backgroundColor: palette.bgGrouped }]}>
+              <Pressable
+                style={[
+                  styles.basisTab,
+                  basis === "schedule" && { backgroundColor: palette.card },
+                ]}
+                onPress={() => setBasis("schedule")}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: basis === "schedule" ? "600" : "400",
+                    color: basis === "schedule" ? palette.text : palette.textSecondary,
+                  }}
+                >
+                  {t("repeat.basisSchedule")}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.basisTab,
+                  basis === "completion" && { backgroundColor: palette.card },
+                ]}
+                onPress={() => setBasis("completion")}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: basis === "completion" ? "600" : "400",
+                    color: basis === "completion" ? palette.text : palette.textSecondary,
+                  }}
+                >
+                  {t("repeat.basisCompletion")}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
         </>
       )}
     </BottomSheetOverlay>
@@ -407,5 +452,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+  },
+  basisSection: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    gap: 12,
+  },
+  basisLabel: {
+    fontSize: 14,
+  },
+  basisTabs: {
+    flexDirection: "row",
+    borderRadius: 8,
+    padding: 2,
+    gap: 2,
+  },
+  basisTab: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
   },
 });

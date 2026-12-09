@@ -39,6 +39,7 @@ export {
   MoreVertical as MoreVerticalIcon,
   Menu as MenuIcon,
   Trash2 as TrashIcon,
+  Tag as TagIcon,
   Paperclip as AttachIcon,
   Bell as BellIcon,
   Bot as BotIcon,
@@ -70,6 +71,9 @@ export {
   Lock as LockIcon,
   Unlock as UnlockIcon,
   SlidersHorizontal as SlidersIcon,
+  BarChart3 as StatsIcon,
+  Zap as QuickAddIcon,
+  SunMoon as ThemeIcon,
 } from "lucide-react";
 
 export function StarFilledIcon(props: LucideProps) {

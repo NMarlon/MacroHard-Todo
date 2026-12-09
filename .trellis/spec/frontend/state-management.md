@@ -55,7 +55,8 @@ const commit = (fn: (db: DB) => DB, immediate = false) => {
 - Groups follow the same entity rules as lists. `deleteGroup` tombstones the group and clears `groupId` on its lists **in the same commit** so other devices never lose the lists.
 - `reorganizeLists(entries)` is the single entry point for sidebar drag-and-drop: it assigns sequential `order` values and `groupId` across the flattened section order in one commit.
 - `reorderGroups(orderedIds)` is the single entry point for group reordering: it assigns sequential `order` values with `touch` in one commit, ignores unknown ids, and leaves unlisted groups untouched. Desktop dnd-kit and mobile long-press drag both call it.
-- Repeated tasks: on completion, `buildNextTask` creates the next instance; duplicates are deduped by `occurrenceKey` in `merge.ts`.
+- Repeated tasks: on completion, `buildNextTask` creates the next instance; duplicates are deduped by `occurrenceKey` in `merge.ts`. Span tasks (`startDate` present) preserve exact day duration (`dueDate - startDate`) and support `recurrence.basis: "schedule" | "completion"`.
+- Unified Point & Span scheduling (`packages/core/src/domain/schedule.ts`): `startDate` absent = Date (point) mode (reminders anchored to `dueDate`), `startDate` present = Time-block (span) mode (reminders anchored to `startDate`). All-day tasks use pure `YYYY-MM-DD` strings to avoid timezone drift; multi-reminders live in `reminders[]` while `reminderAt` is kept synchronized to the earliest pending timestamp for legacy compatibility.
 - `replaceDb` is reserved for sync/import/restore; it persists immediately.
 
 ---

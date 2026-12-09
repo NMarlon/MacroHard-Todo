@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "./Modal";
 import { DateTimePicker } from "../ui/DateTimePicker";
-import { dayLabel, getWeekdayNames, type MessageKey, type RecurrenceRule } from "@macrohard-todo/core";
+import {
+  dayLabel,
+  getWeekdayNames,
+  type MessageKey,
+  type RecurrenceBasis,
+  type RecurrenceRule,
+} from "@macrohard-todo/core";
 import { useI18n } from "../../hooks/useI18n";
 import { CalendarIcon, ChevronDownIcon, CloseIcon } from "../ui/icons";
 
@@ -38,6 +44,7 @@ export function RepeatDialog({
     rule?.byWeekday?.length ? rule.byWeekday : [fallbackDay],
   );
   const [endDate, setEndDate] = useState<string | undefined>(rule?.endDate);
+  const [basis, setBasis] = useState<RecurrenceBasis>(rule?.basis ?? "schedule");
   const [unitOpen, setUnitOpen] = useState(false);
   const [unitRect, setUnitRect] = useState<DOMRect | null>(null);
   const [endPicker, setEndPicker] = useState(false);
@@ -106,6 +113,7 @@ export function RepeatDialog({
       endDate,
       totalOccurrences: rule?.totalOccurrences,
       occurrenceIndex: rule?.occurrenceIndex,
+      basis,
     });
   };
 
@@ -171,6 +179,30 @@ export function RepeatDialog({
               ))}
             </div>
           ) : null}
+
+          <div className="repeat-basis-row">
+            <span className="repeat-basis-label">{t("repeat.basis")}</span>
+            <div className="repeat-basis-seg" role="radiogroup">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={basis === "schedule"}
+                className={`repeat-basis-btn ${basis === "schedule" ? "active" : ""}`}
+                onClick={() => setBasis("schedule")}
+              >
+                {t("repeat.basisSchedule")}
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={basis === "completion"}
+                className={`repeat-basis-btn ${basis === "completion" ? "active" : ""}`}
+                onClick={() => setBasis("completion")}
+              >
+                {t("repeat.basisCompletion")}
+              </button>
+            </div>
+          </div>
 
           <div className="detail-picker-wrap">
             <button
