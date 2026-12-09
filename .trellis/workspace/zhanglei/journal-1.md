@@ -698,3 +698,37 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 真机/模拟器手动回归：375/430 宽度、浅色/深色、月视图溢出与周视图滚动
+
+
+## Session 26: 移动端沉浸式日历：单行头部与下钻
+<!-- trellis-session: v=2 fp=4108baaf734cbfa1 -->
+
+**Date**: 2026-12-09
+**Task**: 移动端沉浸式日历：单行头部与下钻
+**Branch**: `master`
+
+### Summary
+
+将移动端日历改为沉浸式：单行头部（返回/周期/月周/加号）、月视图点日期下钻周视图（今天滚当前时间，其他 08:00）、周视图点击空白小时格新建并预填时间、移除底部快捷添加栏与月视图当日列表，月网格按可用高度均分。
+
+### Main Changes
+
+- QuickAddBar 支持 defaultDueTime 与 hideClosedBar；CalendarPanel 单行头部、下钻、空白格新建、月选择器今天；屏幕层隐藏标准头部
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `bf889e7` | feat(mobile): make calendar immersive with drill-down and top add |
+
+### Testing
+
+- [OK] npm run verify 通过（含 mobile:typecheck、tsc、Vitest、desktop build、Rust 单测）
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- MuMu 真机回归沉浸式头部、下钻、空白格新建与返回
