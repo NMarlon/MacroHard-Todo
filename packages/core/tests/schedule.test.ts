@@ -23,6 +23,7 @@ import {
   isTaskInMyDay,
   isTaskOverdueOnDate,
   isRecurringOverdueOnDate,
+  isEventTask,
   nextDateForTask,
   normalizeDb,
   normalizeTaskSchedule,
@@ -542,6 +543,26 @@ describe("cross-day My Day inclusion, progress, Planned buckets & Calendar layou
     expect(db.tasks[0].startDate).toBeUndefined();
     expect(db.tasks[0].startTime).toBeUndefined();
     expect(db.tasks[0].reminders).toEqual([{ kind: "offset", minutes: -15 }]);
+  });
+});
+
+describe("event semantics", () => {
+  it("treats events as never overdue and exposes isEventTask", () => {
+    const event = makeTask({
+      kind: "event",
+      dueDate: "2026-09-06",
+      dueTime: "09:00",
+    });
+    expect(isEventTask(event)).toBe(true);
+    expect(isEventTask(makeTask())).toBe(false);
+    expect(isTaskOverdueOnDate(event, "2026-09-07", "10:00")).toBe(false);
+    expect(
+      isRecurringOverdueOnDate(
+        { ...event, recurrence: { freq: "daily", interval: 1 } },
+        "2026-09-07",
+        "10:00",
+      ),
+    ).toBe(false);
   });
 });
 

@@ -586,6 +586,10 @@ export const zhCN = {
   "quickAdd.enterHint": "Enter 添加",
 
   "task.repeating": "重复任务",
+  "task.kind": "类型",
+  "task.kind.todo": "待办",
+  "task.kind.event": "日程",
+  "task.eventHint": "日程不参与完成与逾期",
   "task.attachmentsTooltip": "{count} 个附件",
   "task.hasNotes": "包含备注",
   "task.dragReorder": "拖动排序",

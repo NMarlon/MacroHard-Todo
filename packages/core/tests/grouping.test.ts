@@ -13,10 +13,12 @@ import { addDaysISO, isoToDate, todayISO } from "@macrohard-todo/core";
 import {
   completedTasksForView,
   defaultCollapsedSections,
+  myDaySuggestions,
   plannedBucketKey,
   plannedRangeTitle,
   searchTasks,
   sectionsForView,
+  smartCounts,
   tasksForView,
   type View,
 } from "@macrohard-todo/core";
@@ -421,5 +423,30 @@ describe("completedTasksForView", () => {
     expect(completedTasksForView(db, planned)).toEqual([]);
     expect(completedTasksForView(db, allView)).toEqual([]);
     expect(completedTasksForView(db, completedView)).toEqual([]);
+  });
+});
+
+describe("event semantics", () => {
+  it("keeps events out of overdue buckets, completed lists, counts, and suggestions", () => {
+    const event = createTask("dev", {
+      listId: DEFAULT_LIST_ID,
+      title: "会议",
+      kind: "event",
+      dueDate: "2026-09-01",
+    });
+    const db: DB = { ...createDB("dev"), tasks: [event] };
+
+    // 过去日程不归逾期
+    expect(
+      plannedBucketKey(event, "2026-09-02", "2026-09-03", "2026-09-07"),
+    ).toBe("today");
+    expect(
+      sectionsForView(db, { type: "smart", id: "planned" }, [event]),
+    ).toEqual([]);
+    expect(
+      completedTasksForView(db, { type: "list", id: DEFAULT_LIST_ID }),
+    ).toEqual([]);
+    expect(smartCounts(db).completed).toBe(0);
+    expect(myDaySuggestions(db).map((t) => t.id)).not.toContain(event.id);
   });
 });

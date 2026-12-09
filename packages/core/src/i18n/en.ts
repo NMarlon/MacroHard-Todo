@@ -588,6 +588,10 @@ export const en: MessageDictionary = {
   "quickAdd.enterHint": "Enter to add",
 
   "task.repeating": "Repeating task",
+  "task.kind": "Type",
+  "task.kind.todo": "To-do",
+  "task.kind.event": "Event",
+  "task.eventHint": "Events are time-bound and do not complete or become overdue",
   "task.attachmentsTooltip": "{count} attachment(s)",
   "task.hasNotes": "Has notes",
   "task.dragReorder": "Drag to reorder",

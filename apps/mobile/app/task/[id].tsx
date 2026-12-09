@@ -54,6 +54,7 @@ import {
   isTaskInMyDay,
   isTaskInTomorrow,
   isTaskOverdueOnDate,
+  isEventTask,
   listById,
   myDayOptionsFromSettings,
   nextOccurrenceOnOrAfter,
@@ -174,6 +175,7 @@ export default function TaskDetailScreen() {
     db.settings.showDueTodayInMyDay ?? true,
   );
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const isEvent = isEventTask(task);
   const isSpan = isSpanTask(task);
   const allDay = isTaskAllDay(task);
   const scheduleSummary = formatTaskScheduleLabel(task, locale, today);
@@ -402,21 +404,27 @@ export default function TaskDetailScreen() {
       >
         {/* 标题行 */}
         <View style={styles.titleRow}>
-          <Pressable
-            style={[
-              styles.checkCircle,
-              {
-                borderColor: task.completed ? palette.accent : palette.textMuted,
-                backgroundColor: task.completed ? palette.accent : "transparent",
-              },
-            ]}
-            onPress={() => toggleComplete(task.id)}
-            hitSlop={10}
-          >
-            {task.completed ? (
-              <Check size={15} color="#ffffff" strokeWidth={3} />
-            ) : null}
-          </Pressable>
+          {isEvent ? (
+            <View style={styles.eventIcon}>
+              <Calendar size={20} color={palette.textMuted} />
+            </View>
+          ) : (
+            <Pressable
+              style={[
+                styles.checkCircle,
+                {
+                  borderColor: task.completed ? palette.accent : palette.textMuted,
+                  backgroundColor: task.completed ? palette.accent : "transparent",
+                },
+              ]}
+              onPress={() => toggleComplete(task.id)}
+              hitSlop={10}
+            >
+              {task.completed ? (
+                <Check size={15} color="#ffffff" strokeWidth={3} />
+              ) : null}
+            </Pressable>
+          )}
 
           <TextInput
             value={task.title}
@@ -429,17 +437,19 @@ export default function TaskDetailScreen() {
             ]}
           />
 
-          <Pressable onPress={() => toggleImportance(task.id)} hitSlop={10}>
-            <Star
-              size={22}
-              color={
-                task.importance === "high" ? palette.accent : palette.textMuted
-              }
-              fill={
-                task.importance === "high" ? palette.accent : "transparent"
-              }
-            />
-          </Pressable>
+          {!isEvent ? (
+            <Pressable onPress={() => toggleImportance(task.id)} hitSlop={10}>
+              <Star
+                size={22}
+                color={
+                  task.importance === "high" ? palette.accent : palette.textMuted
+                }
+                fill={
+                  task.importance === "high" ? palette.accent : "transparent"
+                }
+              />
+            </Pressable>
+          ) : null}
         </View>
 
         {/* 步骤列表（支持勾选、拖拽调序、提升为任务、删除） */}
@@ -712,7 +722,60 @@ export default function TaskDetailScreen() {
           ) : null}
         </Pressable>
 
+        {/* 类型切换 */}
+        <View style={[styles.attrRow, { borderBottomColor: palette.border }]}>
+          <Calendar size={20} color={palette.textSecondary} />
+          <View style={styles.kindSwitch}>
+            <Pressable
+              style={[
+                styles.kindTab,
+                !isEvent && { backgroundColor: palette.card },
+              ]}
+              onPress={() => updateTask(task.id, { kind: "todo" })}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: !isEvent }}
+              accessibilityLabel={t("task.kind.todo")}
+            >
+              <Text
+                style={[
+                  styles.kindTabText,
+                  { color: !isEvent ? palette.text : palette.textSecondary },
+                ]}
+              >
+                {t("task.kind.todo")}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.kindTab,
+                isEvent && { backgroundColor: palette.card },
+              ]}
+              onPress={() =>
+                updateTask(task.id, {
+                  kind: "event",
+                  completed: false,
+                  completedAt: undefined,
+                  recurrence: undefined,
+                })
+              }
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isEvent }}
+              accessibilityLabel={t("task.kind.event")}
+            >
+              <Text
+                style={[
+                  styles.kindTabText,
+                  { color: isEvent ? palette.text : palette.textSecondary },
+                ]}
+              >
+                {t("task.kind.event")}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
         {/* 重复 */}
+        {!isEvent ? (
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
           onPress={() => setRepeatSheetOpen(true)}
@@ -744,6 +807,7 @@ export default function TaskDetailScreen() {
             </Pressable>
           ) : null}
         </Pressable>
+        ) : null}
 
         {/* 逾期定期任务提示卡 */}
         {jumpTarget ? (
@@ -1085,6 +1149,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  eventIcon: {
+    width: 26,
+    height: 26,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   titleInput: {
     flex: 1,
     fontSize: 20,
@@ -1125,6 +1195,23 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  kindSwitch: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    padding: 2,
+    borderRadius: 8,
+    backgroundColor: "rgba(128,128,128,0.12)",
+  },
+  kindTab: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 6,
+  },
+  kindTabText: {
+    fontSize: 13,
+    fontWeight: "600",
   },
   modeSwitchWrap: {
     paddingTop: 12,

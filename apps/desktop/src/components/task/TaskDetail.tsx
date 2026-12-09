@@ -48,6 +48,7 @@ import {
   isTaskAllDay,
   isTaskInMyDay,
   isTaskInTomorrow,
+  isEventTask,
   isTaskOverdueOnDate,
   myDayOptionsFromSettings,
   normalizeTaskSchedule,
@@ -386,6 +387,7 @@ export function TaskDetail() {
   const isSpan = isSpanTask(task);
   const allDay = isTaskAllDay(task);
   const scheduleOverdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const isEvent = isEventTask(task);
   const spanProgress = !task.completed
     ? formatSpanProgressLabel(task, today, locale)
     : null;
@@ -514,13 +516,19 @@ export function TaskDetail() {
       <div className="detail-scroll">
         <div className="detail-card detail-title-card">
           <div className="detail-title-row">
-            <button
-              className={`detail-checkbox ${task.completed ? "checked" : ""}`}
-              onClick={() => toggleComplete(task.id)}
-              aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
-            >
-              <CheckIcon />
-            </button>
+            {isEvent ? (
+              <span className="detail-event-icon" aria-hidden>
+                <CalendarIcon />
+              </span>
+            ) : (
+              <button
+                className={`detail-checkbox ${task.completed ? "checked" : ""}`}
+                onClick={() => toggleComplete(task.id)}
+                aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
+              >
+                <CheckIcon />
+              </button>
+            )}
             <textarea
               ref={titleRef}
               className={`detail-title ${task.completed ? "completed" : ""}`}
@@ -534,20 +542,22 @@ export function TaskDetail() {
                 }
               }}
             />
-            <button
-              className={`icon-btn detail-star ${
-                task.importance === "high" ? "on" : ""
-              }`}
-              onClick={() => toggleImportance(task.id)}
-              title={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
-              aria-label={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
-            >
-              {task.importance === "high" ? (
-                <StarFilledIcon />
-              ) : (
-                <StarOutlineIcon />
-              )}
-            </button>
+            {!isEvent ? (
+              <button
+                className={`icon-btn detail-star ${
+                  task.importance === "high" ? "on" : ""
+                }`}
+                onClick={() => toggleImportance(task.id)}
+                title={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
+                aria-label={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
+              >
+                {task.importance === "high" ? (
+                  <StarFilledIcon />
+                ) : (
+                  <StarOutlineIcon />
+                )}
+              </button>
+            ) : null}
           </div>
 
           <div className="steps-list">
@@ -1532,6 +1542,44 @@ export function TaskDetail() {
           )}
 
           <div className="detail-row-wrap">
+            <div className="detail-row detail-kind-row">
+              <span className="row-icon">
+                <CalendarIcon />
+              </span>
+              <div
+                className="detail-kind-switch"
+                role="tablist"
+                aria-label={t("task.kind")}
+              >
+                <button
+                  role="tab"
+                  aria-selected={!isEvent}
+                  className={!isEvent ? "active" : ""}
+                  onClick={() => updateTask(task.id, { kind: "todo" })}
+                >
+                  {t("task.kind.todo")}
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={isEvent}
+                  className={isEvent ? "active" : ""}
+                  onClick={() =>
+                    updateTask(task.id, {
+                      kind: "event",
+                      completed: false,
+                      completedAt: undefined,
+                      recurrence: undefined,
+                    })
+                  }
+                >
+                  {t("task.kind.event")}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {!isEvent ? (
+          <div className="detail-row-wrap">
             <button
               className="detail-row"
               onClick={() => {
@@ -1640,6 +1688,7 @@ export function TaskDetail() {
               </div>
             ) : null}
           </div>
+          ) : null}
 
         </div>
 
@@ -1784,7 +1833,7 @@ export function TaskDetail() {
       <div className="detail-footer">
         <span className="detail-footer-spacer" aria-hidden />
         <span className="detail-footer-meta">
-          {task.completedAt
+          {!isEvent && task.completedAt
             ? t("date.completedAt", { date: createdAtLabel(task.completedAt, locale) })
             : t("date.createdOn", { date: createdAtLabel(task.createdAt, locale) })}
         </span>

@@ -538,3 +538,41 @@ describe("step mutations", () => {
     expectPreserved(db, removed.db);
   });
 });
+
+describe("event semantics", () => {
+  it("creates events, ignores completion, and allows switching kind", () => {
+    const db = seedDb();
+    const created = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "会议",
+        kind: "event",
+        dueDate: "2026-12-09",
+      },
+      AGENT_ID,
+    );
+    expect(created.result.kind).toBe("event");
+
+    const completed = completeTask(created.db, created.result.id, true, AGENT_ID);
+    expect(completed.result.completed).toBe(false);
+
+    const updated = updateTask(
+      created.db,
+      created.result.id,
+      { kind: "todo" },
+      AGENT_ID,
+    );
+    expect(updated.result.kind).toBe("todo");
+
+    expectCode(
+      () =>
+        createTask(
+          created.db,
+          { listId: DEFAULT_LIST_ID, title: "x", kind: "bad" as never },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+  });
+});

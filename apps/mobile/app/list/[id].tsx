@@ -1010,6 +1010,7 @@ export default function TaskListScreen() {
         addBarBg={addBarBg}
         defaultDueDate={isCalendar ? calendarDate : undefined}
         defaultDueTime={isCalendar ? calendarAddTime : undefined}
+        defaultKind={isCalendar ? "event" : "todo"}
         hideClosedBar={isCalendar}
         onOpenChange={handleQuickOpenChange}
       />

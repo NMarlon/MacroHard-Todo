@@ -1847,6 +1847,16 @@ select {
   opacity: 0.4;
 }
 
+.task-event-icon {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
 .drag-handle {
   position: absolute;
   left: -14px;
@@ -2323,6 +2333,46 @@ select {
 }
 .detail-checkbox:hover {
   border-color: var(--theme-accent, var(--accent));
+}
+
+.detail-event-icon {
+  width: 22px;
+  height: 22px;
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  flex: 0 0 auto;
+}
+
+.detail-kind-row {
+  cursor: default;
+}
+
+.detail-kind-switch {
+  display: flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--selected);
+}
+
+.detail-kind-switch button {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.detail-kind-switch button.active {
+  background: var(--task-card-bg);
+  color: var(--text);
+  box-shadow: var(--task-card-shadow);
 }
 .detail-checkbox svg {
   opacity: 0;
@@ -7253,6 +7303,26 @@ html[data-window="widget"] #root {
   box-shadow:
     inset 0 -2px 0 0 var(--recurring-overdue-bar),
     0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* 日程：时间驱动，使用中性色，不使用逾期红 */
+.cal-pill.event,
+.cal-span-bar.event,
+.cal-time-block.event {
+  background: rgba(128, 128, 128, 0.08);
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+.cal-pill.event .cal-pill-time,
+.cal-time-block.event .cal-time-block-meta {
+  color: var(--text-tertiary);
+}
+
+.cal-pill.event-past,
+.cal-span-bar.event-past,
+.cal-time-block.event-past {
+  opacity: 0.62;
 }
 
 :root[data-theme="dark"] .cal-pill.overdue,

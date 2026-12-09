@@ -58,6 +58,7 @@ import {
   getChineseDayBadge,
   getChineseDaySubLabel,
   groupTasksByCalendarDate,
+  isEventTask,
   isSpanTask,
   isTaskAllDay,
   isTaskOverdueOnDate,
@@ -804,25 +805,30 @@ function TaskChip({
   const { t } = useI18n();
   const time = chipTime(task);
   const overdue = isTaskOverdueOnDate(task, today);
+  const isEvent = isEventTask(task);
   const textColor = isSelected
     ? task.completed
       ? "rgba(255,255,255,0.65)"
       : "#ffffff"
     : task.completed
       ? palette.textMuted
-      : overdue
-        ? palette.danger
-        : accentColor;
+      : isEvent
+        ? palette.textSecondary
+        : overdue
+          ? palette.danger
+          : accentColor;
   const backgroundColor = isSelected
     ? "rgba(255,255,255,0.16)"
     : task.completed
       ? "rgba(128,128,128,0.10)"
-      : overdue
-        ? "rgba(209,52,56,0.16)"
-        : alpha(accentColor, CHIP_BG_ALPHA);
+      : isEvent
+        ? "rgba(128,128,128,0.08)"
+        : overdue
+          ? "rgba(209,52,56,0.16)"
+          : alpha(accentColor, CHIP_BG_ALPHA);
   const borderColor = isSelected
     ? "rgba(255,255,255,0.32)"
-    : task.completed
+    : task.completed || isEvent
       ? palette.border
       : overdue
         ? "rgba(209,52,56,0.55)"
@@ -854,7 +860,7 @@ function TaskChip({
       >
         {task.title}
       </Text>
-      {task.recurrence ? (
+      {task.recurrence && !isEvent ? (
         <Repeat
           size={9}
           strokeWidth={2.2}
@@ -885,17 +891,22 @@ function AllDayBar({
   const { t } = useI18n();
   const { task } = segment;
   const overdue = isTaskOverdueOnDate(task, today);
+  const isEvent = isEventTask(task);
   const textColor = task.completed
     ? palette.textMuted
-    : overdue
-      ? palette.danger
-      : accentColor;
+    : isEvent
+      ? palette.textSecondary
+      : overdue
+        ? palette.danger
+        : accentColor;
   const backgroundColor = task.completed
     ? "rgba(128,128,128,0.10)"
-    : overdue
-      ? "rgba(209,52,56,0.16)"
-      : alpha(accentColor, CHIP_BG_ALPHA);
-  const borderColor = task.completed
+    : isEvent
+      ? "rgba(128,128,128,0.08)"
+      : overdue
+        ? "rgba(209,52,56,0.16)"
+        : alpha(accentColor, CHIP_BG_ALPHA);
+  const borderColor = task.completed || isEvent
     ? palette.border
     : overdue
       ? "rgba(209,52,56,0.55)"
@@ -930,7 +941,7 @@ function AllDayBar({
       >
         {task.title}
       </Text>
-      {task.recurrence ? (
+      {task.recurrence && !isEvent ? (
         <Repeat
           size={9}
           strokeWidth={2.2}
@@ -961,17 +972,22 @@ function TimeBlock({
   const { t } = useI18n();
   const { task } = block;
   const overdue = isTaskOverdueOnDate(task, today);
+  const isEvent = isEventTask(task);
   const textColor = task.completed
     ? palette.textMuted
-    : overdue
-      ? palette.danger
-      : accentColor;
+    : isEvent
+      ? palette.textSecondary
+      : overdue
+        ? palette.danger
+        : accentColor;
   const backgroundColor = task.completed
     ? "rgba(128,128,128,0.10)"
-    : overdue
-      ? "rgba(209,52,56,0.16)"
-      : alpha(accentColor, CHIP_BG_ALPHA);
-  const borderColor = task.completed
+    : isEvent
+      ? "rgba(128,128,128,0.08)"
+      : overdue
+        ? "rgba(209,52,56,0.16)"
+        : alpha(accentColor, CHIP_BG_ALPHA);
+  const borderColor = task.completed || isEvent
     ? palette.border
     : overdue
       ? "rgba(209,52,56,0.55)"
@@ -1004,29 +1020,31 @@ function TimeBlock({
       accessibilityLabel={`${timeRange} ${task.title}`}
     >
       <View style={styles.timeBlockHead}>
-        <Pressable
-          style={[
-            styles.blockCheck,
-            {
-              borderColor: task.completed ? accentColor : textColor,
-              backgroundColor: task.completed ? accentColor : "transparent",
-            },
-          ]}
-          onPress={(event) => {
-            event.stopPropagation();
-            onToggleComplete(task.id);
-          }}
-          hitSlop={6}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: task.completed }}
-          accessibilityLabel={
-            task.completed ? t("task.uncomplete") : t("task.complete")
-          }
-        >
-          {task.completed ? (
-            <Text style={styles.blockCheckMark}>✓</Text>
-          ) : null}
-        </Pressable>
+        {!isEvent ? (
+          <Pressable
+            style={[
+              styles.blockCheck,
+              {
+                borderColor: task.completed ? accentColor : textColor,
+                backgroundColor: task.completed ? accentColor : "transparent",
+              },
+            ]}
+            onPress={(event) => {
+              event.stopPropagation();
+              onToggleComplete(task.id);
+            }}
+            hitSlop={6}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: task.completed }}
+            accessibilityLabel={
+              task.completed ? t("task.uncomplete") : t("task.complete")
+            }
+          >
+            {task.completed ? (
+              <Text style={styles.blockCheckMark}>✓</Text>
+            ) : null}
+          </Pressable>
+        ) : null}
         <Text
           numberOfLines={1}
           style={[
@@ -1037,7 +1055,7 @@ function TimeBlock({
         >
           {task.title}
         </Text>
-        {task.recurrence ? (
+        {task.recurrence && !isEvent ? (
           <Repeat
             size={9}
             strokeWidth={2.2}

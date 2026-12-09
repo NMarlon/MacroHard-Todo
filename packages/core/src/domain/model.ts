@@ -80,10 +80,14 @@ export interface RecurrenceRule {
   basis?: RecurrenceBasis;
 }
 
+export type TaskKind = "todo" | "event";
+
 export interface Task {
   id: string;
   listId: string;
   title: string;
+  /** 条目类型：待办（可完成/逾期）或日程（时间驱动，不参与完成/逾期） */
+  kind?: TaskKind;
   notes?: string;
   completed: boolean;
   completedAt?: number;
@@ -801,6 +805,7 @@ export function createTask(
     id: uid("task"),
     listId: input.listId,
     title: input.title,
+    kind: input.kind === "event" ? "event" : "todo",
     notes: input.notes,
     completed: input.completed ?? false,
     completedAt: input.completedAt,

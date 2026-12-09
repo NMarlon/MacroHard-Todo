@@ -10,6 +10,7 @@ import {
   dueDateLabel,
   formatSpanProgressLabel,
   formatTaskScheduleLabel,
+  isEventTask,
   isTaskActiveOnDate,
   isTaskOverdueOnDate,
   stepProgress,
@@ -63,8 +64,10 @@ export function TaskRow({
   const today = todayISO();
   const tomorrow = tomorrowISO(today);
   const { done, total } = stepProgress(task);
+  const isEvent = isEventTask(task);
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
-  const dueToday = !task.completed && !overdue && isTaskActiveOnDate(task, today);
+  const dueToday =
+    !isEvent && !task.completed && !overdue && isTaskActiveOnDate(task, today);
   const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
   const spanProgress = !task.completed ? formatSpanProgressLabel(task, today, locale) : null;
   const overdueRecurring = overdue && Boolean(task.recurrence);
@@ -121,7 +124,7 @@ export function TaskRow({
           {spanProgress ? (
             <span className="meta-span-progress">{spanProgress}</span>
           ) : null}
-          {task.recurrence ? (
+          {task.recurrence && !isEvent ? (
             <RepeatIcon
               className="meta-repeat"
               strokeWidth={1.6}
@@ -194,16 +197,22 @@ export function TaskRow({
       >
         <span style={{ letterSpacing: -3, fontSize: 13 }}>⋮⋮</span>
       </div>
-      <button
-        className={`checkbox ${task.completed ? "checked" : ""}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggle();
-        }}
-        aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
-      >
-        <CheckIcon />
-      </button>
+      {isEvent ? (
+        <span className="task-event-icon" aria-hidden>
+          <CalendarIcon strokeWidth={1.6} />
+        </span>
+      ) : (
+        <button
+          className={`checkbox ${task.completed ? "checked" : ""}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle();
+          }}
+          aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
+        >
+          <CheckIcon />
+        </button>
+      )}
       <div className="task-main">
         <div className={`task-title ${task.completed ? "completed" : ""}`}>
           {task.title}
@@ -223,20 +232,22 @@ export function TaskRow({
           </div>
         ) : null}
       </div>
-      <button
-        className={`icon-btn row-star ${task.importance === "high" ? "on" : ""}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleStar();
-        }}
-        aria-label={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
-      >
-        {task.importance === "high" ? (
-          <StarFilledIcon size={18} />
-        ) : (
-          <StarOutlineIcon size={18} strokeWidth={1.5} />
-        )}
-      </button>
+      {!isEvent ? (
+        <button
+          className={`icon-btn row-star ${task.importance === "high" ? "on" : ""}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleStar();
+          }}
+          aria-label={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
+        >
+          {task.importance === "high" ? (
+            <StarFilledIcon size={18} />
+          ) : (
+            <StarOutlineIcon size={18} strokeWidth={1.5} />
+          )}
+        </button>
+      ) : null}
     </div>
   );
 }

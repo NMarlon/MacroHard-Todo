@@ -5,6 +5,7 @@ import {
   buildNextTask,
   createTask as coreCreateTask,
   dateToISO,
+  isEventTask,
   isTaskActiveOnDate,
   isTaskOverdueOnDate,
   matchesQuery,
@@ -18,6 +19,7 @@ import {
   type Step,
   type Task,
   type TaskGroup,
+  type TaskKind,
   type TaskList,
   type TaskReminder,
 } from "@macrohard-todo/core";
@@ -57,6 +59,7 @@ export interface TaskFilters {
 export interface CreateTaskInput {
   listId: string;
   title: string;
+  kind?: TaskKind;
   notes?: string;
   startDate?: string;
   startTime?: string;
@@ -77,6 +80,7 @@ export interface CreateTaskInput {
 
 export interface TaskPatch {
   title?: string;
+  kind?: TaskKind;
   notes?: string | null;
   startDate?: string | null;
   startTime?: string | null;
@@ -112,6 +116,7 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const MUTABLE_TASK_FIELDS = [
   "title",
+  "kind",
   "notes",
   "startDate",
   "startTime",
@@ -176,6 +181,14 @@ function requireTimestamp(value: number, field: string): number {
 function requireImportance(value: string): "normal" | "high" {
   if (value !== "normal" && value !== "high") {
     throw invalidInput('importance must be either "normal" or "high".');
+  }
+  return value;
+}
+
+function requireKind(value: unknown): TaskKind {
+  if (value === undefined) return "todo";
+  if (value !== "todo" && value !== "event") {
+    throw invalidInput('kind must be either "todo" or "event".');
   }
   return value;
 }
@@ -295,6 +308,7 @@ function buildSteps(
 function applyTaskPatch(task: Task, patch: TaskPatch): Task {
   const next: Task = { ...task };
   if (patch.title !== undefined) next.title = requireTitle(patch.title);
+  if (patch.kind !== undefined) next.kind = requireKind(patch.kind);
   if (patch.notes !== undefined) next.notes = patch.notes === null ? undefined : patch.notes;
   const touchesSchedule =
     patch.startDate !== undefined ||
@@ -581,6 +595,7 @@ export function createTask(
       ? requireTimestamp(input.reminderAt, "reminderAt")
       : undefined;
   const importance = requireImportance(input.importance ?? "normal");
+  const kind = requireKind(input.kind);
   const myDay = resolveMyDay(input.myDay);
 
   const hasSpanOrSchedule =
@@ -623,6 +638,7 @@ export function createTask(
   const base = coreCreateTask(db.deviceId, {
     listId: list.id,
     title,
+    kind,
     notes: input.notes,
     startDate: normalizedSchedule.startDate,
     startTime: normalizedSchedule.startTime,
@@ -686,6 +702,18 @@ export function completeTask(
   agentId: string,
 ): MutationOutcome<Task> {
   const task = requireTask(db, id);
+  // 日程没有完成语义：忽略完成切换
+  if (isEventTask(task)) {
+    return {
+      db,
+      result: task,
+      summary: {
+        action: "task.update",
+        taskIds: [task.id],
+        details: { kind: "event" },
+      },
+    };
+  }
   const now = Date.now();
 
   // Match the app's toggleComplete: completing a recurring task creates the

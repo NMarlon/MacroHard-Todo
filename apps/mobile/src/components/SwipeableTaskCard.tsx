@@ -21,6 +21,7 @@ import {
 import {
   formatSpanProgressLabel,
   formatTaskScheduleLabel,
+  isEventTask,
   isTaskInMyDay,
   isTaskOverdueOnDate,
   todayISO,
@@ -98,6 +99,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     [task, today],
   );
   const overdue = !task.completed && pastDue;
+  const isEvent = isEventTask(task);
   const recurringOverdue = overdue && Boolean(task.recurrence);
   const manuallyInMyDay = task.myDay === today;
   const inMyDay = isTaskInMyDay(task, today, {
@@ -323,28 +325,34 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
           onLongPress={handleLongPress}
           delayLongPress={320}
         >
-          <Pressable
-            style={[
-              styles.checkCircle,
-              {
-                borderColor: task.completed ? accentColor : palette.textMuted,
-                backgroundColor: task.completed ? accentColor : "transparent",
-              },
-            ]}
-            onPress={handleToggleComplete}
-            hitSlop={10}
-            accessibilityLabel={
-              task.completed ? t("task.uncomplete") : t("task.complete")
-            }
-          >
-            {task.completed ? (
-              <Check
-                size={14}
-                color={palette.dark ? "#161618" : "#ffffff"}
-                strokeWidth={3}
-              />
-            ) : null}
-          </Pressable>
+          {isEvent ? (
+            <View style={styles.eventIcon}>
+              <Calendar size={20} color={palette.textMuted} />
+            </View>
+          ) : (
+            <Pressable
+              style={[
+                styles.checkCircle,
+                {
+                  borderColor: task.completed ? accentColor : palette.textMuted,
+                  backgroundColor: task.completed ? accentColor : "transparent",
+                },
+              ]}
+              onPress={handleToggleComplete}
+              hitSlop={10}
+              accessibilityLabel={
+                task.completed ? t("task.uncomplete") : t("task.complete")
+              }
+            >
+              {task.completed ? (
+                <Check
+                  size={14}
+                  color={palette.dark ? "#161618" : "#ffffff"}
+                  strokeWidth={3}
+                />
+              ) : null}
+            </Pressable>
+          )}
 
           <View style={styles.body}>
             <Text
@@ -376,21 +384,23 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
             ) : null}
           </View>
 
-          <Pressable
-            onPress={handleToggleStar}
-            hitSlop={10}
-            accessibilityLabel={
-              task.importance === "high"
-                ? t("task.unmarkImportant")
-                : t("task.markImportant")
-            }
-          >
-            <Star
-              size={20}
-              color={task.importance === "high" ? accentColor : palette.textMuted}
-              fill={task.importance === "high" ? accentColor : "transparent"}
-            />
-          </Pressable>
+          {!isEvent ? (
+            <Pressable
+              onPress={handleToggleStar}
+              hitSlop={10}
+              accessibilityLabel={
+                task.importance === "high"
+                  ? t("task.unmarkImportant")
+                  : t("task.markImportant")
+              }
+            >
+              <Star
+                size={20}
+                color={task.importance === "high" ? accentColor : palette.textMuted}
+                fill={task.importance === "high" ? accentColor : "transparent"}
+              />
+            </Pressable>
+          ) : null}
         </Pressable>
       </ReanimatedSwipeable>
     </View>
@@ -415,6 +425,12 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  eventIcon: {
+    width: 24,
+    height: 24,
     alignItems: "center",
     justifyContent: "center",
   },

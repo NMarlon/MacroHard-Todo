@@ -27,6 +27,7 @@ const OPTIONS = {
   time: { type: "string" },
   "all-day": { type: "boolean" },
   importance: { type: "string" },
+  kind: { type: "string" },
   notes: { type: "string" },
   step: { type: "string", multiple: true },
   title: { type: "string" },
@@ -58,6 +59,7 @@ export interface CliFlags {
   time: string | undefined;
   allDay: boolean | undefined;
   importance: string | undefined;
+  kind: string | undefined;
   notes: string | undefined;
   steps: string[];
   title: string | undefined;
@@ -97,6 +99,7 @@ interface ParsedValues {
   time?: string;
   "all-day"?: boolean;
   importance?: string;
+  kind?: string;
   notes?: string;
   step?: string[];
   title?: string;
@@ -152,6 +155,7 @@ export function parseCliArgs(argv: string[]): ParsedCli {
       time: values.time,
       allDay: values["all-day"],
       importance: values.importance,
+      kind: values.kind,
       notes: values.notes,
       steps: Array.isArray(values.step) ? values.step : [],
       title: values.title,
@@ -226,5 +230,14 @@ export function parseImportance(value: string): "normal" | "high" {
   throw new BridgeError(
     "INVALID_INPUT",
     `Invalid importance "${value}". Use normal or high.`,
+  );
+}
+
+export function parseKind(value: string): "todo" | "event" {
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "todo" || normalized === "event") return normalized;
+  throw new BridgeError(
+    "INVALID_INPUT",
+    `Invalid kind "${value}". Use todo or event.`,
   );
 }

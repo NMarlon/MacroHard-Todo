@@ -37,10 +37,12 @@ import {
   type SortKey,
   type Step,
   type Task,
+  type TaskKind,
   type TaskReminder,
 } from "../domain/model";
 import { buildNextTask, nextDateForTask } from "../domain/recurrence";
 import {
+  isEventTask,
   isValidHHmm,
   isValidISODate,
   sanitizeTaskReminders,
@@ -121,6 +123,7 @@ export interface StoreState {
   addTask: (input: {
     listId: string;
     title: string;
+    kind?: TaskKind;
     startDate?: string;
     startTime?: string;
     dueDate?: string;
@@ -226,6 +229,7 @@ export function normalizeDb(raw: Partial<DB>): DB {
     tasks: Array.isArray(raw.tasks)
       ? raw.tasks.map((t) => ({
           ...t,
+          kind: t.kind === "event" ? "event" : "todo",
           startDate: isValidISODate(t.startDate) ? t.startDate : undefined,
           startTime: isValidHHmm(t.startTime) ? t.startTime : undefined,
           isAllDay: typeof t.isAllDay === "boolean" ? t.isAllDay : undefined,
@@ -724,6 +728,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
       addTask: ({
         listId,
         title,
+        kind,
         startDate,
         startTime,
         dueDate,
@@ -753,6 +758,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
         const task = createTask(db.deviceId, {
           listId,
           title: trimmed,
+          kind,
           startDate,
           startTime,
           dueDate,
@@ -777,6 +783,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
         const db = get().db;
         const task = db.tasks.find((t) => t.id === id && !t.deletedAt);
         if (!task) return;
+        // 日程没有完成语义，忽略完成切换
+        if (isEventTask(task)) return;
         const now = nowMs();
         if (!task.completed) {
           let nextTask: Task | null = null;

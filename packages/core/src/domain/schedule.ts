@@ -633,12 +633,18 @@ export function isTaskActiveOnDate(
   return task.dueDate === dateISO;
 }
 
-/** 判断任务是否已逾期：段状任务处于进行中（dueDate >= today 且未到结束时刻）不算逾期 */
+/** 是否为日程（时间驱动，无完成/逾期语义） */
+export function isEventTask(task: Pick<Task, "kind">): boolean {
+  return task.kind === "event";
+}
+
+/** 判断任务是否已逾期：段状任务处于进行中（dueDate >= today 且未到结束时刻）不算逾期；日程永不逾期 */
 export function isTaskOverdueOnDate(
-  task: Pick<Task, "dueDate" | "dueTime" | "isAllDay" | "startTime">,
+  task: Pick<Task, "dueDate" | "dueTime" | "isAllDay" | "startTime" | "kind">,
   today = todayISO(),
   nowTime = nowHHmm(),
 ): boolean {
+  if (isEventTask(task)) return false;
   if (!isValidISODate(task.dueDate)) return false;
   if (task.dueDate < today) return true;
   if (task.dueDate > today) return false;
@@ -647,16 +653,22 @@ export function isTaskOverdueOnDate(
   return task.dueTime < nowTime;
 }
 
-/** 重复任务是否在指定日期处于逾期状态（已完成不判逾期） */
+/** 重复任务是否在指定日期处于逾期状态（已完成/日程不判逾期） */
 export function isRecurringOverdueOnDate(
   task: Pick<
     Task,
-    "recurrence" | "completed" | "dueDate" | "dueTime" | "isAllDay" | "startTime"
+    | "recurrence"
+    | "completed"
+    | "dueDate"
+    | "dueTime"
+    | "isAllDay"
+    | "startTime"
+    | "kind"
   >,
   today = todayISO(),
   nowTime = nowHHmm(),
 ): boolean {
-  if (!task.recurrence || task.completed) return false;
+  if (isEventTask(task) || !task.recurrence || task.completed) return false;
   return isTaskOverdueOnDate(task, today, nowTime);
 }
 

@@ -23,6 +23,7 @@ import {
   tomorrowISO,
 } from "./dates";
 import {
+  isEventTask,
   isTaskActiveOnDate,
   isTaskAllDay,
   isTaskOverdueOnDate,
@@ -263,6 +264,14 @@ export function plannedBucketKey(
   tomorrow: string,
   next5End: string,
 ): PlannedBucketKey {
+  if (isEventTask(task)) {
+    const eventDate = effectiveDate(task);
+    if (!eventDate) return "later";
+    if (eventDate <= today) return "today";
+    if (eventDate === tomorrow) return "tomorrow";
+    if (eventDate <= next5End) return "next5";
+    return "later";
+  }
   if (isValidISODate(task.dueDate) && task.dueDate < today) return "overdue";
   if (isTaskActiveOnDate(task, today)) return "today";
   const date = effectiveDate(task);
@@ -320,6 +329,11 @@ function plannedSections(
 
   const buckets = new Map<PlannedBucketKey, Task[]>();
   for (const task of tasks) {
+    // 过去的日程只作为历史存在于日历/全部，不进入计划内
+    if (isEventTask(task)) {
+      const eventDate = effectiveDate(task);
+      if (eventDate && eventDate < today) continue;
+    }
     const key = plannedBucketKey(task, today, tomorrow, next5End);
     const bucket = buckets.get(key);
     if (bucket) bucket.push(task);
@@ -425,7 +439,7 @@ export function completedTasksForView(db: DB, view: View): Task[] {
   const all = activeTasks(db);
   if (view.type === "list") {
     return all
-      .filter((t) => t.listId === view.id && t.completed)
+      .filter((t) => !isEventTask(t) && t.listId === view.id && t.completed)
       .sort(byCompletedAtDesc);
   }
   switch (view.id) {
@@ -433,19 +447,27 @@ export function completedTasksForView(db: DB, view: View): Task[] {
       const today = todayISO();
       const myDayOpts = myDayOptionsFromSettings(db.settings);
       return all
-        .filter((t) => t.completed && isTaskInMyDay(t, today, myDayOpts))
+        .filter(
+          (t) =>
+            !isEventTask(t) && t.completed && isTaskInMyDay(t, today, myDayOpts),
+        )
         .sort(byCompletedAtDesc);
     }
     case "tomorrow": {
       const tomorrow = tomorrowISO();
       const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
       return all
-        .filter((t) => t.completed && isTaskInTomorrow(t, tomorrow, includeDueTomorrow))
+        .filter(
+          (t) =>
+            !isEventTask(t) &&
+            t.completed &&
+            isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
+        )
         .sort(byCompletedAtDesc);
     }
     case "important":
       return all
-        .filter((t) => t.completed && t.importance === "high")
+        .filter((t) => !isEventTask(t) && t.completed && t.importance === "high")
         .sort(byCompletedAtDesc);
     case "planned":
     case "calendar":
@@ -545,7 +567,7 @@ export function smartCounts(db: DB): Record<SmartViewId, number> {
         (t.startDate || t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0),
     ).length,
     all: all.filter((t) => !t.completed).length,
-    completed: all.filter((t) => t.completed).length,
+    completed: all.filter((t) => !isEventTask(t) && t.completed).length,
   };
 }
 
@@ -658,6 +680,7 @@ export function myDaySuggestions(db: DB): Task[] {
   return activeTasks(db)
     .filter(
       (t) =>
+        !isEventTask(t) &&
         !t.completed &&
         !isTaskInMyDay(t, today, myDayOpts) &&
         (isTaskActiveOnDate(t, today) || isTaskOverdueOnDate(t, today)),
@@ -709,7 +732,7 @@ export function myDaySuggestionGroups(db: DB, locale?: Locale): SuggestionGroup[
   const today = todayISO();
   const myDayOpts = myDayOptionsFromSettings(db.settings);
   const all = activeTasks(db).filter(
-    (t) => !t.completed && !isTaskInMyDay(t, today, myDayOpts),
+    (t) => !isEventTask(t) && !t.completed && !isTaskInMyDay(t, today, myDayOpts),
   );
   const used = new Set<string>();
 
@@ -745,7 +768,10 @@ export function tomorrowSuggestionGroups(db: DB, locale?: Locale): SuggestionGro
   const tomorrow = tomorrowISO();
   const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
   const all = activeTasks(db).filter(
-    (t) => !t.completed && !isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
+    (t) =>
+      !isEventTask(t) &&
+      !t.completed &&
+      !isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
   );
   const used = new Set<string>();
 
