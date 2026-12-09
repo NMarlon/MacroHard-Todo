@@ -1,6 +1,5 @@
 import {
   memo,
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -8,19 +7,18 @@ import {
   type ComponentRef,
 } from "react";
 import {
-  FlatList,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
-  type ListRenderItemInfo,
 } from "react-native";
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Plus,
   Repeat,
 } from "lucide-react-native";
 
@@ -54,8 +52,8 @@ import {
   calendarMonthGrid,
   calendarWeekDays,
   dateToISO,
+  dueDateLabel,
   formatCalendarWeekRange,
-  formatDateHeader,
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
@@ -75,7 +73,6 @@ import {
 import { useI18n } from "../hooks/useI18n";
 import { useMobileStore } from "../store/useMobileStore";
 import { usePalette } from "../theme/colors";
-import { SwipeableTaskCard } from "./SwipeableTaskCard";
 
 interface CalendarPanelProps {
   selectedDate: string;
@@ -83,16 +80,13 @@ interface CalendarPanelProps {
   accentColor: string;
   headerFg: string;
   pillBg: string;
-  listNames: Map<string, string>;
-  includeDueToday: boolean;
-  includeOverdue: boolean;
+  topInset?: number;
+  onBack?: () => void;
+  onAdd?: () => void;
+  onCreateAt?: (dateISO: string, hour: number) => void;
   onOpenTask: (task: Task) => void;
   onLongPressTask: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
-  onToggleStar: (taskId: string) => void;
-  onToggleMyDay: (task: Task) => void;
-  onMoveToList: (task: Task) => void;
-  onDelete: (task: Task) => void;
 }
 
 /** #RRGGBB + 两位 alpha → #RRGGBBAA（React Native 支持 8 位 hex） */
@@ -117,16 +111,13 @@ export function CalendarPanel({
   accentColor,
   headerFg,
   pillBg,
-  listNames,
-  includeDueToday,
-  includeOverdue,
+  topInset,
+  onBack,
+  onAdd,
+  onCreateAt,
   onOpenTask,
   onLongPressTask,
   onToggleComplete,
-  onToggleStar,
-  onToggleMyDay,
-  onMoveToList,
-  onDelete,
 }: CalendarPanelProps) {
   const palette = usePalette();
   const { locale, t } = useI18n();
@@ -138,9 +129,9 @@ export function CalendarPanel({
 
   const [mode, setMode] = useState<"month" | "week">("month");
   const [cursorISO, setCursorISO] = useState(today);
-  const [showCompleted, setShowCompleted] = useState(true);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => isoToDate(today).getFullYear());
+  const [gridHeight, setGridHeight] = useState(0);
   const [nowMinutes, setNowMinutes] = useState(() => {
     const n = new Date();
     return n.getHours() * 60 + n.getMinutes();
@@ -173,20 +164,21 @@ export function CalendarPanel({
     [cursorDate, weekStartsOn],
   );
 
+  const monthRowCount = Math.max(1, Math.ceil(monthCells.length / 7));
+  const monthCellHeight =
+    gridHeight > 0 ? Math.floor(gridHeight / monthRowCount) : undefined;
+
   const weekCells = useMemo(
     () => calendarWeekDays(cursorISO, weekStartsOn),
     [cursorISO, weekStartsOn],
   );
 
   const tasksByDate = useMemo(
-    () => groupTasksByCalendarDate(db, { includeCompleted: showCompleted }),
-    [db, showCompleted],
+    () => groupTasksByCalendarDate(db),
+    [db],
   );
 
-  const visibleTasks = useMemo(
-    () => activeTasks(db).filter((task) => showCompleted || !task.completed),
-    [db, showCompleted],
-  );
+  const visibleTasks = useMemo(() => activeTasks(db), [db]);
 
   const weekDates = useMemo(
     () => weekCells.map((cell) => cell.iso),
@@ -215,11 +207,6 @@ export function CalendarPanel({
     [visibleTasks, weekDates],
   );
 
-  const selectedTasks = useMemo(
-    () => tasksByDate.get(selectedDate) ?? [],
-    [tasksByDate, selectedDate],
-  );
-
   useEffect(() => {
     if (mode !== "week") {
       timelineScrolled.current = false;
@@ -238,14 +225,15 @@ export function CalendarPanel({
   useEffect(() => {
     if (mode !== "week" || timelineScrolled.current) return;
     timelineScrolled.current = true;
+    const focusMinutes = selectedDate === today ? nowMinutes : 8 * 60;
     const id = setTimeout(() => {
       timelineRef.current?.scrollTo({
-        y: 8 * HOUR_HEIGHT - 16,
+        y: Math.max(0, (focusMinutes / 60) * HOUR_HEIGHT - 16),
         animated: false,
       });
     }, 0);
     return () => clearTimeout(id);
-  }, [mode]);
+  }, [mode, selectedDate, today, nowMinutes]);
 
   const periodTitle = useMemo(() => {
     if (mode === "month") {
@@ -282,92 +270,56 @@ export function CalendarPanel({
     onSelectDate(today);
   };
 
-  const renderTask = useCallback(
-    ({ item }: ListRenderItemInfo<Task>) => (
-      <SwipeableTaskCard
-        task={item}
-        accentColor={accentColor}
-        today={today}
-        listName={listNames.get(item.listId)}
-        showListName
-        showMyDay
-        includeDueToday={includeDueToday}
-        includeOverdue={includeOverdue}
-        onPress={onOpenTask}
-        onLongPress={onLongPressTask}
-        onToggleComplete={onToggleComplete}
-        onToggleStar={onToggleStar}
-        onToggleMyDay={onToggleMyDay}
-        onMoveToList={onMoveToList}
-        onDelete={onDelete}
-      />
-    ),
-    [
-      accentColor,
-      today,
-      listNames,
-      includeDueToday,
-      includeOverdue,
-      onOpenTask,
-      onLongPressTask,
-      onToggleComplete,
-      onToggleStar,
-      onToggleMyDay,
-      onMoveToList,
-      onDelete,
-    ],
-  );
-
-  const keyExtractor = useCallback((item: Task) => item.id, []);
-
   return (
-    <View style={styles.root}>
-      {/* 日历控制栏 */}
-      <View style={styles.toolbar}>
-        <View style={styles.navGroup}>
-          <Pressable
-            style={[styles.navBtn, { backgroundColor: pillBg }]}
-            onPress={() => stepPeriod(-1)}
-            hitSlop={6}
-            accessibilityLabel={t("calendar.prev")}
+    <View style={[styles.root, { paddingTop: (topInset ?? 0) + 6 }]}>
+      {/* 沉浸式单行头部：返回 + ‹ 周期 › + 月/周 + 加号 */}
+      <View style={styles.immersiveHeader}>
+        <Pressable
+          style={styles.headerBtn}
+          onPress={onBack}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t("list.backToLists")}
+        >
+          <ChevronLeft size={22} color={headerFg} />
+        </Pressable>
+        <Pressable
+          style={styles.headerBtn}
+          onPress={() => stepPeriod(-1)}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={t("calendar.prev")}
+        >
+          <ChevronLeft size={16} color={headerFg} />
+        </Pressable>
+        <Pressable
+          style={styles.periodBtn}
+          onPress={() => {
+            if (!monthPickerOpen) {
+              setPickerYear(cursorDate.getFullYear());
+            }
+            setMonthPickerOpen((v) => !v);
+          }}
+          hitSlop={6}
+          accessibilityRole="button"
+        >
+          <Text
+            numberOfLines={1}
+            style={[styles.periodText, { color: headerFg }]}
           >
-            <ChevronLeft size={16} color={headerFg} />
-          </Pressable>
-          <Pressable
-            style={[styles.todayBtn, { backgroundColor: pillBg }]}
-            onPress={jumpToday}
-          >
-            <Text style={[styles.todayText, { color: headerFg }]}>
-              {t("calendar.today")}
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.navBtn, { backgroundColor: pillBg }]}
-            onPress={() => stepPeriod(1)}
-            hitSlop={6}
-            accessibilityLabel={t("calendar.next")}
-          >
-            <ChevronRight size={16} color={headerFg} />
-          </Pressable>
-          <Pressable
-            style={styles.periodBtn}
-            onPress={() => {
-              if (!monthPickerOpen) {
-                setPickerYear(cursorDate.getFullYear());
-              }
-              setMonthPickerOpen((v) => !v);
-            }}
-            hitSlop={6}
-          >
-            <Text
-              numberOfLines={1}
-              style={[styles.periodText, { color: headerFg }]}
-            >
-              {periodTitle}
-            </Text>
-            <ChevronDown size={14} color={headerFg} />
-          </Pressable>
-        </View>
+            {periodTitle}
+          </Text>
+          <ChevronDown size={13} color={headerFg} />
+        </Pressable>
+        <Pressable
+          style={styles.headerBtn}
+          onPress={() => stepPeriod(1)}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={t("calendar.next")}
+        >
+          <ChevronRight size={16} color={headerFg} />
+        </Pressable>
 
         <View style={[styles.modeSwitch, { backgroundColor: pillBg }]}>
           <Pressable
@@ -406,6 +358,18 @@ export function CalendarPanel({
             </Text>
           </Pressable>
         </View>
+
+        <Pressable
+          style={styles.headerBtn}
+          onPress={onAdd}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t("calendar.addTaskForDate", {
+            date: dueDateLabel(selectedDate, locale),
+          })}
+        >
+          <Plus size={18} color={headerFg} />
+        </Pressable>
       </View>
 
       {/* 年月快速选择器 */}
@@ -466,6 +430,19 @@ export function CalendarPanel({
               );
             })}
           </View>
+          <Pressable
+            style={styles.mpToday}
+            onPress={() => {
+              jumpToday();
+              setMonthPickerOpen(false);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t("calendar.today")}
+          >
+            <Text style={[styles.mpTodayText, { color: accentColor }]}>
+              {t("calendar.today")}
+            </Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -488,13 +465,19 @@ export function CalendarPanel({
               ))}
             </View>
 
-            <View style={styles.grid}>
+            <View
+              style={styles.grid}
+              onLayout={(event) =>
+                setGridHeight(event.nativeEvent.layout.height)
+              }
+            >
               {monthCells.map((cell) => (
                 <MonthCell
                   key={cell.iso}
                   cell={cell}
                   items={tasksByDate.get(cell.iso) ?? []}
                   chipLimit={monthChipLimit}
+                  height={monthCellHeight}
                   isZh={isZh}
                   isToday={cell.iso === today}
                   isSelected={selectedDate === cell.iso}
@@ -502,7 +485,8 @@ export function CalendarPanel({
                   today={today}
                   onSelectDate={() => {
                     onSelectDate(cell.iso);
-                    if (!cell.inMonth) setCursorISO(cell.iso);
+                    setCursorISO(cell.iso);
+                    setMode("week");
                   }}
                   onOpenTask={onOpenTask}
                   onLongPressTask={onLongPressTask}
@@ -510,43 +494,6 @@ export function CalendarPanel({
               ))}
             </View>
           </View>
-
-          {/* 当日标题与已完成开关 */}
-          <View style={styles.agendaHead}>
-            <Text style={[styles.agendaTitle, { color: headerFg }]}>
-              {formatDateHeader(isoToDate(selectedDate), locale)}
-            </Text>
-            <Pressable
-              style={[styles.toggleDoneBtn, { backgroundColor: pillBg }]}
-              onPress={() => setShowCompleted((v) => !v)}
-            >
-              <Text
-                style={[
-                  styles.toggleDoneText,
-                  { color: headerFg, opacity: showCompleted ? 1 : 0.65 },
-                ]}
-              >
-                {t("calendar.showCompleted")}
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* 当日任务列表 */}
-          <FlatList
-            data={selectedTasks}
-            keyExtractor={keyExtractor}
-            renderItem={renderTask}
-            style={styles.agendaList}
-            contentContainerStyle={styles.agendaContent}
-            keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={
-              <View style={styles.emptyWrap}>
-                <Text style={[styles.emptyText, { color: headerFg }]}>
-                  {t("calendar.noTasksOnDay")}
-                </Text>
-              </View>
-            }
-          />
         </>
       ) : (
         <View style={styles.weekRoot}>
@@ -656,7 +603,7 @@ export function CalendarPanel({
                     ]}
                   >
                     {Array.from({ length: 24 }, (_, hour) => (
-                      <View
+                      <Pressable
                         key={hour}
                         style={[
                           styles.hourSlot,
@@ -665,10 +612,16 @@ export function CalendarPanel({
                             borderColor: palette.border,
                           },
                         ]}
+                        onPress={() => onCreateAt?.(cell.iso, hour)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("calendar.addTaskForDate", {
+                          date: `${cell.iso} ${String(hour).padStart(2, "0")}:00`,
+                        })}
                       />
                     ))}
                     {cell.iso === today ? (
                       <View
+                        pointerEvents="none"
                         style={[
                           styles.nowLine,
                           {
@@ -706,6 +659,7 @@ const MonthCell = memo(function MonthCell({
   cell,
   items,
   chipLimit,
+  height,
   isZh,
   isToday,
   isSelected,
@@ -718,6 +672,7 @@ const MonthCell = memo(function MonthCell({
   cell: CalendarDayCell;
   items: Task[];
   chipLimit: number;
+  height?: number;
   isZh: boolean;
   isToday: boolean;
   isSelected: boolean;
@@ -738,6 +693,7 @@ const MonthCell = memo(function MonthCell({
     <Pressable
       style={[
         styles.cell,
+        height ? { height } : null,
         isSelected && { backgroundColor: accentColor, borderRadius: 10 },
       ]}
       onPress={onSelectDate}
@@ -1108,49 +1064,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     gap: 8,
   },
-  toolbar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    paddingHorizontal: 4,
-  },
-  navGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    flex: 1,
-    minWidth: 0,
-  },
-  navBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  todayBtn: {
-    height: 28,
-    paddingHorizontal: 10,
-    borderRadius: 7,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  todayText: {
-    fontSize: 12.5,
-    fontWeight: "600",
-  },
-  periodText: {
-    fontSize: 14,
-    fontWeight: "600",
-    marginLeft: 2,
-    flexShrink: 1,
-  },
-  periodBtn: {
+  immersiveHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 2,
+    paddingHorizontal: 2,
+  },
+  headerBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  periodText: {
+    fontSize: 13.5,
+    fontWeight: "600",
     flexShrink: 1,
+  },
+  periodBtn: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
   },
   modeSwitch: {
     flexDirection: "row",
@@ -1203,12 +1141,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
   },
+  mpToday: {
+    marginTop: 6,
+    paddingVertical: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mpTodayText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
   calendarCard: {
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 8,
     paddingHorizontal: 4,
-    flexShrink: 0,
+    flex: 1,
   },
   weekdayRow: {
     flexDirection: "row",
@@ -1221,6 +1169,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   grid: {
+    flex: 1,
     flexDirection: "row",
     flexWrap: "wrap",
   },
@@ -1292,40 +1241,6 @@ const styles = StyleSheet.create({
     fontSize: 8,
     fontWeight: "600",
     textAlign: "center",
-  },
-  agendaHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 6,
-  },
-  agendaTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  toggleDoneBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 7,
-  },
-  toggleDoneText: {
-    fontSize: 12,
-    fontWeight: "500",
-  },
-  agendaList: {
-    flex: 1,
-  },
-  agendaContent: {
-    paddingBottom: 24,
-    flexGrow: 1,
-  },
-  emptyWrap: {
-    paddingVertical: 28,
-    alignItems: "center",
-  },
-  emptyText: {
-    fontSize: 14,
-    opacity: 0.78,
   },
   weekRoot: {
     flex: 1,

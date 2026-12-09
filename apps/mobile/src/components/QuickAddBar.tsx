@@ -59,6 +59,9 @@ interface QuickAddBarProps {
   headerFg: string;
   addBarBg: string;
   defaultDueDate?: string;
+  defaultDueTime?: string;
+  /** 沉浸式页面（如日历）不渲染底部收起态，仅由外部按钮打开 */
+  hideClosedBar?: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -71,6 +74,8 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       headerFg,
       addBarBg,
       defaultDueDate,
+      defaultDueTime,
+      hideClosedBar,
       onOpenChange,
     },
     ref,
@@ -124,10 +129,10 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
             ? todayISO()
             : undefined),
       );
-      setQuickDueTime(undefined);
+      setQuickDueTime(defaultDueTime);
       setQuickReminderAt(undefined);
       setQuickRecurrence(undefined);
-    }, [view, defaultDueDate]);
+    }, [view, defaultDueDate, defaultDueTime]);
 
     const closeQuickAdd = () => {
       suppressAutoCloseRef.current = false;
@@ -447,7 +452,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               </Pressable>
             </ScrollView>
           </View>
-        ) : (
+        ) : hideClosedBar ? null : (
           <View
             style={[
               styles.addBarWrap,

@@ -228,6 +228,9 @@ export default function TaskListScreen() {
 
   const [quickOpen, setQuickOpen] = useState(false);
   const [calendarDate, setCalendarDate] = useState(() => todayISO());
+  const [calendarAddTime, setCalendarAddTime] = useState<string | undefined>(
+    undefined,
+  );
   const [plannedFilter, setPlannedFilter] = useState<"all" | PlannedBucketKey>(
     "all",
   );
@@ -403,6 +406,11 @@ export default function TaskListScreen() {
 
   const closeQuickAdd = useCallback(() => {
     quickBarRef.current?.close();
+  }, []);
+
+  const handleQuickOpenChange = useCallback((open: boolean) => {
+    setQuickOpen(open);
+    if (!open) setCalendarAddTime(undefined);
   }, []);
 
   const handleOpenTask = useCallback(
@@ -727,6 +735,8 @@ export default function TaskListScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
       {/* 顶部导航 */}
+      {!isCalendar ? (
+        <>
       <View style={[styles.headerBar, { paddingTop: insets.top + 8 }]}>
         <Pressable
           style={styles.backBtn}
@@ -908,6 +918,8 @@ export default function TaskListScreen() {
           </ScrollView>
         ) : null}
       </View>
+        </>
+      ) : null}
 
       {/* 虚拟化任务列表 / 日历视图 */}
       <View style={styles.listWrap}>
@@ -918,16 +930,20 @@ export default function TaskListScreen() {
             accentColor={visual.accent}
             headerFg={headerFg}
             pillBg={pillBg}
-            listNames={listNames}
-            includeDueToday={includeDueToday}
-            includeOverdue={includeOverdue}
+            topInset={insets.top}
+            onBack={() => router.back()}
+            onAdd={() => {
+              setCalendarAddTime(undefined);
+              setQuickOpen(true);
+            }}
+            onCreateAt={(iso, hour) => {
+              setCalendarDate(iso);
+              setCalendarAddTime(`${String(hour).padStart(2, "0")}:00`);
+              setQuickOpen(true);
+            }}
             onOpenTask={handleOpenTask}
             onLongPressTask={setMenuTask}
             onToggleComplete={toggleComplete}
-            onToggleStar={toggleImportance}
-            onToggleMyDay={handleToggleMyDay}
-            onMoveToList={setMoveTarget}
-            onDelete={handleDelete}
           />
         ) : (
         <FlatList
@@ -993,7 +1009,9 @@ export default function TaskListScreen() {
         headerFg={headerFg}
         addBarBg={addBarBg}
         defaultDueDate={isCalendar ? calendarDate : undefined}
-        onOpenChange={setQuickOpen}
+        defaultDueTime={isCalendar ? calendarAddTime : undefined}
+        hideClosedBar={isCalendar}
+        onOpenChange={handleQuickOpenChange}
       />
       </KeyboardAvoidingView>
 
