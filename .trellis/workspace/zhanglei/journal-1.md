@@ -628,3 +628,38 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 在桌面端手动回归：收起/展开、图标栏导航、Ctrl+B、重启恢复、窄屏抽屉
+
+
+## Session 24: 日历重复任务标记与任务状态样式统一
+<!-- trellis-session: v=2 fp=4e0ea0ec3d6034a7 -->
+
+**Date**: 2026-12-09
+**Task**: 日历重复任务标记与任务状态样式统一
+**Branch**: `master`
+
+### Summary
+
+为桌面日历补上重复任务标记：新增核心判定 isRecurringOverdueOnDate，月视图胶囊/跨天条与周视图时间块显示循环图标，重复逾期加 2px 金色底边；同时统一日历任务状态颜色到视图主题色、对齐月视图跨天条与胶囊宽度、收紧圆角并加深逾期强调。
+
+### Main Changes
+
+- 新增 core isRecurringOverdueOnDate + 单测；CalendarView 三个任务元素接入重复图标与 recurring-overdue 样式
+- 统一日历任务状态颜色（主题强调色）、月视图跨天条/胶囊宽度对齐、pill/span 圆角 5→3px、时间块 6→4px、逾期底色与标题加深
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b19f0b5` | feat(calendar): add recurrence markers and refine task state styling |
+
+### Testing
+
+- [OK] npm run verify 通过（tsc、Vitest、desktop build、agent-bridge、Rust 单测）；schedule 23 项单测通过
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 桌面端手动回归：月/周视图重复图标与金色条、浅色/深色、标题截断
