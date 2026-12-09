@@ -647,6 +647,19 @@ export function isTaskOverdueOnDate(
   return task.dueTime < nowTime;
 }
 
+/** 重复任务是否在指定日期处于逾期状态（已完成不判逾期） */
+export function isRecurringOverdueOnDate(
+  task: Pick<
+    Task,
+    "recurrence" | "completed" | "dueDate" | "dueTime" | "isAllDay" | "startTime"
+  >,
+  today = todayISO(),
+  nowTime = nowHHmm(),
+): boolean {
+  if (!task.recurrence || task.completed) return false;
+  return isTaskOverdueOnDate(task, today, nowTime);
+}
+
 function shortDateToken(iso: string, locale: Locale, refYear: number): string {
   const d = isoToDate(iso);
   if (locale === "zh-CN") {

@@ -34,6 +34,7 @@ import {
   groupTasksByCalendarDate,
   isSpanTask,
   isTaskAllDay,
+  isRecurringOverdueOnDate,
   isTaskOverdueOnDate,
   isoToDate,
   minutesToHHmm,
@@ -56,6 +57,7 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  RepeatIcon,
   StarFilledIcon,
 } from "../ui/icons";
 
@@ -792,6 +794,7 @@ function CalendarSpanBar({
     data: { task },
   });
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const recurringOverdue = isRecurringOverdueOnDate(task, today);
 
   return (
     <div
@@ -801,10 +804,10 @@ function CalendarSpanBar({
       className={`cal-span-bar ${selected ? "selected" : ""} ${
         task.completed ? "done" : ""
       } ${overdue ? "overdue" : ""} ${
-        segment.continuesBefore ? "cont-left" : ""
-      } ${segment.continuesAfter ? "cont-right" : ""} ${
-        isDragging ? "dragging" : ""
-      }`}
+        recurringOverdue ? "recurring-overdue" : ""
+      } ${segment.continuesBefore ? "cont-left" : ""} ${
+        segment.continuesAfter ? "cont-right" : ""
+      } ${isDragging ? "dragging" : ""}`}
       style={{
         gridColumn: `${segment.startCol + 1} / span ${segment.spanCols}`,
         gridRow: segment.lane + 1,
@@ -832,6 +835,16 @@ function CalendarSpanBar({
         {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
       </button>
       <span className="cal-span-title">{task.title}</span>
+      {task.recurrence ? (
+        <span
+          className="cal-pill-repeat"
+          role="img"
+          title={t("task.repeating")}
+          aria-label={t("task.repeating")}
+        >
+          <RepeatIcon size={10} strokeWidth={1.8} />
+        </span>
+      ) : null}
       {task.importance === "high" && !task.completed ? (
         <span className="cal-pill-star" aria-hidden>
           <StarFilledIcon size={10} />
@@ -903,6 +916,7 @@ function CalendarTimeBlockCard({
     data: { task },
   });
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const recurringOverdue = isRecurringOverdueOnDate(task, today);
   const top = (block.startMinutes / 60) * HOUR_HEIGHT;
   const height = Math.max(22, ((block.endMinutes - block.startMinutes) / 60) * HOUR_HEIGHT);
   const widthPct = 100 / block.totalColumns;
@@ -919,7 +933,9 @@ function CalendarTimeBlockCard({
       {...listeners}
       className={`cal-time-block ${selected ? "selected" : ""} ${
         task.completed ? "done" : ""
-      } ${overdue ? "overdue" : ""} ${isDragging ? "dragging" : ""}`}
+      } ${overdue ? "overdue" : ""} ${
+        recurringOverdue ? "recurring-overdue" : ""
+      } ${isDragging ? "dragging" : ""}`}
       style={{
         top: `${top}px`,
         height: `${height}px`,
@@ -950,6 +966,16 @@ function CalendarTimeBlockCard({
           {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
         </button>
         <span className="cal-time-block-title">{task.title}</span>
+        {task.recurrence ? (
+          <span
+            className="cal-time-block-repeat"
+            role="img"
+            title={t("task.repeating")}
+            aria-label={t("task.repeating")}
+          >
+            <RepeatIcon size={10} strokeWidth={1.8} />
+          </span>
+        ) : null}
       </div>
       {height >= 36 ? (
         <div className="cal-time-block-meta">
@@ -986,6 +1012,7 @@ function CalendarTaskPill({
     data: { task },
   });
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const recurringOverdue = isRecurringOverdueOnDate(task, today);
   const timeText = isTaskAllDay(task)
     ? undefined
     : task.startTime && task.dueTime
@@ -1000,8 +1027,10 @@ function CalendarTaskPill({
       className={`cal-pill ${selected ? "selected" : ""} ${
         task.completed ? "done" : ""
       } ${overdue ? "overdue" : ""} ${
-        task.importance === "high" ? "important" : ""
-      } ${isDragging ? "dragging" : ""}`}
+        recurringOverdue ? "recurring-overdue" : ""
+      } ${task.importance === "high" ? "important" : ""} ${
+        isDragging ? "dragging" : ""
+      }`}
       onClick={(e) => {
         e.stopPropagation();
         onSelect();
@@ -1033,6 +1062,16 @@ function CalendarTaskPill({
           <span className="cal-pill-sub">{listName}</span>
         ) : null}
       </div>
+      {task.recurrence ? (
+        <span
+          className="cal-pill-repeat"
+          role="img"
+          title={t("task.repeating")}
+          aria-label={t("task.repeating")}
+        >
+          <RepeatIcon size={10} strokeWidth={1.8} />
+        </span>
+      ) : null}
       {task.importance === "high" && !task.completed ? (
         <span className="cal-pill-star" aria-hidden>
           <StarFilledIcon size={11} />

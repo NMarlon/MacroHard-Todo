@@ -22,6 +22,7 @@ import {
   isTaskAllDay,
   isTaskInMyDay,
   isTaskOverdueOnDate,
+  isRecurringOverdueOnDate,
   nextDateForTask,
   normalizeDb,
   normalizeTaskSchedule,
@@ -541,5 +542,70 @@ describe("cross-day My Day inclusion, progress, Planned buckets & Calendar layou
     expect(db.tasks[0].startDate).toBeUndefined();
     expect(db.tasks[0].startTime).toBeUndefined();
     expect(db.tasks[0].reminders).toEqual([{ kind: "offset", minutes: -15 }]);
+  });
+});
+
+describe("recurring overdue marker", () => {
+  const rule = { freq: "daily" as const, interval: 1 };
+
+  it("only marks uncompleted recurring tasks that are actually overdue", () => {
+    expect(
+      isRecurringOverdueOnDate(
+        makeTask({ dueDate: "2026-09-06", dueTime: "09:00" }),
+        "2026-09-07",
+        "10:00",
+      ),
+    ).toBe(false);
+    expect(
+      isRecurringOverdueOnDate(
+        makeTask({ dueDate: "2026-09-08", dueTime: "09:00", recurrence: rule }),
+        "2026-09-07",
+        "10:00",
+      ),
+    ).toBe(false);
+    expect(
+      isRecurringOverdueOnDate(
+        makeTask({ dueDate: "2026-09-06", dueTime: "09:00", recurrence: rule }),
+        "2026-09-07",
+        "10:00",
+      ),
+    ).toBe(true);
+  });
+
+  it("ignores completed tasks and respects all-day / same-day time boundaries", () => {
+    expect(
+      isRecurringOverdueOnDate(
+        makeTask({
+          dueDate: "2026-09-06",
+          dueTime: "09:00",
+          recurrence: rule,
+          completed: true,
+          completedAt: 1,
+        }),
+        "2026-09-07",
+        "10:00",
+      ),
+    ).toBe(false);
+    expect(
+      isRecurringOverdueOnDate(
+        makeTask({ dueDate: "2026-09-07", isAllDay: true, recurrence: rule }),
+        "2026-09-07",
+        "23:59",
+      ),
+    ).toBe(false);
+    expect(
+      isRecurringOverdueOnDate(
+        makeTask({ dueDate: "2026-09-07", dueTime: "09:00", recurrence: rule }),
+        "2026-09-07",
+        "08:00",
+      ),
+    ).toBe(false);
+    expect(
+      isRecurringOverdueOnDate(
+        makeTask({ dueDate: "2026-09-07", dueTime: "09:00", recurrence: rule }),
+        "2026-09-07",
+        "10:00",
+      ),
+    ).toBe(true);
   });
 });
