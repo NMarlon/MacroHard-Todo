@@ -804,3 +804,38 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 可选后续：日程重复、同步路径 normalize 加固
+
+
+## Session 29: 微软风格视图分家、Outlook 化日历重整与 Fluent 详情规范统一
+
+**Date**: 2026-12-10
+**Task**: 微软风格视图分家、Outlook 化日历重整与 Fluent 详情规范统一
+**Branch**: `master`
+
+### Summary
+
+按 Microsoft To Do + Outlook 日历设计哲学收紧待办与日程的视图边界，并统一桌面端日历、详情面板与右键/长按菜单的 Fluent 视觉与交互规范。
+
+### Main Changes
+
+- core: 普通清单 / 全部 / 重要 / 计划内 / 已完成及侧栏计数彻底排除日程；修复过去日程泄漏进「我的一天」逾期与跨天日程归桶问题；`groupTasksByCalendarDate` 新增 `includeTodos` 选项
+- desktop: 非日历视图 QuickAdd 移除类型开关回归纯待办，日程仅在日历视图创建；「我的一天 / 明天」顶部新增可折叠的「今日日程 / 明日日程」分区；日历视图采用 Outlook 风格统一 `4px` 圆角白卡 + 顶栏内嵌 + `筛选 ▾` 下拉菜单（默认仅日程）+ Fluent 实底色板；`TaskDetail` 高亮色固定为系统 Fluent 蓝、全天改为标准 Switch、过去日程降噪；`TaskContextMenu` 对日程隐藏待办专属项
+- mobile: `QuickAddBar`、`CalendarPanel`、`TaskActionSheet` 同步对齐日程创建边界、默认纯日程日历与长按菜单过滤
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6a49f6c` | feat(calendar): separate todo lists from calendar events and polish Fluent UI |
+
+### Testing
+
+- [OK] `npm run verify` 全量通过（exit 0）：core / desktop / agent-bridge / mobile 类型检查通过，Vitest 40 个文件 399 条测试全过，桌面端与 agent-bridge 构建通过，Rust check 与 23 条 Rust 单测通过
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 准备 `v0.3.0` 发版收口（更新版本号、CHANGELOG 与 release-check）

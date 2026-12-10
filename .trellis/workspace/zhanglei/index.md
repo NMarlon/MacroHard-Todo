@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 28
+- **Total Sessions**: 29
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~806 | Active |
+| `journal-1.md` | ~842 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 29 | 2026-12-10 | 微软风格视图分家、Outlook 化日历重整与 Fluent 详情规范统一 | `6a49f6c` | `master` |
 | 28 | 2026-12-10 | 待办仅日期 / 日程时间段：调度形态绑定类型 | `5f4beac` | `master` |
 | 27 | 2026-12-09 | 待办 / 日程语义分离（Task.kind） | `88e3f2c` | `master` |
 | 26 | 2026-12-09 | 移动端沉浸式日历：单行头部与下钻 | `bf889e7` | `master` |
