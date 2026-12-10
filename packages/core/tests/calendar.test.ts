@@ -150,7 +150,13 @@ describe("Calendar domain helpers & view integration (#9)", () => {
       tNormalUntimed.id,
     ]);
 
-    expect(smartCounts(db).calendar).toBe(5);
+    const eventsOnly = groupTasksByCalendarDate(db, {
+      includeCompleted: true,
+      includeTodos: false,
+    });
+    expect(eventsOnly.size).toBe(0);
+
+    expect(smartCounts(db).calendar).toBe(0);
     expect(tasksForView(db, { type: "smart", id: "calendar" })).toHaveLength(5);
     expect(headerInfo(db, { type: "smart", id: "calendar" }, "zh-CN")).toEqual({
       title: "日历",

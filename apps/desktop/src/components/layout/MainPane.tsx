@@ -30,6 +30,7 @@ import {
   displayListName,
   dueDateLabel,
   formatDateHeader,
+  isEventTask,
   isoToDate,
   presetTone,
   THEME_COLORS,
@@ -437,7 +438,7 @@ export function MainPane({
   return (
     <>
     <main
-      className={`main ${hasBanner ? "on-image" : ""} ${
+      className={`main ${isCalendar ? "calendar-page" : ""} ${hasBanner ? "on-image" : ""} ${
         themePhoto ? "on-photo" : ""
       } ${theme?.color ? "on-color" : ""} ${
         themeColorLight ? "on-light" : ""
@@ -575,24 +576,45 @@ export function MainPane({
             );
           })
         ) : (
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragEnd={onDragEnd}
-          >
-            <SortableContext
-              items={visible.map((t) => t.id)}
-              strategy={verticalListSortingStrategy}
+          <>
+            {(isMyDay || isTomorrow) && visible.some(isEventTask) ? (
+              <div className="section-block">
+                <SectionHeader
+                  title={t(isTomorrow ? "section.tomorrowEvents" : "section.todayEvents")}
+                  count={visible.filter(isEventTask).length}
+                  collapsed={collapsed.includes("events")}
+                  onToggle={() => toggleSection(viewKey(view), "events")}
+                />
+                {!collapsed.includes("events")
+                  ? visible
+                      .filter(isEventTask)
+                      .map((task) => <TaskRow key={task.id} {...rowProps(task)} />)
+                  : null}
+              </div>
+            ) : null}
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={onDragEnd}
             >
-              {visible.map((task) =>
-                sortable ? (
-                  <SortableTaskRow key={task.id} {...rowProps(task)} />
-                ) : (
-                  <TaskRow key={task.id} {...rowProps(task)} />
-                ),
-              )}
-            </SortableContext>
-          </DndContext>
+              <SortableContext
+                items={visible
+                  .filter((t) => !((isMyDay || isTomorrow) && isEventTask(t)))
+                  .map((t) => t.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {visible
+                  .filter((t) => !((isMyDay || isTomorrow) && isEventTask(t)))
+                  .map((task) =>
+                    sortable ? (
+                      <SortableTaskRow key={task.id} {...rowProps(task)} />
+                    ) : (
+                      <TaskRow key={task.id} {...rowProps(task)} />
+                    ),
+                  )}
+              </SortableContext>
+            </DndContext>
+          </>
         )}
 
         {isMyDay && visible.length === 0 && !query.trim() ? (
@@ -630,6 +652,7 @@ export function MainPane({
       {!(view.type === "smart" && view.id === "completed") ? (
         <QuickAdd
           listId={targetListId}
+          kind={isCalendar ? "event" : "todo"}
           myDay={
             isTomorrow
               ? tomorrowISO()
@@ -640,7 +663,7 @@ export function MainPane({
           defaultDueDate={isCalendar ? calendarDate : undefined}
           placeholder={
             isCalendar
-              ? t("calendar.addTaskForDate", {
+              ? t("calendar.addEventForDate", {
                   date: dueDateLabel(calendarDate, locale),
                 })
               : undefined

@@ -5,6 +5,7 @@ import {
   activeGroups,
   activeLists,
   displayListName,
+  isEventTask,
   type Task,
   type TaskList,
 } from "@macrohard-todo/core";
@@ -125,8 +126,9 @@ export function TaskContextMenu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose, task.id, task.title]);
 
+  const isEvent = isEventTask(task);
   const menuWidth = 264;
-  const estHeight = task.dueDate ? 468 : 430;
+  const estHeight = isEvent ? 120 : task.dueDate ? 468 : 430;
   const left = Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8));
   const top = Math.max(8, Math.min(y, window.innerHeight - estHeight - 8));
   const flipLeft = left + menuWidth + 216 > window.innerWidth;
@@ -149,110 +151,114 @@ export function TaskContextMenu({
         e.stopPropagation();
       }}
     >
-      <button
-        role="menuitem"
-        onClick={() => {
-          setMyDay(task.id, inMyDay ? null : today);
-          onClose();
-        }}
-      >
-        <SunIcon size={18} strokeWidth={1.4} />
-        <span>{inMyDay ? t("task.removeFromMyDay") : t("task.addToMyDay")}</span>
-        <span className="menu-hint">Ctrl+T</span>
-      </button>
-      <button
-        role="menuitem"
-        onClick={() => {
-          setMyDay(task.id, inTomorrow ? null : tomorrow);
-          onClose();
-        }}
-      >
-        <SunriseIcon size={18} strokeWidth={1.4} />
-        <span>
-          {inTomorrow ? t("task.removeFromTomorrow") : t("task.addToTomorrow")}
-        </span>
-      </button>
+      {!isEvent ? (
+        <>
+          <button
+            role="menuitem"
+            onClick={() => {
+              setMyDay(task.id, inMyDay ? null : today);
+              onClose();
+            }}
+          >
+            <SunIcon size={18} strokeWidth={1.4} />
+            <span>{inMyDay ? t("task.removeFromMyDay") : t("task.addToMyDay")}</span>
+            <span className="menu-hint">Ctrl+T</span>
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              setMyDay(task.id, inTomorrow ? null : tomorrow);
+              onClose();
+            }}
+          >
+            <SunriseIcon size={18} strokeWidth={1.4} />
+            <span>
+              {inTomorrow ? t("task.removeFromTomorrow") : t("task.addToTomorrow")}
+            </span>
+          </button>
 
-      <button
-        role="menuitem"
-        onClick={() => {
-          toggleImportance(task.id);
-          onClose();
-        }}
-      >
-        {isImportant ? (
-          <StarOffIcon size={18} strokeWidth={1.4} />
-        ) : (
-          <StarOutlineIcon size={18} strokeWidth={1.4} />
-        )}
-        <span>{isImportant ? t("task.unmarkImportant") : t("task.markImportant")}</span>
-      </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              toggleImportance(task.id);
+              onClose();
+            }}
+          >
+            {isImportant ? (
+              <StarOffIcon size={18} strokeWidth={1.4} />
+            ) : (
+              <StarOutlineIcon size={18} strokeWidth={1.4} />
+            )}
+            <span>{isImportant ? t("task.unmarkImportant") : t("task.markImportant")}</span>
+          </button>
 
-      <button
-        role="menuitem"
-        onClick={() => {
-          toggleComplete(task.id);
-          onClose();
-        }}
-      >
-        {task.completed ? (
-          <CircleIcon size={18} strokeWidth={1.4} />
-        ) : (
-          <CompletedIcon size={18} strokeWidth={1.4} />
-        )}
-        <span>{task.completed ? t("task.uncomplete") : t("task.complete")}</span>
-        {!task.completed ? <span className="menu-hint">Ctrl+D</span> : null}
-      </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              toggleComplete(task.id);
+              onClose();
+            }}
+          >
+            {task.completed ? (
+              <CircleIcon size={18} strokeWidth={1.4} />
+            ) : (
+              <CompletedIcon size={18} strokeWidth={1.4} />
+            )}
+            <span>{task.completed ? t("task.uncomplete") : t("task.complete")}</span>
+            {!task.completed ? <span className="menu-hint">Ctrl+D</span> : null}
+          </button>
 
-      <div className="sep" />
+          <div className="sep" />
 
-      <button
-        role="menuitem"
-        onClick={() => {
-          updateTask(task.id, { dueDate: today, dueTime: undefined });
-          onClose();
-        }}
-      >
-        <CalendarTodayIcon size={18} strokeWidth={1.4} />
-        <span>{t("task.dueTodayAction")}</span>
-      </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              updateTask(task.id, { dueDate: today, dueTime: undefined });
+              onClose();
+            }}
+          >
+            <CalendarTodayIcon size={18} strokeWidth={1.4} />
+            <span>{t("task.dueTodayAction")}</span>
+          </button>
 
-      <button
-        role="menuitem"
-        onClick={() => {
-          updateTask(task.id, { dueDate: tomorrow, dueTime: undefined });
-          onClose();
-        }}
-      >
-        <CalendarArrowUpIcon size={18} strokeWidth={1.4} />
-        <span>{t("task.dueTomorrowAction")}</span>
-      </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              updateTask(task.id, { dueDate: tomorrow, dueTime: undefined });
+              onClose();
+            }}
+          >
+            <CalendarArrowUpIcon size={18} strokeWidth={1.4} />
+            <span>{t("task.dueTomorrowAction")}</span>
+          </button>
 
-      <button
-        role="menuitem"
-        onClick={() => {
-          onClose();
-          onPickDate(task, left, top);
-        }}
-      >
-        <CalendarDaysIcon size={18} strokeWidth={1.4} />
-        <span>{t("date.pickDate")}</span>
-      </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              onPickDate(task, left, top);
+            }}
+          >
+            <CalendarDaysIcon size={18} strokeWidth={1.4} />
+            <span>{t("date.pickDate")}</span>
+          </button>
 
-      {task.dueDate ? (
-        <button
-          role="menuitem"
-          onClick={() => {
-            updateTask(task.id, { dueDate: undefined, dueTime: undefined });
-            onClose();
-          }}
-        >
-          <CalendarDaysIcon size={18} strokeWidth={1.4} />
-          <span>{t("task.removeDueDate")}</span>
-        </button>
+          {task.dueDate ? (
+            <button
+              role="menuitem"
+              onClick={() => {
+                updateTask(task.id, { dueDate: undefined, dueTime: undefined });
+                onClose();
+              }}
+            >
+              <CalendarDaysIcon size={18} strokeWidth={1.4} />
+              <span>{t("task.removeDueDate")}</span>
+            </button>
+          ) : null}
+
+          <div className="sep" />
+        </>
       ) : null}
-
-      <div className="sep" />
 
       <div
         ref={flyoutRef}

@@ -8,7 +8,7 @@ import {
   Sunrise,
   Trash2,
 } from "lucide-react-native";
-import { addDaysISO, todayISO, type Task } from "@macrohard-todo/core";
+import { addDaysISO, isEventTask, todayISO, type Task } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { ActionSheet, type ActionSheetItem } from "./ActionSheet";
@@ -48,97 +48,117 @@ export function TaskActionSheet({
   const today = todayISO();
   const tomorrow = addDaysISO(today, 1);
 
+  const isEvent = Boolean(task && isEventTask(task));
+
   const items: ActionSheetItem[] = task
     ? [
-        {
-          key: "myday",
-          label: task.myDay === today ? t("task.removeFromMyDay") : t("task.addToMyDay"),
-          icon: (
-            <Sun
-              size={19}
-              color={task.myDay === today ? palette.accent : palette.textSecondary}
-            />
-          ),
-          accent: task.myDay === today,
-          onPress: () => onToggleMyDay(task),
-        },
-        ...(onToggleTomorrow
+        ...(!isEvent
           ? [
               {
-                key: "tomorrow",
+                key: "myday",
                 label:
-                  task.myDay === tomorrow
-                    ? t("task.removeFromTomorrow")
-                    : t("task.addToTomorrow"),
+                  task.myDay === today
+                    ? t("task.removeFromMyDay")
+                    : t("task.addToMyDay"),
                 icon: (
-                  <Sunrise
+                  <Sun
                     size={19}
                     color={
-                      task.myDay === tomorrow
+                      task.myDay === today
                         ? palette.accent
                         : palette.textSecondary
                     }
                   />
                 ),
-                accent: task.myDay === tomorrow,
-                onPress: () => onToggleTomorrow(task),
+                accent: task.myDay === today,
+                onPress: () => onToggleMyDay(task),
+              },
+              ...(onToggleTomorrow
+                ? [
+                    {
+                      key: "tomorrow",
+                      label:
+                        task.myDay === tomorrow
+                          ? t("task.removeFromTomorrow")
+                          : t("task.addToTomorrow"),
+                      icon: (
+                        <Sunrise
+                          size={19}
+                          color={
+                            task.myDay === tomorrow
+                              ? palette.accent
+                              : palette.textSecondary
+                          }
+                        />
+                      ),
+                      accent: task.myDay === tomorrow,
+                      onPress: () => onToggleTomorrow(task),
+                    },
+                  ]
+                : []),
+              {
+                key: "star",
+                label:
+                  task.importance === "high"
+                    ? t("task.unmarkImportant")
+                    : t("task.markImportant"),
+                icon: (
+                  <Star
+                    size={19}
+                    color={
+                      task.importance === "high"
+                        ? palette.accent
+                        : palette.textSecondary
+                    }
+                    fill={
+                      task.importance === "high" ? palette.accent : "transparent"
+                    }
+                  />
+                ),
+                accent: task.importance === "high",
+                onPress: () => onToggleStar(task),
+              },
+              {
+                key: "complete",
+                label: task.completed ? t("task.uncomplete") : t("task.complete"),
+                icon: (
+                  <CheckCircle2
+                    size={19}
+                    color={
+                      task.completed ? palette.accent : palette.textSecondary
+                    }
+                  />
+                ),
+                onPress: () => onToggleComplete(task),
+              },
+              {
+                key: "due-today",
+                label: t("task.dueTodayAction"),
+                sublabel: today,
+                icon: <Calendar size={19} color={palette.textSecondary} />,
+                dividerBefore: true,
+                onPress: () => onSetDueDate(task, today),
+              },
+              {
+                key: "due-tomorrow",
+                label: t("task.dueTomorrowAction"),
+                sublabel: tomorrow,
+                icon: <Calendar size={19} color={palette.textSecondary} />,
+                onPress: () => onSetDueDate(task, tomorrow),
+              },
+              {
+                key: "due-pick",
+                label: t("date.pickDate"),
+                icon: <Calendar size={19} color={palette.textSecondary} />,
+                onPress: () => onPickDueDate(task),
               },
             ]
           : []),
         {
-          key: "star",
-          label: task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant"),
-          icon: (
-            <Star
-              size={19}
-              color={
-                task.importance === "high" ? palette.accent : palette.textSecondary
-              }
-              fill={
-                task.importance === "high" ? palette.accent : "transparent"
-              }
-            />
-          ),
-          accent: task.importance === "high",
-          onPress: () => onToggleStar(task),
-        },
-        {
-          key: "complete",
-          label: task.completed ? t("task.uncomplete") : t("task.complete"),
-          icon: (
-            <CheckCircle2
-              size={19}
-              color={task.completed ? palette.accent : palette.textSecondary}
-            />
-          ),
-          onPress: () => onToggleComplete(task),
-        },
-        {
-          key: "due-today",
-          label: t("task.dueTodayAction"),
-          sublabel: today,
-          icon: <Calendar size={19} color={palette.textSecondary} />,
-          dividerBefore: true,
-          onPress: () => onSetDueDate(task, today),
-        },
-        {
-          key: "due-tomorrow",
-          label: t("task.dueTomorrowAction"),
-          sublabel: tomorrow,
-          icon: <Calendar size={19} color={palette.textSecondary} />,
-          onPress: () => onSetDueDate(task, tomorrow),
-        },
-        {
-          key: "due-pick",
-          label: t("date.pickDate"),
-          icon: <Calendar size={19} color={palette.textSecondary} />,
-          onPress: () => onPickDueDate(task),
-        },
-        {
           key: "move",
           label: t("task.moveToEllipsis"),
           icon: <FolderInput size={19} color={palette.textSecondary} />,
-          dividerBefore: true,
+          dividerBefore: !isEvent,
           onPress: () => onMoveToList(task),
         },
         {

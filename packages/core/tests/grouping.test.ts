@@ -14,6 +14,9 @@ import { addDaysISO, isoToDate, todayISO } from "@macrohard-todo/core";
 import {
   completedTasksForView,
   defaultCollapsedSections,
+  isTaskInMyDay,
+  isTaskInTomorrow,
+  listCounts,
   myDaySuggestions,
   plannedBucketKey,
   plannedRangeTitle,
@@ -428,27 +431,73 @@ describe("completedTasksForView", () => {
 });
 
 describe("event semantics", () => {
-  it("keeps events out of overdue buckets, completed lists, counts, and suggestions", () => {
-    const event = createTask("dev", {
-      listId: DEFAULT_LIST_ID,
-      title: "会议",
-      kind: "event",
-      dueDate: "2026-09-01",
-    });
-    const db: DB = { ...createDB("dev"), tasks: [event] };
+  it("keeps events out of todo lists, planned, overdue, completed, counts, and suggestions", () => {
+    const today = todayISO();
+    const yesterday = addDaysISO(today, -1);
+    const tomorrow = addDaysISO(today, 1);
+    const nextYear = addDaysISO(today, 365);
 
-    // 过去日程不归逾期
-    expect(
-      plannedBucketKey(event, "2026-09-02", "2026-09-03", "2026-09-07"),
-    ).toBe("today");
-    expect(
-      sectionsForView(db, { type: "smart", id: "planned" }, [event]),
-    ).toEqual([]);
-    expect(
-      completedTasksForView(db, { type: "list", id: DEFAULT_LIST_ID }),
-    ).toEqual([]);
+    const pastEvent = createTask("dev", {
+      listId: DEFAULT_LIST_ID,
+      title: "昨天会议",
+      kind: "event",
+      startDate: yesterday,
+      dueDate: yesterday,
+    });
+    const todayEvent = createTask("dev", {
+      listId: DEFAULT_LIST_ID,
+      title: "今天跨天发布",
+      kind: "event",
+      startDate: yesterday,
+      dueDate: tomorrow,
+    });
+    const futureEvent = createTask("dev", {
+      listId: DEFAULT_LIST_ID,
+      title: "一年后峰会",
+      kind: "event",
+      startDate: nextYear,
+      dueDate: nextYear,
+    });
+    const db: DB = {
+      ...createDB("dev"),
+      settings: {
+        ...createDB("dev").settings,
+        showOverdueInMyDay: true,
+        showDueTodayInMyDay: true,
+      },
+      tasks: [pastEvent, todayEvent, futureEvent],
+    };
+
+    // 普通清单 / 全部 / 重要 / 计划内 / 已完成 均不展示日程
+    expect(tasksForView(db, { type: "list", id: DEFAULT_LIST_ID })).toEqual([]);
+    expect(tasksForView(db, { type: "smart", id: "all" })).toEqual([]);
+    expect(tasksForView(db, { type: "smart", id: "important" })).toEqual([]);
+    expect(tasksForView(db, { type: "smart", id: "planned" })).toEqual([]);
+    expect(tasksForView(db, { type: "smart", id: "completed" })).toEqual([]);
+    expect(sectionsForView(db, { type: "smart", id: "planned" }, db.tasks)).toEqual([]);
+    expect(completedTasksForView(db, { type: "list", id: DEFAULT_LIST_ID })).toEqual([]);
+    expect(listCounts(db)[DEFAULT_LIST_ID] ?? 0).toBe(0);
+    expect(smartCounts(db).all).toBe(0);
+    expect(smartCounts(db).planned).toBe(0);
     expect(smartCounts(db).completed).toBe(0);
-    expect(myDaySuggestions(db).map((t) => t.id)).not.toContain(event.id);
+    expect(smartCounts(db).calendar).toBe(2); // todayEvent + futureEvent
+
+    // 我的一天 / 明天只展示当天生效的日程，过去日程即使开启逾期包含也绝不泄漏
+    expect(isTaskInMyDay(pastEvent, today, { includeDueToday: true, includeOverdue: true })).toBe(false);
+    expect(isTaskInMyDay(todayEvent, today, { includeDueToday: false, includeOverdue: false })).toBe(true);
+    expect(isTaskInMyDay(futureEvent, today, { includeDueToday: true, includeOverdue: true })).toBe(false);
+    expect(isTaskInTomorrow(todayEvent, tomorrow, false)).toBe(true);
+    expect(isTaskInTomorrow(pastEvent, tomorrow, true)).toBe(false);
+    expect(tasksForView(db, { type: "smart", id: "myday" }).map((t) => t.id)).toEqual([todayEvent.id]);
+    expect(tasksForView(db, { type: "smart", id: "tomorrow" }).map((t) => t.id)).toEqual([todayEvent.id]);
+
+    // 建议面板排除日程
+    expect(myDaySuggestions(db)).toEqual([]);
+
+    // plannedBucketKey 仍保持过去日程不归逾期
+    expect(
+      plannedBucketKey(pastEvent, today, tomorrow, addDaysISO(today, 6)),
+    ).toBe("today");
   });
 });
 

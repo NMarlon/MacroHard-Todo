@@ -21,7 +21,6 @@ import {
   ArrowUp,
   Bell,
   Calendar,
-  Check,
   Plus,
   Repeat,
   Star,
@@ -100,7 +99,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
 
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     const [quickTitle, setQuickTitle] = useState("");
-    const [quickKind, setQuickKind] = useState<TaskKind>("todo");
+    const quickKind: TaskKind = defaultKind ?? "todo";
     const [quickMyDay, setQuickMyDay] = useState(false);
     const [quickImportant, setQuickImportant] = useState(false);
     const [quickDueDate, setQuickDueDate] = useState<string | undefined>(
@@ -126,7 +125,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
 
     // 切换视图或日历选中日期时重置快速添加默认属性
     useEffect(() => {
-      setQuickKind(defaultKind ?? "todo");
       setQuickMyDay(view.type === "smart" && view.id === "myday");
       setQuickImportant(view.type === "smart" && view.id === "important");
       setQuickDueDate(
@@ -369,33 +367,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                     </Pressable>
                   </>
                 ) : null}
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.toolBtn,
-                  {
-                    backgroundColor: palette.bgGrouped,
-                    paddingHorizontal: 10,
-                  },
-                ]}
-                onPress={() =>
-                  setQuickKind((kind) => (kind === "event" ? "todo" : "event"))
-                }
-                accessibilityLabel={t("task.kind")}
-              >
-                {quickKind === "event" ? (
-                  <Calendar size={20} color={accentColor} />
-                ) : (
-                  <Check size={20} color={accentColor} />
-                )}
-                <Text style={[styles.toolChipText, { color: accentColor }]}>
-                  {t(
-                    quickKind === "event"
-                      ? "task.kind.event"
-                      : "task.kind.todo",
-                  )}
-                </Text>
               </Pressable>
 
               <Pressable

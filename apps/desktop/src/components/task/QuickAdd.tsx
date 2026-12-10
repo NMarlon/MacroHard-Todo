@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import { todayISO, type TaskKind } from "@macrohard-todo/core";
-import { PlusIcon } from "../ui/icons";
+import { CalendarIcon, PlusIcon } from "../ui/icons";
 
 export function QuickAdd({
   listId,
+  kind = "todo",
   myDay,
   important,
   dueToday,
@@ -13,6 +14,7 @@ export function QuickAdd({
   placeholder,
 }: {
   listId?: string;
+  kind?: TaskKind;
   myDay?: boolean | string;
   important?: boolean;
   dueToday?: boolean;
@@ -22,7 +24,6 @@ export function QuickAdd({
   const { t } = useI18n();
   const [value, setValue] = useState("");
   const [editing, setEditing] = useState(false);
-  const [kind, setKind] = useState<TaskKind>("todo");
   const addTask = useStore((s) => s.addTask);
   const nonce = useStore((s) => s.quickAddNonce);
   const ref = useRef<HTMLInputElement>(null);
@@ -37,10 +38,11 @@ export function QuickAdd({
     if (nonce > 0) ref.current?.select();
   }, [editing, nonce]);
 
+  const isEvent = kind === "event";
+
   const submit = () => {
     if (!listId) return;
     const date = defaultDueDate ?? (dueToday ? todayISO() : undefined);
-    const isEvent = kind === "event";
     const id = addTask({
       listId,
       title: value,
@@ -52,16 +54,19 @@ export function QuickAdd({
     });
     if (id) {
       setValue("");
-      setKind("todo");
       ref.current?.focus();
     }
   };
 
   const cancel = () => {
     setValue("");
-    setKind("todo");
     setEditing(false);
   };
+
+  const labelText = listId
+    ? (placeholder ??
+      (isEvent ? t("task.addEventPlaceholder") : t("task.addPlaceholder")))
+    : t("quickAdd.noList");
 
   return (
     <div className={`quick-add ${editing ? "editing" : ""}`}>
@@ -75,15 +80,17 @@ export function QuickAdd({
             }
           }}
         >
-          <span className="checkbox add-task-checkbox" aria-hidden />
+          {isEvent ? (
+            <span className="task-event-icon quick-add-event-icon" aria-hidden>
+              <CalendarIcon strokeWidth={1.6} />
+            </span>
+          ) : (
+            <span className="checkbox add-task-checkbox" aria-hidden />
+          )}
           <input
             ref={ref}
             value={value}
-            placeholder={
-              listId
-                ? (placeholder ?? t("task.addPlaceholder"))
-                : t("quickAdd.noList")
-            }
+            placeholder={labelText}
             disabled={!listId}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
@@ -99,16 +106,6 @@ export function QuickAdd({
               if (!value.trim()) setEditing(false);
             }}
           />
-          <button
-            type="button"
-            className={`quick-add-kind ${kind === "event" ? "active" : ""}`}
-            onClick={() => setKind((k) => (k === "event" ? "todo" : "event"))}
-            aria-label={t("task.kind")}
-            aria-pressed={kind === "event"}
-            title={t("task.kind")}
-          >
-            {t(kind === "event" ? "task.kind.event" : "task.kind.todo")}
-          </button>
           <span className="hint">{t("quickAdd.enterHint")}</span>
         </div>
       ) : (
@@ -121,11 +118,7 @@ export function QuickAdd({
           <span className="plus">
             <PlusIcon />
           </span>
-          <span className="quick-add-label">
-            {listId
-              ? (placeholder ?? t("task.addPlaceholder"))
-              : t("quickAdd.noList")}
-          </span>
+          <span className="quick-add-label">{labelText}</span>
         </button>
       )}
     </div>

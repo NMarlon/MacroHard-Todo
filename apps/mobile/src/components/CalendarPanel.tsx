@@ -132,6 +132,7 @@ export function CalendarPanel({
   const [cursorISO, setCursorISO] = useState(today);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => isoToDate(today).getFullYear());
+  const [showTodos, setShowTodos] = useState(false);
   const [gridHeight, setGridHeight] = useState(0);
   const [nowMinutes, setNowMinutes] = useState(() => {
     const n = new Date();
@@ -175,11 +176,14 @@ export function CalendarPanel({
   );
 
   const tasksByDate = useMemo(
-    () => groupTasksByCalendarDate(db),
-    [db],
+    () => groupTasksByCalendarDate(db, { includeTodos: showTodos }),
+    [db, showTodos],
   );
 
-  const visibleTasks = useMemo(() => activeTasks(db), [db]);
+  const visibleTasks = useMemo(
+    () => (showTodos ? activeTasks(db) : activeTasks(db).filter(isEventTask)),
+    [db, showTodos],
+  );
 
   const weekDates = useMemo(
     () => weekCells.map((cell) => cell.iso),
@@ -361,11 +365,32 @@ export function CalendarPanel({
         </View>
 
         <Pressable
+          style={[
+            styles.modeTab,
+            showTodos && { backgroundColor: palette.card },
+          ]}
+          onPress={() => setShowTodos((v) => !v)}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityState={{ selected: showTodos }}
+          accessibilityLabel={t("calendar.showTodos")}
+        >
+          <Text
+            style={[
+              styles.modeTabText,
+              { color: showTodos ? palette.text : headerFg },
+            ]}
+          >
+            {t("task.kind.todo")}
+          </Text>
+        </Pressable>
+
+        <Pressable
           style={styles.headerBtn}
           onPress={onAdd}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel={t("calendar.addTaskForDate", {
+          accessibilityLabel={t("calendar.addEventForDate", {
             date: dueDateLabel(selectedDate, locale),
           })}
         >

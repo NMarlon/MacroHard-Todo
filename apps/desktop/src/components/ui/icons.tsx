@@ -70,6 +70,7 @@ export {
   PinOff as PinOffIcon,
   Lock as LockIcon,
   Unlock as UnlockIcon,
+  ListFilter as FilterIcon,
   SlidersHorizontal as SlidersIcon,
   BarChart3 as StatsIcon,
   Zap as QuickAddIcon,

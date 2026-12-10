@@ -3,6 +3,7 @@ import { activeTasks, type DB, type Task, type WeekStartDay } from "./model";
 import { getActiveLocale, type Locale } from "../i18n";
 import {
   hhmmToMinutes,
+  isEventTask,
   isSpanTask,
   isTaskAllDay,
   isValidHHmm,
@@ -134,11 +135,13 @@ const MAX_CALENDAR_SPAN_DAYS = 366;
 /** 按日期聚合有排期任务（跨天段状任务会出现在覆盖的每一天） */
 export function groupTasksByCalendarDate(
   db: DB,
-  options?: { includeCompleted?: boolean },
+  options?: { includeCompleted?: boolean; includeTodos?: boolean },
 ): Map<string, Task[]> {
   const includeCompleted = options?.includeCompleted ?? true;
+  const includeTodos = options?.includeTodos ?? true;
   const map = new Map<string, Task[]>();
   for (const task of activeTasks(db)) {
+    if (!includeTodos && !isEventTask(task)) continue;
     if (!includeCompleted && task.completed) continue;
     const range = taskCalendarRange(task);
     if (!range) continue;

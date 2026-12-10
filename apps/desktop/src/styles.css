@@ -902,15 +902,18 @@ select {
 
 /* ---------------- 主区域 ---------------- */
 
-.main,
-.detail-panel {
+.main {
   --theme-accent: var(--theme-accent-light, var(--accent));
   --theme-accent-hover: var(--theme-accent-hover-light, var(--accent-hover));
 }
-:root[data-theme="dark"] .main,
-:root[data-theme="dark"] .detail-panel {
+:root[data-theme="dark"] .main {
   --theme-accent: var(--theme-accent-dark, var(--accent));
   --theme-accent-hover: var(--theme-accent-hover-dark, var(--accent-hover));
+}
+/* 右侧详情面板遵循原版 Microsoft To Do：高亮色固定为系统 Fluent 蓝，避免红/暖色主题与逾期红混淆 */
+.detail-panel {
+  --theme-accent: var(--accent);
+  --theme-accent-hover: var(--accent-hover);
 }
 
 .main {
@@ -1701,7 +1704,7 @@ select {
   background: var(--quick-add-hover);
 }
 .quick-add.editing {
-  padding: 10px 8px;
+  padding: 10px 14px;
   border-color: var(--task-card-border);
   border-radius: 4px;
   background: var(--task-card-bg);
@@ -1712,7 +1715,8 @@ select {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 0;
   border: none;
   background: transparent;
@@ -1728,27 +1732,14 @@ select {
 .quick-add-editing {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
 }
-.quick-add-editing .add-task-checkbox {
+.quick-add-editing .add-task-checkbox,
+.quick-add-editing .quick-add-event-icon {
   pointer-events: none;
-}
-.quick-add-kind {
   flex-shrink: 0;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 3px 8px;
-  cursor: pointer;
-}
-.quick-add-kind.active {
-  border-color: var(--theme-accent, var(--accent));
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 12%, transparent);
-  color: var(--theme-accent, var(--accent));
 }
 .quick-add .plus {
   color: var(--text-secondary);
@@ -2784,6 +2775,38 @@ button.detail-row:hover {
 .detail-row .clear-btn:hover {
   background: var(--border);
   color: var(--text);
+}
+
+.detail-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  flex: 0 0 auto;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.detail-switch-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: transform 150ms ease, background 150ms ease;
+}
+
+.detail-switch.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.detail-switch.on .detail-switch-thumb {
+  background: var(--on-accent);
+  transform: translateX(16px);
 }
 
 .detail-repeat-row {
@@ -5167,14 +5190,61 @@ button.detail-row:hover {
   margin: 8px 0;
 }
 
-/* Desktop Calendar View (Month & Week) */
+/* Desktop Calendar View (Month & Week) — Outlook-inspired airy Fluent surface */
+.main.calendar-page .main-header {
+  padding: 16px 20px 6px 20px;
+}
+
+.main.calendar-page .quick-add {
+  margin: 8px 20px 12px 20px;
+  padding: 8px 12px;
+  border-radius: 4px;
+}
+
 .calendar-root {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 6px 40px 10px;
-  gap: 10px;
+  padding: 4px 20px 4px;
+  gap: 0;
+}
+
+.calendar-surface {
+  --cal-event-accent: #0f6cbd;
+  --cal-event-bg: #e1effa;
+  --cal-event-bg-hover: #cfe4fa;
+  --cal-event-past-bg: #f0f6fc;
+  --cal-event-past-accent: #8abce6;
+  --cal-todo-bg: #ffffff;
+  --cal-todo-bg-hover: #f5f5f5;
+  --cal-todo-border: #e1dfdd;
+  --cal-done-bg: #f3f2f1;
+  --cal-overdue-bg: #fde7e9;
+  --cal-overdue-fg: #a4262c;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--task-card-bg);
+  box-shadow: var(--task-card-shadow);
+  overflow: hidden;
+}
+
+:root[data-theme="dark"] .calendar-surface {
+  --cal-event-accent: #479ef5;
+  --cal-event-bg: #1c3144;
+  --cal-event-bg-hover: #243f57;
+  --cal-event-past-bg: #232c35;
+  --cal-event-past-accent: #3a6082;
+  --cal-todo-bg: #2d2c2b;
+  --cal-todo-bg-hover: #353433;
+  --cal-todo-border: #444240;
+  --cal-done-bg: #282726;
+  --cal-overdue-bg: #442726;
+  --cal-overdue-fg: #f1707b;
 }
 
 .calendar-toolbar {
@@ -5182,14 +5252,17 @@ button.detail-row:hover {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background: var(--task-card-bg);
 }
 
 .calendar-nav,
 .calendar-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .cal-period-wrap {
@@ -5206,7 +5279,7 @@ button.detail-row:hover {
   height: 28px;
   padding: 0 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: var(--text);
   cursor: pointer;
@@ -5233,23 +5306,6 @@ button.detail-row:hover {
   transform: rotate(180deg);
 }
 
-.main.on-image:not(.on-light):not(.on-art-light) .calendar-period-btn {
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
-.main.on-image:not(.on-light):not(.on-art-light) .calendar-period-btn:hover,
-.main.on-image:not(.on-light):not(.on-art-light) .calendar-period-btn.open {
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.main.on-image.on-light .calendar-period-btn:hover,
-.main.on-image.on-light .calendar-period-btn.open,
-.main.on-image.on-art-light .calendar-period-btn:hover,
-.main.on-image.on-art-light .calendar-period-btn.open {
-  background: rgba(255, 255, 255, 0.65);
-}
-
 .cal-month-picker {
   position: absolute;
   top: calc(100% + 6px);
@@ -5257,7 +5313,7 @@ button.detail-row:hover {
   z-index: 60;
   width: 236px;
   padding: 10px;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--bg-input);
   box-shadow: var(--shadow);
@@ -5399,13 +5455,19 @@ button.detail-row:hover {
   justify-content: center;
   height: 28px;
   padding: 0 9px;
-  border-radius: 6px;
+  border-radius: 4px;
   border: 1px solid var(--border);
-  background: var(--task-card-bg);
+  background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.cal-tool-btn.cal-nav-arrow {
+  border-color: transparent;
+  padding: 0 6px;
 }
 
 .cal-tool-btn:hover {
@@ -5417,6 +5479,61 @@ button.detail-row:hover {
   border-color: var(--theme-accent, var(--accent));
   background: color-mix(in srgb, var(--theme-accent, var(--accent)) 12%, var(--task-card-bg));
   color: var(--theme-accent, var(--accent));
+}
+
+.cal-filter-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.cal-filter-btn {
+  gap: 5px;
+}
+
+.cal-filter-btn.open .cal-period-chevron {
+  transform: rotate(180deg);
+}
+
+.cal-filter-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 152px;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cal-filter-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 100ms ease;
+}
+
+.cal-filter-item:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.cal-filter-item:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .cal-toggle-chip {
@@ -5449,9 +5566,9 @@ button.detail-row:hover {
 .cal-mode-switch {
   display: inline-flex;
   padding: 2px;
-  border-radius: 6px;
+  border-radius: 4px;
   border: 1px solid var(--border);
-  background: var(--task-card-bg);
+  background: var(--hover);
   gap: 2px;
 }
 
@@ -5462,7 +5579,7 @@ button.detail-row:hover {
   font-size: 12px;
   font-weight: 500;
   padding: 3px 10px;
-  border-radius: 4px;
+  border-radius: 3px;
   cursor: pointer;
 }
 
@@ -5476,8 +5593,8 @@ button.detail-row:hover {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: none;
+  border-radius: 0;
   background: var(--task-card-bg);
   overflow: hidden;
 }
@@ -5485,16 +5602,16 @@ button.detail-row:hover {
 .cal-weekday-row {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-bottom: 1px solid var(--border);
-  background: var(--hover);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  background: transparent;
 }
 
 .cal-weekday-head {
-  padding: 6px 8px;
+  padding: 6px 8px 5px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-secondary);
-  text-align: center;
+  text-align: left;
 }
 
 .cal-weekday-head.weekend {
@@ -5519,20 +5636,20 @@ button.detail-row:hover {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  padding: 4px 6px;
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  padding: 5px 7px;
+  border-right: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
   background: var(--task-card-bg);
   cursor: pointer;
   transition: background 100ms ease;
 }
 
 .cal-cell.weekend:not(.outside) {
-  background: rgba(194, 81, 78, 0.032);
+  background: transparent;
 }
 
 :root[data-theme="dark"] .cal-cell.weekend:not(.outside) {
-  background: rgba(235, 132, 128, 0.055);
+  background: transparent;
 }
 
 .cal-cell.weekend:not(.outside) .cal-day-num:not(.today) {
@@ -5548,19 +5665,19 @@ button.detail-row:hover {
 }
 
 .cal-cell.outside {
-  background: rgba(0, 0, 0, 0.065);
+  background: rgba(0, 0, 0, 0.022);
 }
 
 :root[data-theme="dark"] .cal-cell.outside {
-  background: rgba(255, 255, 255, 0.075);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .main.on-image .cal-cell.outside {
-  background: rgba(0, 0, 0, 0.075);
+  background: rgba(0, 0, 0, 0.028);
 }
 
 :root[data-theme="dark"] .main.on-image .cal-cell.outside {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
 }
 
 .cal-cell.outside .cal-day-num:not(.today),
@@ -5638,8 +5755,9 @@ button.detail-row:hover {
 
 .cal-lunar-label {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-tertiary);
+  opacity: 0.72;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5647,6 +5765,7 @@ button.detail-row:hover {
 
 .cal-lunar-label.festival {
   color: var(--theme-accent, var(--accent));
+  opacity: 0.9;
   font-weight: 500;
 }
 
@@ -5666,11 +5785,11 @@ button.detail-row:hover {
   gap: 5px;
   padding: 2px 6px;
   border-radius: 3px;
-  border: 1px solid color-mix(in srgb, var(--theme-accent, var(--accent)) 24%, transparent);
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 12%, var(--task-card-bg));
+  border: 1px solid var(--cal-todo-border, var(--border));
+  background: var(--cal-todo-bg, var(--task-card-bg));
   color: var(--text);
   font-size: 12px;
-  line-height: 1.25;
+  line-height: 1.3;
   cursor: grab;
   min-width: 0;
   flex-shrink: 0;
@@ -5678,25 +5797,24 @@ button.detail-row:hover {
 }
 
 .cal-pill:hover {
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 18%, var(--task-card-bg));
-  border-color: color-mix(in srgb, var(--theme-accent, var(--accent)) 40%, transparent);
+  background: var(--cal-todo-bg-hover, var(--hover));
+  border-color: var(--cal-todo-border, var(--border));
 }
 
 .cal-pill.selected {
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 22%, var(--task-card-bg));
-  border-color: color-mix(in srgb, var(--theme-accent, var(--accent)) 65%, transparent);
+  outline: 1.5px solid var(--cal-event-accent, var(--accent));
+  outline-offset: -1px;
 }
 
 .cal-pill.overdue {
-  background: rgba(209, 52, 56, 0.16);
-  border-color: rgba(209, 52, 56, 0.55);
-  color: var(--danger);
+  background: var(--cal-overdue-bg, #fde7e9);
+  border-color: transparent;
+  color: var(--cal-overdue-fg, var(--danger));
 }
 
 .cal-pill.done {
-  opacity: 0.72;
-  background: rgba(128, 128, 128, 0.1);
-  border-color: var(--border);
+  background: var(--cal-done-bg, #f3f2f1);
+  border-color: transparent;
 }
 
 .cal-pill.done .cal-pill-title {
@@ -7009,8 +7127,8 @@ html[data-window="widget"] #root {
   padding: 0 6px;
   margin: 0 2px;
   border-radius: 3px;
-  border: 1px solid color-mix(in srgb, var(--theme-accent, var(--accent)) 24%, transparent);
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 12%, var(--task-card-bg));
+  border: 1px solid var(--cal-todo-border, var(--border));
+  background: var(--cal-todo-bg, var(--task-card-bg));
   color: var(--text);
   font-size: 11.5px;
   font-weight: 500;
@@ -7020,25 +7138,25 @@ html[data-window="widget"] #root {
 }
 
 .cal-span-bar:hover {
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 18%, var(--task-card-bg));
-  border-color: color-mix(in srgb, var(--theme-accent, var(--accent)) 40%, transparent);
+  background: var(--cal-todo-bg-hover, var(--hover));
 }
 
 .cal-span-bar.selected {
-  outline: 1.5px solid var(--theme-accent, var(--accent));
+  outline: 1.5px solid var(--cal-event-accent, var(--accent));
+  outline-offset: -1px;
 }
 
 .cal-span-bar.done {
-  opacity: 0.72;
   text-decoration: line-through;
-  background: rgba(128, 128, 128, 0.1);
-  border-color: var(--border);
+  background: var(--cal-done-bg, #f3f2f1);
+  border-color: transparent;
+  color: var(--text-tertiary);
 }
 
 .cal-span-bar.overdue {
-  background: rgba(209, 52, 56, 0.16);
-  border-color: rgba(209, 52, 56, 0.55);
-  color: var(--danger);
+  background: var(--cal-overdue-bg, #fde7e9);
+  border-color: transparent;
+  color: var(--cal-overdue-fg, var(--danger));
 }
 
 .cal-span-bar.cont-left {
@@ -7073,10 +7191,10 @@ html[data-window="widget"] #root {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: none;
+  border-radius: 0;
   overflow: hidden;
-  background: var(--bg-main);
+  background: var(--task-card-bg);
 }
 
 .cal-week-top-header {
@@ -7215,39 +7333,40 @@ html[data-window="widget"] #root {
 .cal-time-block {
   position: absolute;
   z-index: 3;
-  border-radius: 4px;
-  border: 1px solid color-mix(in srgb, var(--theme-accent, var(--accent)) 24%, transparent);
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 12%, var(--task-card-bg));
+  border-radius: 3px;
+  border: 1px solid var(--cal-todo-border, var(--border));
+  background: var(--cal-todo-bg, var(--task-card-bg));
   color: var(--text);
   padding: 3px 6px;
   overflow: hidden;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
   display: flex;
   flex-direction: column;
   gap: 1px;
+  transition: background 100ms ease, border-color 100ms ease;
 }
 
 .cal-time-block:hover {
-  background: color-mix(in srgb, var(--theme-accent, var(--accent)) 18%, var(--task-card-bg));
-  border-color: color-mix(in srgb, var(--theme-accent, var(--accent)) 40%, transparent);
+  background: var(--cal-todo-bg-hover, var(--hover));
 }
 
 .cal-time-block.selected {
-  outline: 1.5px solid var(--theme-accent, var(--accent));
+  outline: 1.5px solid var(--cal-event-accent, var(--accent));
+  outline-offset: -1px;
 }
 
 .cal-time-block.done {
-  opacity: 0.72;
   text-decoration: line-through;
-  background: rgba(128, 128, 128, 0.1);
-  border-color: var(--border);
+  background: var(--cal-done-bg, #f3f2f1);
+  border-color: transparent;
+  color: var(--text-tertiary);
 }
 
 .cal-time-block.overdue {
-  background: rgba(209, 52, 56, 0.16);
-  border-color: rgba(209, 52, 56, 0.55);
-  color: var(--danger);
+  background: var(--cal-overdue-bg, #fde7e9);
+  border-color: transparent;
+  color: var(--cal-overdue-fg, var(--danger));
 }
 
 .cal-pill.recurring-overdue,
@@ -7261,31 +7380,51 @@ html[data-window="widget"] #root {
     0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-/* 日程：时间驱动，使用中性色，不使用逾期红 */
+/* 日程：Outlook / Fluent 纯实底浅色条 + 左侧 3px 实色竖线，清透不发灰 */
 .cal-pill.event,
 .cal-span-bar.event,
 .cal-time-block.event {
-  background: rgba(128, 128, 128, 0.08);
-  border-color: var(--border);
-  color: var(--text-secondary);
+  background: var(--cal-event-bg, #e1effa);
+  border-color: transparent;
+  box-shadow: inset 3px 0 0 0 var(--cal-event-accent, #0f6cbd);
+  padding-left: 8px;
+  color: var(--text);
+}
+
+.cal-span-bar.event.cont-left {
+  box-shadow: none;
+  padding-left: 6px;
+}
+
+.cal-pill.event:hover,
+.cal-span-bar.event:hover,
+.cal-time-block.event:hover {
+  background: var(--cal-event-bg-hover, #cfe4fa);
 }
 
 .cal-pill.event .cal-pill-time,
 .cal-time-block.event .cal-time-block-meta {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 }
 
 .cal-pill.event-past,
 .cal-span-bar.event-past,
 .cal-time-block.event-past {
-  opacity: 0.62;
+  background: var(--cal-event-past-bg, #f0f6fc);
+  box-shadow: inset 3px 0 0 0 var(--cal-event-past-accent, #8abce6);
+  color: var(--text-secondary);
+}
+
+.cal-span-bar.event-past.cont-left {
+  box-shadow: none;
 }
 
 :root[data-theme="dark"] .cal-pill.overdue,
 :root[data-theme="dark"] .cal-span-bar.overdue,
 :root[data-theme="dark"] .cal-time-block.overdue {
-  background: rgba(255, 107, 94, 0.16);
-  border-color: rgba(255, 107, 94, 0.5);
+  background: var(--cal-overdue-bg, #442726);
+  border-color: transparent;
+  color: var(--cal-overdue-fg, #f1707b);
 }
 
 .cal-time-block-head {

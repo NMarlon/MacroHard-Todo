@@ -28,7 +28,6 @@ import {
   type Task,
   type TaskReminder,
 } from "@macrohard-todo/core";
-import { smartTheme, themeAccent } from "../../theme/themes";
 import { DateTimePicker } from "../ui/DateTimePicker";
 import { RepeatDialog } from "../dialogs/RepeatDialog";
 import { MarkdownNotes } from "./MarkdownNotes";
@@ -149,7 +148,6 @@ function clockLabel(ts: number): string {
 export function TaskDetail() {
   const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
-  const view = useStore((s) => s.view);
   const selectedId = useStore((s) => s.selectedTaskId);
   const selectTask = useStore((s) => s.selectTask);
   const updateTask = useStore((s) => s.updateTask);
@@ -256,20 +254,6 @@ export function TaskDetail() {
   }, [task?.title, selectedId]);
 
   if (!task) return null;
-
-  const viewTheme =
-    view.type === "list"
-      ? db.lists.find((l) => l.id === view.id && !l.deletedAt)?.theme
-      : smartTheme(db, view.id);
-  const accent = themeAccent(viewTheme);
-  const accentStyle = accent
-    ? ({
-        "--theme-accent-light": accent.base,
-        "--theme-accent-hover-light": accent.hover,
-        "--theme-accent-dark": accent.darkBase,
-        "--theme-accent-hover-dark": accent.darkHover,
-      } as CSSProperties)
-    : undefined;
 
   const steps = task.steps.filter((s) => !s.deletedAt).sort((a, b) => a.order - b.order);
   const attachments = (task.attachments ?? []).filter((a) => !a.deletedAt);
@@ -497,9 +481,12 @@ export function TaskDetail() {
     setTagInput(val);
   };
 
+  const eventEndDate = task.dueDate ?? task.startDate;
+  const eventPast = isEvent && Boolean(eventEndDate && eventEndDate < today);
+
   return (
     <>
-    <section className="detail-panel" style={accentStyle}>
+    <section className="detail-panel">
       <div className="detail-topbar">
         <button
           type="button"
@@ -708,6 +695,9 @@ export function TaskDetail() {
             <>
               <div className="detail-row-wrap">
                 <button
+                  type="button"
+                  role="switch"
+                  aria-checked={allDay}
                   className="detail-row"
                   onClick={() => {
                     setMenu(null);
@@ -722,34 +712,18 @@ export function TaskDetail() {
                     );
                   }}
                 >
-                  <span className={`row-icon ${allDay ? "accent" : ""}`}>
+                  <span className="row-icon">
                     <ClockIcon />
                   </span>
-                  <span className={`row-value ${allDay ? "accent" : "muted"}`}>
-                    {allDay ? t("schedule.allDay") : t("schedule.setAllDay")}
+                  <span className="row-value">
+                    {t("schedule.allDay")}
                   </span>
-                  {allDay ? (
-                    <span
-                      className="clear-btn"
-                      role="button"
-                      aria-label={t("schedule.allDay")}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setMenu(null);
-                        setPicker(null);
-                        updateTask(
-                          task.id,
-                          toggleScheduleAllDay(
-                            taskToScheduleFields(task),
-                            false,
-                            today,
-                          ),
-                        );
-                      }}
-                    >
-                      <CloseIcon />
-                    </span>
-                  ) : null}
+                  <span
+                    className={`detail-switch ${allDay ? "on" : ""}`}
+                    aria-hidden
+                  >
+                    <span className="detail-switch-thumb" />
+                  </span>
                 </button>
               </div>
 
@@ -761,11 +735,11 @@ export function TaskDetail() {
                     setPicker(picker === "start" ? null : "start");
                   }}
                 >
-                  <span className="row-icon accent">
+                  <span className={`row-icon ${eventPast ? "past" : "accent"}`}>
                     <CalendarIcon />
                   </span>
                   <span className="row-value stacked">
-                    <span className="row-main accent">
+                    <span className={`row-main ${eventPast ? "past" : "accent"}`}>
                       {dayLabel(task.startDate ?? today, locale)}
                       {!allDay && task.startTime ? ` ${task.startTime}` : ""}
                     </span>
@@ -811,14 +785,16 @@ export function TaskDetail() {
                   }}
                 >
                   <span
-                    className={`row-icon ${scheduleOverdue ? "danger" : "accent"}`}
+                    className={`row-icon ${
+                      scheduleOverdue ? "danger" : eventPast ? "past" : "accent"
+                    }`}
                   >
                     <CalendarDaysIcon />
                   </span>
                   <span className="row-value stacked">
                     <span
                       className={`row-main ${
-                        scheduleOverdue ? "danger" : "accent"
+                        scheduleOverdue ? "danger" : eventPast ? "past" : "accent"
                       }`}
                     >
                       {dayLabel(task.dueDate ?? task.startDate ?? today, locale)}
