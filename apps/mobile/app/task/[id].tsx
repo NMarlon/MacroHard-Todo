@@ -1490,6 +1490,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingTop: 10,
+    minHeight: 336,
   },
   tagSheetHandle: {
     width: 38,
