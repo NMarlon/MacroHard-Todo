@@ -34,6 +34,11 @@
   --task-card-hover: #f7f7f7;
   --task-card-selected: #eaf2ff;
   --task-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  --day-events-bg: #f3f8fe;
+  --day-events-border: rgba(37, 100, 207, 0.18);
+  --day-events-sep: rgba(37, 100, 207, 0.10);
+  --day-events-hover: #e8f2fd;
+  --day-events-selected: #ddebfd;
   --recurring-overdue-bar: #b8960c;
   --scrollbar-thumb: #c8c6c4;
   --scrollbar-thumb-hover: #a8a6a4;
@@ -76,6 +81,11 @@
   --task-card-hover: #333333;
   --task-card-selected: #3b3a39;
   --task-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --day-events-bg: #1d2b3a;
+  --day-events-border: rgba(79, 140, 255, 0.24);
+  --day-events-sep: rgba(79, 140, 255, 0.14);
+  --day-events-hover: #243547;
+  --day-events-selected: #2a3e54;
   --recurring-overdue-bar: #d4b12a;
   --scrollbar-thumb: #5c5a58;
   --scrollbar-thumb-hover: #777573;
@@ -2188,6 +2198,107 @@ select {
   color: inherit;
   opacity: 0.72;
   font-variant-numeric: tabular-nums;
+}
+
+/* 「我的一天 / 明天」顶部紧凑日程概览卡（与下方待办卡片明确区隔） */
+.day-events-card {
+  margin-bottom: 14px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--day-events-bg);
+  border: 1px solid var(--day-events-border);
+  box-shadow: inset 3px 0 0 0 var(--accent), var(--task-card-shadow);
+  animation: fadeIn 0.12s ease;
+}
+.day-events-header {
+  width: 100%;
+  height: 32px;
+  padding: 0 12px 0 15px;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+.day-events-header:hover {
+  background: var(--day-events-hover);
+}
+.day-events-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.day-events-header-count {
+  color: var(--text-tertiary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.day-events-header-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-tertiary);
+}
+.day-events-list {
+  display: flex;
+  flex-direction: column;
+}
+.day-events-row {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px 6px 15px;
+  border: none;
+  border-top: 1px solid var(--day-events-sep);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+.day-events-row:hover {
+  background: var(--day-events-hover);
+}
+.day-events-row.selected {
+  background: var(--day-events-selected);
+}
+.day-events-time {
+  width: 84px;
+  flex: 0 0 84px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.day-events-card.all-day-only .day-events-time {
+  width: 42px;
+  flex-basis: 42px;
+}
+.day-events-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.day-events-meta {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
 }
 
 /* ---------------- 详情面板 ---------------- */

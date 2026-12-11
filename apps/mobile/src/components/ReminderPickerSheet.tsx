@@ -34,7 +34,6 @@ import {
   isTaskAllDay,
   isoToDate,
   reminderKey,
-  reminderLabel,
   resolveWeekStartsOn,
   todayISO,
   type MessageKey,
@@ -108,18 +107,36 @@ export function ReminderPickerSheet({
   const schedulePresets = scheduleAllDay
     ? ALL_DAY_REMINDER_PRESETS
     : TIMED_REMINDER_PRESETS;
-  const [draftReminders, setDraftReminders] = useState<TaskReminder[]>([]);
-  const draftReminderKeys = useMemo(
-    () => new Set(draftReminders.map(reminderKey)),
-    [draftReminders],
+  const activeReminders = useMemo<TaskReminder[]>(() => {
+    if (schedule?.reminders && schedule.reminders.length > 0) {
+      return schedule.reminders;
+    }
+    return value ? [{ kind: "absolute", at: value }] : [];
+  }, [schedule?.reminders, value]);
+  const activeReminderKeys = useMemo(
+    () => new Set(activeReminders.map(reminderKey)),
+    [activeReminders],
   );
-  const customAbsoluteReminders = useMemo(
-    () =>
-      draftReminders.filter(
-        (r): r is { kind: "absolute"; at: number } => r.kind === "absolute",
-      ),
-    [draftReminders],
+  const presetReminderKeys = useMemo(
+    () => new Set(schedulePresets.map(reminderKey)),
+    [schedulePresets],
   );
+  // 暂存本会话中取消勾选的自定义提醒（对齐 PC TaskDetail，方便误取消后重新勾回）
+  const [savedCustomReminders, setSavedCustomReminders] = useState<
+    TaskReminder[]
+  >([]);
+  const customReminders = useMemo(() => {
+    const map = new Map<string, TaskReminder>();
+    for (const r of savedCustomReminders) {
+      const k = reminderKey(r);
+      if (!presetReminderKeys.has(k)) map.set(k, r);
+    }
+    for (const r of activeReminders) {
+      const k = reminderKey(r);
+      if (!presetReminderKeys.has(k)) map.set(k, r);
+    }
+    return [...map.values()];
+  }, [savedCustomReminders, activeReminders, presetReminderKeys]);
 
   const weekShort = useMemo(
     () =>
@@ -137,12 +154,15 @@ export function ReminderPickerSheet({
   const [hour, setHour] = useState(9);
   const [minute, setMinute] = useState(0);
   const swipeX = useRef(new Animated.Value(0)).current;
+  const wasVisibleRef = useRef(false);
 
   useEffect(() => {
-    if (!visible) return;
+    const opening = visible && !wasVisibleRef.current;
+    wasVisibleRef.current = visible;
+    if (!opening) return;
     setMode("presets");
     setYearMonthOpen(false);
-    setDraftReminders(schedule?.reminders ?? []);
+    setSavedCustomReminders([]);
     if (value) {
       const base = new Date(value);
       setCursorYear(base.getFullYear());
@@ -159,7 +179,7 @@ export function ReminderPickerSheet({
       setHour(9);
       setMinute(0);
     }
-  }, [visible, value, schedule, today]);
+  }, [visible, value, schedule?.startDate, schedule?.dueDate, today]);
 
   const firstDay = useMemo(
     () => resolveWeekStartsOn(weekStartsOn),
@@ -222,14 +242,32 @@ export function ReminderPickerSheet({
     return d;
   }, [today]);
 
-  const toggleDraftReminder = (rem: TaskReminder) => {
+  const togglePresetReminder = (rem: TaskReminder) => {
     const key = reminderKey(rem);
-    setDraftReminders((prev) => {
-      const exists = prev.some((r) => reminderKey(r) === key);
-      return exists
-        ? prev.filter((r) => reminderKey(r) !== key)
-        : [...prev, rem];
-    });
+    const exists = activeReminders.some((r) => reminderKey(r) === key);
+    const nextList = exists
+      ? activeReminders.filter((r) => reminderKey(r) !== key)
+      : [...activeReminders, rem];
+    onConfirmReminders?.(nextList);
+  };
+
+  const toggleCustomReminder = (rem: TaskReminder) => {
+    const key = reminderKey(rem);
+    setSavedCustomReminders((prev) =>
+      prev.some((r) => reminderKey(r) === key) ? prev : [...prev, rem],
+    );
+    togglePresetReminder(rem);
+  };
+
+  const deleteCustomReminder = (rem: TaskReminder) => {
+    const key = reminderKey(rem);
+    setSavedCustomReminders((prev) =>
+      prev.filter((r) => reminderKey(r) !== key),
+    );
+    if (activeReminderKeys.has(key)) {
+      const nextList = activeReminders.filter((r) => reminderKey(r) !== key);
+      onConfirmReminders?.(nextList);
+    }
   };
 
   const commitCustom = () => {
@@ -239,9 +277,9 @@ export function ReminderPickerSheet({
     if (isScheduleMode) {
       const item: TaskReminder = { kind: "absolute", at: ts };
       const key = reminderKey(item);
-      setDraftReminders((prev) =>
-        prev.some((r) => reminderKey(r) === key) ? prev : [...prev, item],
-      );
+      if (!activeReminderKeys.has(key)) {
+        onConfirmReminders?.([...activeReminders, item]);
+      }
       setMode("presets");
       return;
     }
@@ -250,9 +288,6 @@ export function ReminderPickerSheet({
   };
 
   const handleCloseDone = () => {
-    if (isScheduleMode && onConfirmReminders) {
-      onConfirmReminders(draftReminders);
-    }
     onClose();
   };
 
@@ -320,10 +355,11 @@ export function ReminderPickerSheet({
       {mode === "presets" ? (
         <>
           <View style={styles.headerRow}>
-            {(isScheduleMode ? draftReminders.length > 0 : Boolean(value)) ? (
+            {(isScheduleMode ? activeReminders.length > 0 : Boolean(value)) ? (
               <Pressable
                 style={styles.headerLeft}
                 onPress={() => {
+                  setSavedCustomReminders([]);
                   if (isScheduleMode && onConfirmReminders) {
                     onConfirmReminders([]);
                   } else {
@@ -377,7 +413,7 @@ export function ReminderPickerSheet({
               </Text>
               {schedulePresets.map((rem) => {
                 const key = reminderKey(rem);
-                const active = draftReminderKeys.has(key);
+                const active = activeReminderKeys.has(key);
                 return (
                   <Pressable
                     key={key}
@@ -385,7 +421,7 @@ export function ReminderPickerSheet({
                       styles.presetRow,
                       pressed && { backgroundColor: palette.bgGrouped },
                     ]}
-                    onPress={() => toggleDraftReminder(rem)}
+                    onPress={() => togglePresetReminder(rem)}
                   >
                     <Bell
                       size={19}
@@ -409,26 +445,63 @@ export function ReminderPickerSheet({
                 );
               })}
 
-              {customAbsoluteReminders.map((rem) => (
-                <View key={reminderKey(rem)} style={styles.presetRow}>
-                  <CalendarClock size={19} color={palette.accent} />
-                  <Text
-                    style={[
-                      styles.presetLabel,
-                      { color: palette.accent, fontWeight: "600" },
-                    ]}
-                  >
-                    {reminderLabel(rem.at, locale)}
-                  </Text>
+              {customReminders.length > 0 ? (
+                <View
+                  style={[
+                    styles.sectionSep,
+                    { backgroundColor: palette.border },
+                  ]}
+                />
+              ) : null}
+              {customReminders.map((rem) => {
+                const key = reminderKey(rem);
+                const active = activeReminderKeys.has(key);
+                return (
                   <Pressable
-                    hitSlop={10}
-                    onPress={() => toggleDraftReminder(rem)}
-                    accessibilityLabel={t("common.remove")}
+                    key={key}
+                    style={({ pressed }) => [
+                      styles.presetRow,
+                      pressed && { backgroundColor: palette.bgGrouped },
+                    ]}
+                    onPress={() => toggleCustomReminder(rem)}
                   >
-                    <X size={18} color={palette.textMuted} />
+                    <Bell
+                      size={19}
+                      color={active ? palette.accent : palette.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.presetLabel,
+                        {
+                          color: active ? palette.accent : palette.text,
+                          fontWeight: active ? "600" : "400",
+                        },
+                      ]}
+                    >
+                      {describeTaskReminder(rem, locale)}
+                    </Text>
+                    <View style={styles.customRightActions}>
+                      {active ? (
+                        <Check
+                          size={19}
+                          color={palette.accent}
+                          strokeWidth={2.5}
+                        />
+                      ) : null}
+                      <Pressable
+                        hitSlop={10}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          deleteCustomReminder(rem);
+                        }}
+                        accessibilityLabel={t("common.delete")}
+                      >
+                        <X size={17} color={palette.textMuted} />
+                      </Pressable>
+                    </View>
                   </Pressable>
-                </View>
-              ))}
+                );
+              })}
 
               <Pressable
                 style={({ pressed }) => [
@@ -441,7 +514,7 @@ export function ReminderPickerSheet({
               >
                 <CalendarClock size={20} color={palette.accent} />
                 <Text style={[styles.presetLabel, { color: palette.accent }]}>
-                  {t("schedule.reminderCustom")}
+                  {t("date.pickDateTime")}
                 </Text>
                 <ChevronRight size={19} color={palette.textMuted} />
               </Pressable>
@@ -813,6 +886,16 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     paddingHorizontal: 20,
     paddingBottom: 6,
+  },
+  sectionSep: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 4,
+    marginHorizontal: 20,
+  },
+  customRightActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
   },
   customEntryRow: {
     marginTop: 4,

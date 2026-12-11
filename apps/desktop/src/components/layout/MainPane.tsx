@@ -60,6 +60,7 @@ import {
 import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { QuickAdd } from "../task/QuickAdd";
 import { CalendarView } from "../calendar/CalendarView";
+import { DayEventsCard } from "./DayEventsCard";
 import { SectionHeader } from "./SectionHeader";
 import { TaskRow } from "../task/TaskRow";
 import { TaskContextMenu } from "../task/TaskContextMenu";
@@ -578,19 +579,29 @@ export function MainPane({
         ) : (
           <>
             {(isMyDay || isTomorrow) && visible.some(isEventTask) ? (
-              <div className="section-block">
-                <SectionHeader
-                  title={t(isTomorrow ? "section.tomorrowEvents" : "section.todayEvents")}
-                  count={visible.filter(isEventTask).length}
-                  collapsed={collapsed.includes("events")}
-                  onToggle={() => toggleSection(viewKey(view), "events")}
-                />
-                {!collapsed.includes("events")
-                  ? visible
-                      .filter(isEventTask)
-                      .map((task) => <TaskRow key={task.id} {...rowProps(task)} />)
-                  : null}
-              </div>
+              <DayEventsCard
+                title={t(
+                  isTomorrow ? "section.tomorrowEvents" : "section.todayEvents",
+                )}
+                events={visible.filter(isEventTask)}
+                anchorDate={isTomorrow ? tomorrowISO() : todayISO()}
+                collapsed={collapsed.includes("events")}
+                selectedTaskId={selectedTaskId}
+                onToggleCollapse={() => toggleSection(viewKey(view), "events")}
+                onSelect={(task) => {
+                  setSkipSuggestAnim(false);
+                  setSuggestOpen(false);
+                  selectTask(task.id === selectedTaskId ? null : task.id);
+                }}
+                onContextMenu={(task, event) => {
+                  setDatePickerTarget(null);
+                  setTaskMenu({
+                    taskId: task.id,
+                    x: event.clientX,
+                    y: event.clientY,
+                  });
+                }}
+              />
             ) : null}
             <DndContext
               sensors={sensors}
