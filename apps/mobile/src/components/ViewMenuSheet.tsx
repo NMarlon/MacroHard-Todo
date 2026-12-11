@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Image,
   Modal,
@@ -9,6 +10,7 @@ import {
   Text,
   View,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -19,14 +21,18 @@ import {
   Edit3,
   Folder,
   FolderMinus,
+  ImagePlus,
   Palette,
   RotateCcw,
   Trash2,
+  X,
 } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
   THEME_COLORS,
   THEME_PRESETS,
+  createLogger,
+  formatLogError,
   getSortOptions,
   parseGradientStops,
   themeColorName,
@@ -35,6 +41,11 @@ import {
   type SortKey,
   type TaskGroup,
 } from "@macrohard-todo/core";
+import {
+  mobileAdapter,
+  resolveAttachmentUri,
+  setPendingAttachmentMeta,
+} from "../adapter/mobileAdapter";
 import { useI18n } from "../hooks/useI18n";
 import { PRESET_BACKGROUNDS } from "../theme/backgrounds";
 import { usePalette } from "../theme/colors";
@@ -51,6 +62,7 @@ interface ViewMenuSheetProps {
   groups?: TaskGroup[];
   currentGroupId?: string;
   confirmBeforeDelete?: boolean;
+  initialMode?: SubMode;
   onSelectSort: (sort: SortKey) => void;
   onSelectTheme: (theme: ListTheme | undefined) => void;
   onRenameList?: (name: string) => void;
@@ -71,6 +83,7 @@ export function ViewMenuSheet({
   groups = [],
   currentGroupId,
   confirmBeforeDelete = true,
+  initialMode = "main",
   onSelectSort,
   onSelectTheme,
   onRenameList,
@@ -80,8 +93,69 @@ export function ViewMenuSheet({
   const insets = useSafeAreaInsets();
   const palette = usePalette();
   const { locale, t } = useI18n();
-  const [mode, setMode] = useState<SubMode>("main");
+  const [mode, setMode] = useState<SubMode>(initialMode);
   const [draftName, setDraftName] = useState(title);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  useEffect(() => {
+    if (visible) setMode(initialMode);
+  }, [visible, initialMode]);
+
+  const applyThemePreservingEmoji = (
+    next: Omit<ListTheme, "emoji"> | undefined,
+  ) => {
+    const emoji = currentTheme?.emoji;
+    if (!next) {
+      onSelectTheme(emoji ? { emoji } : undefined);
+      return;
+    }
+    onSelectTheme(emoji ? { ...next, emoji } : next);
+  };
+
+  const handlePickCustomBackground = async () => {
+    if (uploadingImage) return;
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(t("task.libraryPermTitle"), t("task.libraryPermBody"));
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.9,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      setUploadingImage(true);
+      setPendingAttachmentMeta(asset.uri, asset.fileName, asset.mimeType);
+      const info = await mobileAdapter.attachmentAdd(asset.uri);
+      applyThemePreservingEmoji({
+        image: {
+          relPath: info.relPath,
+          mime: info.mime,
+          name: info.name,
+          size: info.size,
+        },
+      });
+      if (info.size > 12 * 1024 * 1024) {
+        Alert.alert(t("theme.change"), t("theme.largeImageWarn"));
+      }
+    } catch (err) {
+      createLogger("mobile.theme").warn("Pick custom theme background failed", {
+        error: formatLogError(err),
+      });
+      Alert.alert(
+        t("theme.change"),
+        err instanceof Error ? err.message : String(err),
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const hasVisualTheme = Boolean(
+    currentTheme?.color || currentTheme?.preset || currentTheme?.image,
+  );
 
   const canManageList = Boolean(
     isCustomList && listId && listId !== DEFAULT_LIST_ID,
@@ -187,7 +261,7 @@ export function ViewMenuSheet({
         >
           <View style={[styles.handle, { backgroundColor: palette.border }]} />
           <View style={styles.headerRow}>
-            {mode !== "main" ? (
+            {mode !== "main" && initialMode === "main" ? (
               <Pressable
                 style={styles.headerLeft}
                 onPress={() => setMode("main")}
@@ -255,10 +329,10 @@ export function ViewMenuSheet({
                 <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
                   {t("theme.colorsTitle")}
                 </Text>
-                {currentTheme ? (
+                {hasVisualTheme ? (
                   <Pressable
                     style={styles.resetBtn}
-                    onPress={() => onSelectTheme(undefined)}
+                    onPress={() => applyThemePreservingEmoji(undefined)}
                     hitSlop={8}
                   >
                     <RotateCcw size={13} color={palette.accent} />
@@ -280,7 +354,9 @@ export function ViewMenuSheet({
                     <Pressable
                       key={c.value}
                       style={styles.swatchItem}
-                      onPress={() => onSelectTheme({ color: c.value })}
+                      onPress={() =>
+                        applyThemePreservingEmoji({ color: c.value })
+                      }
                     >
                       <LinearGradient
                         colors={stops}
@@ -321,6 +397,60 @@ export function ViewMenuSheet({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.swatchRow}
               >
+                {/* 自定义背景图片上传/预览 */}
+                <Pressable
+                  style={styles.wallItem}
+                  disabled={uploadingImage}
+                  onPress={() => void handlePickCustomBackground()}
+                >
+                  <View
+                    style={[
+                      styles.wallThumbWrap,
+                      styles.customWallBox,
+                      {
+                        backgroundColor: palette.bgGrouped,
+                        borderColor: currentTheme?.image
+                          ? palette.accent
+                          : palette.border,
+                        borderWidth: currentTheme?.image ? 2.5 : 1,
+                      },
+                    ]}
+                  >
+                    {uploadingImage ? (
+                      <ActivityIndicator size="small" color={palette.accent} />
+                    ) : currentTheme?.image ? (
+                      <>
+                        <Image
+                          source={{
+                            uri: resolveAttachmentUri(currentTheme.image.relPath),
+                          }}
+                          style={styles.wallThumb}
+                          resizeMode="cover"
+                        />
+                        <Pressable
+                          style={styles.wallRemoveBtn}
+                          hitSlop={6}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            applyThemePreservingEmoji(undefined);
+                          }}
+                          accessibilityLabel={t("theme.deleteBackground")}
+                        >
+                          <X size={12} color="#ffffff" strokeWidth={3} />
+                        </Pressable>
+                      </>
+                    ) : (
+                      <ImagePlus size={20} color={palette.accent} />
+                    )}
+                  </View>
+                  <Text
+                    style={[styles.swatchLabel, { color: palette.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    {t("theme.customImage")}
+                  </Text>
+                </Pressable>
+
                 {THEME_PRESETS.map((preset) => {
                   const selected = currentTheme?.preset === preset.id;
                   const src = PRESET_BACKGROUNDS[preset.id];
@@ -328,7 +458,9 @@ export function ViewMenuSheet({
                     <Pressable
                       key={preset.id}
                       style={styles.wallItem}
-                      onPress={() => onSelectTheme({ preset: preset.id })}
+                      onPress={() =>
+                        applyThemePreservingEmoji({ preset: preset.id })
+                      }
                     >
                       <View
                         style={[
@@ -614,6 +746,21 @@ const styles = StyleSheet.create({
   wallThumb: {
     width: "100%",
     height: "100%",
+  },
+  customWallBox: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  wallRemoveBtn: {
+    position: "absolute",
+    top: 3,
+    right: 3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   wallCheck: {
     position: "absolute",

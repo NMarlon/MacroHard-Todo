@@ -127,6 +127,7 @@ export function WheelColumn<T extends string | number>({
     <View style={colStyle}>
       <Animated.ScrollView
         ref={scrollRef}
+        nestedScrollEnabled
         showsVerticalScrollIndicator={false}
         snapToInterval={WHEEL_ITEM_HEIGHT}
         decelerationRate="fast"

@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -30,6 +30,7 @@ interface RowLayout {
 interface DraggableStepListProps {
   steps: Step[];
   onToggle: (stepId: string) => void;
+  onRename: (stepId: string, title: string) => void;
   onPromote: (stepId: string, title: string) => void;
   onDelete: (stepId: string) => void;
   onDragStateChange: (dragging: boolean) => void;
@@ -39,6 +40,7 @@ interface DraggableStepListProps {
 export function DraggableStepList({
   steps,
   onToggle,
+  onRename,
   onPromote,
   onDelete,
   onDragStateChange,
@@ -173,6 +175,7 @@ export function DraggableStepList({
           onDragEnd={handleDragEnd}
           onDragCancel={handleDragCancel}
           onToggle={onToggle}
+          onRename={onRename}
           onPromote={onPromote}
           onDelete={onDelete}
         />
@@ -195,8 +198,10 @@ export function DraggableStepList({
             step={draggingStep}
             canReorder={canReorder}
             onToggle={onToggle}
+            onRename={onRename}
             onPromote={onPromote}
             onDelete={onDelete}
+            readOnly
           />
         </Animated.View>
       ) : null}
@@ -219,6 +224,7 @@ interface DraggableStepRowProps {
   onDragEnd: (from: number, to: number) => void;
   onDragCancel: () => void;
   onToggle: (stepId: string) => void;
+  onRename: (stepId: string, title: string) => void;
   onPromote: (stepId: string, title: string) => void;
   onDelete: (stepId: string) => void;
 }
@@ -238,6 +244,7 @@ const DraggableStepRow = memo(function DraggableStepRow({
   onDragEnd,
   onDragCancel,
   onToggle,
+  onRename,
   onPromote,
   onDelete,
 }: DraggableStepRowProps) {
@@ -340,6 +347,7 @@ const DraggableStepRow = memo(function DraggableStepRow({
         canReorder={canReorder}
         dragGesture={canReorder ? pan : undefined}
         onToggle={onToggle}
+        onRename={onRename}
         onPromote={onPromote}
         onDelete={onDelete}
       />
@@ -352,15 +360,19 @@ function StepRowContent({
   canReorder,
   dragGesture,
   onToggle,
+  onRename,
   onPromote,
   onDelete,
+  readOnly,
 }: {
   step: Step;
   canReorder: boolean;
   dragGesture?: ReturnType<typeof Gesture.Pan>;
   onToggle: (stepId: string) => void;
+  onRename: (stepId: string, title: string) => void;
   onPromote: (stepId: string, title: string) => void;
   onDelete: (stepId: string) => void;
+  readOnly?: boolean;
 }) {
   const palette = usePalette();
   const { t } = useI18n();
@@ -395,15 +407,31 @@ function StepRowContent({
         ) : null}
       </Pressable>
 
-      <Text
-        style={[
-          styles.stepTitle,
-          { color: step.completed ? palette.textMuted : palette.text },
-          step.completed && styles.titleDone,
-        ]}
-      >
-        {step.title}
-      </Text>
+      {readOnly ? (
+        <Text
+          style={[
+            styles.stepTitle,
+            { color: step.completed ? palette.textMuted : palette.text },
+            step.completed && styles.titleDone,
+          ]}
+        >
+          {step.title}
+        </Text>
+      ) : (
+        <TextInput
+          value={step.title}
+          onChangeText={(next) => onRename(step.id, next)}
+          multiline
+          returnKeyType="done"
+          blurOnSubmit
+          style={[
+            styles.stepTitle,
+            styles.stepTitleInput,
+            { color: step.completed ? palette.textMuted : palette.text },
+            step.completed && styles.titleDone,
+          ]}
+        />
+      )}
 
       {canReorder ? (
         dragGesture ? (
@@ -457,6 +485,9 @@ const styles = StyleSheet.create({
   stepTitle: {
     flex: 1,
     fontSize: 15.5,
+  },
+  stepTitleInput: {
+    padding: 0,
   },
   titleDone: {
     textDecorationLine: "line-through",

@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   Image,
   Linking,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Switch,
   Text,
   View,
 } from "react-native";
 import Constants from "expo-constants";
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import { router, type Href } from "expo-router";
+import * as Sharing from "expo-sharing";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Bell,
@@ -27,6 +32,8 @@ import {
   ChevronRight,
   Clock,
   Cloud,
+  Copy,
+  Download,
   ExternalLink,
   Infinity as InfinityIcon,
   Info,
@@ -35,13 +42,17 @@ import {
   Sparkles,
   Star,
   Sunrise,
+  Upload,
   X,
 } from "lucide-react-native";
 import {
   appBadgeModeLabel,
+  createLogger,
+  formatLogError,
   formatTimestamp,
   getAgentBridgeReadiness,
   profileDisplay,
+  todayISO,
   weekStartsOnLabel,
   type MessageKey,
   type MyDayRolloverMode,
@@ -124,15 +135,116 @@ export default function SettingsScreen() {
   const sync = useMobileStore((s) => s.sync);
   const updateSettings = useMobileStore((s) => s.updateSettings);
   const syncNow = useMobileStore((s) => s.syncNow);
+  const exportJson = useMobileStore((s) => s.exportJson);
+  const importJson = useMobileStore((s) => s.importJson);
+  const exportCsv = useMobileStore((s) => s.exportCsv);
+  const importCsv = useMobileStore((s) => s.importCsv);
   const { avatarUri } = useAvatar();
 
   const profile = useMemo(() => profileDisplay(db), [db]);
   const [starBannerVisible, setStarBannerVisible] = useState(true);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [dataBusy, setDataBusy] = useState<
+    "export-json" | "export-csv" | "import-json" | "import-csv" | null
+  >(null);
   const [updateStatus, setUpdateStatus] = useState<{
     kind: "ok" | "err" | "available";
     text: string;
   } | null>(null);
+
+  const settingsLog = useMemo(() => createLogger("mobile.settings"), []);
+
+  const handleExport = async (format: "json" | "csv") => {
+    if (dataBusy) return;
+    setDataBusy(format === "json" ? "export-json" : "export-csv");
+    try {
+      const baseDir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
+      if (!baseDir) throw new Error("No writable cache directory");
+      const filename =
+        format === "json"
+          ? `macrohard-todo-backup-${todayISO()}.json`
+          : `macrohard-todo-${todayISO()}.csv`;
+      const targetUri = `${baseDir}${filename}`;
+      if (format === "json") {
+        await exportJson(targetUri);
+      } else {
+        await exportCsv(targetUri);
+      }
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(targetUri, {
+          mimeType: format === "json" ? "application/json" : "text/csv",
+          UTI:
+            format === "json"
+              ? "public.json"
+              : "public.comma-separated-values-text",
+          dialogTitle: t(
+            format === "json" ? "settings.exportJson" : "settings.exportCsv",
+          ),
+        });
+      } else {
+        Alert.alert(
+          t(format === "json" ? "settings.exportedJson" : "settings.exportedCsv"),
+          targetUri,
+        );
+      }
+    } catch (err) {
+      settingsLog.warn("Export data failed", {
+        format,
+        error: formatLogError(err),
+      });
+      Alert.alert(
+        t("settings.section.syncData"),
+        t("settings.exportFailed", { err: err instanceof Error ? err.message : String(err) }),
+      );
+    } finally {
+      setDataBusy(null);
+    }
+  };
+
+  const handleImport = async (format: "json" | "csv") => {
+    if (dataBusy) return;
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type:
+          format === "json"
+            ? ["application/json", "*/*"]
+            : ["text/csv", "text/comma-separated-values", "*/*"],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      setDataBusy(format === "json" ? "import-json" : "import-csv");
+      if (format === "json") {
+        await importJson(picked.assets[0].uri);
+        Alert.alert(t("settings.section.syncData"), t("settings.importedJson"));
+      } else {
+        await importCsv(picked.assets[0].uri);
+        Alert.alert(t("settings.section.syncData"), t("settings.importedCsv"));
+      }
+    } catch (err) {
+      settingsLog.warn("Import data failed", {
+        format,
+        error: formatLogError(err),
+      });
+      Alert.alert(
+        t("settings.section.syncData"),
+        t("settings.importFailed", { err: err instanceof Error ? err.message : String(err) }),
+      );
+    } finally {
+      setDataBusy(null);
+    }
+  };
+
+  const handleShareAppInfo = async () => {
+    try {
+      await Share.share({
+        title: "MacroHard Todo",
+        message: `MacroHard Todo v${APP_VERSION}\nDevice: ${db.deviceId}`,
+      });
+    } catch {
+      // User dismissed share sheet
+    }
+  };
 
   const handleCheckUpdate = async () => {
     if (checkingUpdate) return;
@@ -433,7 +545,11 @@ export default function SettingsScreen() {
                     },
                   })
                 }
-                trackColor={{ false: palette.border, true: palette.accent }}
+                trackColor={{
+                  false: palette.dark ? "#48484c" : "#c7c7cc",
+                  true: palette.accent,
+                }}
+                thumbColor="#ffffff"
               />
             </View>
           ))}
@@ -599,7 +715,7 @@ export default function SettingsScreen() {
           </Pressable>
 
           <Pressable
-            style={[styles.linkRow, { borderBottomWidth: 0 }]}
+            style={[styles.linkRow, { borderBottomColor: palette.border }]}
             onPress={() => router.push("/settings/auto-purge")}
           >
             <View style={styles.iconRowLeft}>
@@ -615,6 +731,70 @@ export default function SettingsScreen() {
               <ChevronRight size={18} color={palette.textMuted} />
             </View>
           </Pressable>
+
+          {/* 本地备份导入导出（JSON / CSV） */}
+          <View style={styles.backupGridWrap}>
+            <View style={styles.aboutGridRow}>
+              <Pressable
+                style={[styles.aboutChip, { backgroundColor: palette.bgGrouped }]}
+                disabled={dataBusy !== null}
+                onPress={() => void handleExport("json")}
+              >
+                {dataBusy === "export-json" ? (
+                  <ActivityIndicator size="small" color={palette.accent} />
+                ) : (
+                  <Download size={14} color={palette.textSecondary} />
+                )}
+                <Text style={[styles.aboutChipText, { color: palette.text }]}>
+                  {t("settings.exportJson")}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.aboutChip, { backgroundColor: palette.bgGrouped }]}
+                disabled={dataBusy !== null}
+                onPress={() => void handleExport("csv")}
+              >
+                {dataBusy === "export-csv" ? (
+                  <ActivityIndicator size="small" color={palette.accent} />
+                ) : (
+                  <Download size={14} color={palette.textSecondary} />
+                )}
+                <Text style={[styles.aboutChipText, { color: palette.text }]}>
+                  {t("settings.exportCsv")}
+                </Text>
+              </Pressable>
+            </View>
+            <View style={styles.aboutGridRow}>
+              <Pressable
+                style={[styles.aboutChip, { backgroundColor: palette.bgGrouped }]}
+                disabled={dataBusy !== null}
+                onPress={() => void handleImport("json")}
+              >
+                {dataBusy === "import-json" ? (
+                  <ActivityIndicator size="small" color={palette.accent} />
+                ) : (
+                  <Upload size={14} color={palette.textSecondary} />
+                )}
+                <Text style={[styles.aboutChipText, { color: palette.text }]}>
+                  {t("settings.importJson")}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.aboutChip, { backgroundColor: palette.bgGrouped }]}
+                disabled={dataBusy !== null}
+                onPress={() => void handleImport("csv")}
+              >
+                {dataBusy === "import-csv" ? (
+                  <ActivityIndicator size="small" color={palette.accent} />
+                ) : (
+                  <Upload size={14} color={palette.textSecondary} />
+                )}
+                <Text style={[styles.aboutChipText, { color: palette.text }]}>
+                  {t("settings.importCsv")}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
         </View>
 
         {/* 7. 关于 */}
@@ -686,7 +866,11 @@ export default function SettingsScreen() {
             <Switch
               value={settings.autoCheckUpdates}
               onValueChange={(v) => updateSettings({ autoCheckUpdates: v })}
-              trackColor={{ false: palette.border, true: palette.accent }}
+              trackColor={{
+                false: palette.dark ? "#48484c" : "#c7c7cc",
+                true: palette.accent,
+              }}
+              thumbColor="#ffffff"
             />
           </View>
 
@@ -731,6 +915,15 @@ export default function SettingsScreen() {
                 </Text>
               </Pressable>
             </View>
+            <Pressable
+              style={[styles.aboutChip, { backgroundColor: palette.bgGrouped }]}
+              onPress={() => void handleShareAppInfo()}
+            >
+              <Copy size={14} color={palette.textSecondary} />
+              <Text style={[styles.aboutChipText, { color: palette.text }]}>
+                {t("settings.copyVersionInfo")}
+              </Text>
+            </Pressable>
           </View>
 
           {starBannerVisible ? (
@@ -827,7 +1020,11 @@ function SwitchRow({
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: palette.border, true: palette.accent }}
+        trackColor={{
+          false: palette.dark ? "#48484c" : "#c7c7cc",
+          true: palette.accent,
+        }}
+        thumbColor="#ffffff"
       />
     </View>
   );
@@ -1004,6 +1201,11 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   aboutGrid: {
+    gap: 8,
+  },
+  backupGridWrap: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     gap: 8,
   },
   aboutGridRow: {

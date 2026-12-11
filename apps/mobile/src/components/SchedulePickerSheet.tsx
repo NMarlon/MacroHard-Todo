@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,40 +11,30 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  Bell,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Clock,
-  Repeat,
 } from "lucide-react-native";
 import {
-  ALL_DAY_REMINDER_PRESETS,
-  TIMED_REMINDER_PRESETS,
   calendarMonthGrid,
   clearTaskSchedule,
-  describeRecurrence,
-  describeTaskReminder,
   formatYearMonth,
   isTaskAllDay,
   isoToDate,
   normalizeTaskSchedule,
-  reminderKey,
   resolveWeekStartsOn,
   todayISO,
   toggleScheduleAllDay,
   type MessageKey,
   type TaskKind,
-  type TaskReminder,
   type TaskScheduleFields,
   type WeekStartsOnSetting,
 } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { getLunarDayLabel } from "../utils/lunar";
-import { BottomSheetOverlay } from "./BottomSheetOverlay";
 import { TimeWheelPicker, YearMonthWheelPicker } from "./TimeWheelPicker";
 
 interface SchedulePickerSheetProps {
@@ -90,7 +82,6 @@ export function SchedulePickerSheet({
   const [yearMonthOpen, setYearMonthOpen] = useState(false);
   const [activeField, setActiveField] = useState<"start" | "end">("start");
   const [editingTime, setEditingTime] = useState<"start" | "end" | "due" | null>(null);
-  const [reminderExpanded, setReminderExpanded] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -103,18 +94,11 @@ export function SchedulePickerSheet({
     setYearMonthOpen(false);
     setActiveField("start");
     setEditingTime(null);
-    setReminderExpanded(false);
   }, [visible, value, kind, today]);
 
   // 形态由类型决定：日程只有时间段，待办只有日期
   const mode = kind === "event" ? "span" : "date";
   const allDay = isTaskAllDay(draft);
-  const reminders = draft.reminders ?? [];
-  const reminderKeys = useMemo(
-    () => new Set(reminders.map(reminderKey)),
-    [reminders],
-  );
-  const presetReminders = allDay ? ALL_DAY_REMINDER_PRESETS : TIMED_REMINDER_PRESETS;
 
   const firstDay = useMemo(
     () => resolveWeekStartsOn(weekStartsOn),
@@ -167,19 +151,6 @@ export function SchedulePickerSheet({
     }
   };
 
-  const toggleReminder = (rem: TaskReminder) => {
-    const key = reminderKey(rem);
-    const exists = reminders.some((r) => reminderKey(r) === key);
-    const nextList = exists
-      ? reminders.filter((r) => reminderKey(r) !== key)
-      : [...reminders, rem];
-    updateDraft({
-      reminders: nextList,
-      dueDate: draft.dueDate ?? (mode === "date" ? today : draft.startDate ?? today),
-      startDate: mode === "span" ? (draft.startDate ?? today) : undefined,
-    });
-  };
-
   const timeBeingEdited =
     editingTime === "start"
       ? parseTime(draft.startTime)
@@ -200,66 +171,71 @@ export function SchedulePickerSheet({
     }
   };
 
-  const reminderSummary =
-    reminders.length === 0
-      ? t("schedule.reminderNone")
-      : reminders.length === 1
-        ? describeTaskReminder(reminders[0], locale)
-        : t("schedule.reminderCount", { count: reminders.length });
+  const jumpToToday = () => {
+    const d = isoToDate(today);
+    setCursorYear(d.getFullYear());
+    setCursorMonth(d.getMonth());
+    setYearMonthOpen(false);
+    handleSelectDay(today);
+  };
 
   return (
-    <BottomSheetOverlay
+    <Modal
       visible={visible}
-      onClose={onClose}
-      sheetStyle={[
-        styles.sheet,
-        {
-          backgroundColor: palette.card,
-          paddingBottom: Math.max(insets.bottom, 16),
-        },
-      ]}
+      animationType="slide"
+      presentationStyle={Platform.OS === "ios" ? "pageSheet" : "fullScreen"}
+      onRequestClose={onClose}
     >
-      <View style={[styles.handle, { backgroundColor: palette.border }]} />
-
-      <View style={styles.headerRow}>
-        {kind === "todo" ? (
+      <View
+        style={[
+          styles.fullPage,
+          {
+            backgroundColor: palette.card,
+            paddingTop: Platform.OS === "ios" ? 18 : insets.top + 12,
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.headerRow,
+            { borderBottomColor: palette.border, borderBottomWidth: StyleSheet.hairlineWidth },
+          ]}
+        >
           <Pressable
             style={styles.headerSide}
+            onPress={onClose}
+            hitSlop={10}
+          >
+            <Text style={{ color: palette.textSecondary, fontSize: 16 }}>
+              {t("common.cancel")}
+            </Text>
+          </Pressable>
+          <Text style={[styles.headerTitle, { color: palette.text }]}>
+            {t("schedule.title")}
+          </Text>
+          <Pressable
+            style={[styles.headerSide, styles.headerRight]}
             onPress={() => {
-              onConfirm(clearTaskSchedule());
+              onConfirm(normalizeTaskSchedule(draft, undefined, { kind }));
               onClose();
             }}
             hitSlop={10}
           >
-            <Text style={{ color: palette.danger, fontSize: 15 }}>
-              {t("schedule.clear")}
+            <Text style={{ color: palette.accent, fontSize: 16, fontWeight: "600" }}>
+              {t("common.done")}
             </Text>
           </Pressable>
-        ) : (
-          <View style={styles.headerSide} />
-        )}
-        <Text style={[styles.headerTitle, { color: palette.text }]}>
-          {t("schedule.title")}
-        </Text>
-        <Pressable
-          style={[styles.headerSide, styles.headerRight]}
-          onPress={() => {
-            onConfirm(normalizeTaskSchedule(draft, undefined, { kind }));
-            onClose();
-          }}
-          hitSlop={10}
-        >
-          <Text style={{ color: palette.accent, fontSize: 15.5, fontWeight: "600" }}>
-            {t("common.done")}
-          </Text>
-        </Pressable>
-      </View>
+        </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom, 20) + 12 },
+          ]}
+          showsVerticalScrollIndicator={false}
+          nestedScrollEnabled
+        >
         <View style={styles.monthHeader}>
           <Pressable
             style={styles.monthTitleBtn}
@@ -276,6 +252,17 @@ export function SchedulePickerSheet({
             )}
           </Pressable>
           <View style={styles.monthNavGroup}>
+            <Pressable
+              onPress={jumpToToday}
+              hitSlop={8}
+              style={styles.todayBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t("calendar.today")}
+            >
+              <Text style={[styles.todayBtnText, { color: palette.accent }]}>
+                {t("calendar.today")}
+              </Text>
+            </Pressable>
             <Pressable onPress={() => stepMonth(-1)} hitSlop={10} style={styles.navBtn}>
               <ChevronLeft size={18} color={palette.textSecondary} />
             </Pressable>
@@ -285,194 +272,281 @@ export function SchedulePickerSheet({
           </View>
         </View>
 
-        {yearMonthOpen ? (
-          <View style={styles.wheelWrap}>
-            <YearMonthWheelPicker
-              year={cursorYear}
-              month={cursorMonth}
-              onChangeYear={setCursorYear}
-              onChangeMonth={setCursorMonth}
-            />
-          </View>
-        ) : (
-          <>
-            <View style={styles.weekRow}>
-              {weekdayHeaders.map((lbl, idx) => (
-                <Text
-                  key={idx}
-                  style={[styles.weekCell, { color: palette.textMuted }]}
-                >
-                  {lbl}
-                </Text>
-              ))}
+        <View style={styles.calendarSlot}>
+          {yearMonthOpen ? (
+            <View style={styles.wheelCenter}>
+              <YearMonthWheelPicker
+                year={cursorYear}
+                month={cursorMonth}
+                onChangeYear={setCursorYear}
+                onChangeMonth={setCursorMonth}
+              />
             </View>
-
-            <View style={styles.calGrid}>
-              {monthCells.map((cell) => {
-                const isStart = mode === "span" && draft.startDate === cell.iso;
-                const isEnd =
-                  mode === "span"
-                    ? (draft.dueDate ?? draft.startDate) === cell.iso
-                    : draft.dueDate === cell.iso;
-                const inRange =
-                  mode === "span" &&
-                  Boolean(
-                    draft.startDate &&
-                      draft.dueDate &&
-                      cell.iso > draft.startDate &&
-                      cell.iso < draft.dueDate,
-                  );
-                const selected = isStart || isEnd;
-                const isToday = cell.iso === today;
-                const lunar = isZh ? getLunarDayLabel(isoToDate(cell.iso)) : "";
-                return (
-                  <Pressable
-                    key={cell.iso}
-                    style={[
-                      styles.dayCell,
-                      inRange && { backgroundColor: `${palette.accent}22` },
-                      selected && { backgroundColor: palette.accent, borderRadius: 10 },
-                    ]}
-                    onPress={() => handleSelectDay(cell.iso)}
+          ) : (
+            <View style={styles.calBody}>
+              <View style={styles.weekRow}>
+                {weekdayHeaders.map((lbl, idx) => (
+                  <Text
+                    key={idx}
+                    style={[styles.weekCell, { color: palette.textMuted }]}
                   >
-                    <Text
+                    {lbl}
+                  </Text>
+                ))}
+              </View>
+
+              <View style={styles.calGrid}>
+                {monthCells.map((cell) => {
+                  const isStart = mode === "span" && draft.startDate === cell.iso;
+                  const isEnd =
+                    mode === "span"
+                      ? (draft.dueDate ?? draft.startDate) === cell.iso
+                      : draft.dueDate === cell.iso;
+                  const inRange =
+                    mode === "span" &&
+                    Boolean(
+                      draft.startDate &&
+                        draft.dueDate &&
+                        cell.iso > draft.startDate &&
+                        cell.iso < draft.dueDate,
+                    );
+                  const selected = isStart || isEnd;
+                  const isToday = cell.iso === today;
+                  const lunar = isZh ? getLunarDayLabel(isoToDate(cell.iso)) : "";
+                  const jumpToToday = () => {
+    const d = isoToDate(today);
+    setCursorYear(d.getFullYear());
+    setCursorMonth(d.getMonth());
+    setYearMonthOpen(false);
+    handleSelectDay(today);
+  };
+
+  return (
+                    <Pressable
+                      key={cell.iso}
                       style={[
-                        styles.dayText,
-                        {
-                          color: selected
-                            ? "#ffffff"
-                            : isToday
-                              ? palette.accent
-                              : cell.inMonth
-                                ? palette.text
-                                : palette.textMuted,
-                        },
-                        (selected || isToday) && { fontWeight: "700" },
+                        styles.dayCell,
+                        inRange && { backgroundColor: `${palette.accent}1A` },
+                        selected && { backgroundColor: palette.accent, borderRadius: 6 },
                       ]}
+                      onPress={() => handleSelectDay(cell.iso)}
                     >
-                      {cell.day}
-                    </Text>
-                    {lunar ? (
                       <Text
-                        numberOfLines={1}
                         style={[
-                          styles.lunarText,
+                          styles.dayText,
                           {
                             color: selected
-                              ? "rgba(255,255,255,0.82)"
-                              : palette.textMuted,
+                              ? "#ffffff"
+                              : isToday
+                                ? palette.accent
+                                : cell.inMonth
+                                  ? palette.text
+                                  : palette.textMuted,
+                          },
+                          (selected || isToday) && { fontWeight: "700" },
+                        ]}
+                      >
+                        {cell.day}
+                      </Text>
+                      {lunar ? (
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.lunarText,
+                            {
+                              color: selected
+                                ? "rgba(255,255,255,0.82)"
+                                : palette.textMuted,
+                            },
+                          ]}
+                        >
+                          {lunar}
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* 统一 Fluent 表单区：全宽细线分隔、固定 50dp 行高（全天开关切换零高度抖动） */}
+        <View style={[styles.formSection, { borderTopColor: palette.border }]}>
+          <View
+            style={[
+              styles.row,
+              { borderBottomColor: palette.border },
+            ]}
+          >
+            <View style={styles.rowIconLabel}>
+              <Clock size={18} color={palette.textSecondary} />
+              <Text style={[styles.rowLabel, { color: palette.text }]}>
+                {t("schedule.allDay")}
+              </Text>
+            </View>
+            <Switch
+              value={allDay}
+              trackColor={{
+                false: palette.dark ? "#48484c" : "#c7c7cc",
+                true: palette.accent,
+              }}
+              thumbColor="#ffffff"
+              onValueChange={(checked) => {
+                setEditingTime(null);
+                setDraft((prev) => toggleScheduleAllDay(prev, checked, today));
+              }}
+            />
+          </View>
+
+          {mode === "span" ? (
+            <>
+              <Pressable
+                style={[
+                  styles.row,
+                  { borderBottomColor: palette.border },
+                  activeField === "start" &&
+                    !editingTime && {
+                      backgroundColor: palette.dark ? "#1c3144" : "#f0f6fc",
+                    },
+                ]}
+                onPress={() => {
+                  setActiveField("start");
+                  setEditingTime(null);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.rowLabel,
+                    {
+                      color:
+                        activeField === "start" && !editingTime
+                          ? palette.accent
+                          : palette.textSecondary,
+                    },
+                  ]}
+                >
+                  {t("schedule.start")}
+                </Text>
+                <View style={styles.rowRightGroup}>
+                  <Text style={[styles.rowVal, { color: palette.text }]}>
+                    {draft.startDate ?? today}
+                  </Text>
+                  {!allDay ? (
+                    <Pressable
+                      style={[
+                        styles.timePill,
+                        {
+                          backgroundColor:
+                            editingTime === "start"
+                              ? palette.accent
+                              : palette.bgGrouped,
+                        },
+                      ]}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setYearMonthOpen(false);
+                        setEditingTime((cur) =>
+                          cur === "start" ? null : "start",
+                        );
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.timePillText,
+                          {
+                            color:
+                              editingTime === "start"
+                                ? "#ffffff"
+                                : palette.accent,
                           },
                         ]}
                       >
-                        {lunar}
+                        {draft.startTime ?? "09:00"}
                       </Text>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </>
-        )}
-
-        {mode === "span" ? (
-          <View style={[styles.cardGroup, { borderColor: palette.border }]}>
-            <Pressable
-              style={[
-                styles.row,
-                { borderBottomColor: palette.border, borderBottomWidth: StyleSheet.hairlineWidth },
-                activeField === "start" && { backgroundColor: `${palette.accent}12` },
-              ]}
-              onPress={() => setActiveField("start")}
-            >
-              <Text style={[styles.rowLabel, { color: palette.textSecondary }]}>
-                {t("schedule.start")}
-              </Text>
-              <View style={styles.rowRightGroup}>
-                <Text style={[styles.rowVal, { color: palette.text }]}>
-                  {draft.startDate ?? today}
+                    </Pressable>
+                  ) : null}
+                </View>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.row,
+                  { borderBottomColor: palette.border },
+                  activeField === "end" &&
+                    !editingTime && {
+                      backgroundColor: palette.dark ? "#1c3144" : "#f0f6fc",
+                    },
+                ]}
+                onPress={() => {
+                  setActiveField("end");
+                  setEditingTime(null);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.rowLabel,
+                    {
+                      color:
+                        activeField === "end" && !editingTime
+                          ? palette.accent
+                          : palette.textSecondary,
+                    },
+                  ]}
+                >
+                  {t("schedule.end")}
                 </Text>
-                {!allDay ? (
-                  <Pressable
-                    style={[
-                      styles.timePill,
-                      {
-                        backgroundColor:
-                          editingTime === "start"
-                            ? palette.accent
-                            : palette.bgGrouped,
-                      },
-                    ]}
-                    onPress={() =>
-                      setEditingTime((cur) => (cur === "start" ? null : "start"))
-                    }
-                  >
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: "600",
-                        color: editingTime === "start" ? "#ffffff" : palette.accent,
+                <View style={styles.rowRightGroup}>
+                  <Text style={[styles.rowVal, { color: palette.text }]}>
+                    {draft.dueDate ?? draft.startDate ?? today}
+                  </Text>
+                  {!allDay ? (
+                    <Pressable
+                      style={[
+                        styles.timePill,
+                        {
+                          backgroundColor:
+                            editingTime === "end"
+                              ? palette.accent
+                              : palette.bgGrouped,
+                        },
+                      ]}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setYearMonthOpen(false);
+                        setEditingTime((cur) => (cur === "end" ? null : "end"));
                       }}
                     >
-                      {draft.startTime ?? "09:00"}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            </Pressable>
+                      <Text
+                        style={[
+                          styles.timePillText,
+                          {
+                            color:
+                              editingTime === "end"
+                                ? "#ffffff"
+                                : palette.accent,
+                          },
+                        ]}
+                      >
+                        {draft.dueTime ?? "10:00"}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </Pressable>
+            </>
+          ) : !allDay ? (
             <Pressable
-              style={[
-                styles.row,
-                activeField === "end" && { backgroundColor: `${palette.accent}12` },
-              ]}
-              onPress={() => setActiveField("end")}
-            >
-              <Text style={[styles.rowLabel, { color: palette.textSecondary }]}>
-                {t("schedule.end")}
-              </Text>
-              <View style={styles.rowRightGroup}>
-                <Text style={[styles.rowVal, { color: palette.text }]}>
-                  {draft.dueDate ?? draft.startDate ?? today}
-                </Text>
-                {!allDay ? (
-                  <Pressable
-                    style={[
-                      styles.timePill,
-                      {
-                        backgroundColor:
-                          editingTime === "end"
-                            ? palette.accent
-                            : palette.bgGrouped,
-                      },
-                    ]}
-                    onPress={() =>
-                      setEditingTime((cur) => (cur === "end" ? null : "end"))
-                    }
-                  >
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: "600",
-                        color: editingTime === "end" ? "#ffffff" : palette.accent,
-                      }}
-                    >
-                      {draft.dueTime ?? "10:00"}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            </Pressable>
-          </View>
-        ) : !allDay ? (
-          <View style={[styles.cardGroup, { borderColor: palette.border }]}>
-            <Pressable
-              style={styles.row}
-              onPress={() =>
-                setEditingTime((cur) => (cur === "due" ? null : "due"))
-              }
+              style={[styles.row, { borderBottomColor: palette.border }]}
+              onPress={() => {
+                setYearMonthOpen(false);
+                setEditingTime((cur) => (cur === "due" ? null : "due"));
+              }}
             >
               <View style={styles.rowIconLabel}>
-                <Clock size={16} color={palette.textSecondary} />
-                <Text style={[styles.rowLabel, { color: palette.textSecondary }]}>
+                <Clock size={18} color={palette.textSecondary} />
+                <Text
+                  style={[styles.rowLabel, { color: palette.textSecondary }]}
+                >
                   {t("schedule.time")}
                 </Text>
               </View>
@@ -481,23 +555,26 @@ export function SchedulePickerSheet({
                   styles.timePill,
                   {
                     backgroundColor:
-                      editingTime === "due" ? palette.accent : palette.bgGrouped,
+                      editingTime === "due"
+                        ? palette.accent
+                        : palette.bgGrouped,
                   },
                 ]}
               >
                 <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: "600",
-                    color: editingTime === "due" ? "#ffffff" : palette.accent,
-                  }}
+                  style={[
+                    styles.timePillText,
+                    {
+                      color: editingTime === "due" ? "#ffffff" : palette.accent,
+                    },
+                  ]}
                 >
                   {draft.dueTime ?? "09:00"}
                 </Text>
               </View>
             </Pressable>
-          </View>
-        ) : null}
+          ) : null}
+        </View>
 
         {timeBeingEdited ? (
           <View style={styles.wheelWrap}>
@@ -510,140 +587,41 @@ export function SchedulePickerSheet({
           </View>
         ) : null}
 
-        <View style={[styles.cardGroup, { borderColor: palette.border }]}>
-          <View
-            style={[
-              styles.row,
-              { borderBottomColor: palette.border, borderBottomWidth: StyleSheet.hairlineWidth },
-            ]}
-          >
-            <View style={styles.rowIconLabel}>
-              <Clock size={16} color={palette.textSecondary} />
-              <Text style={[styles.rowLabel, { color: palette.text }]}>
-                {t("schedule.allDay")}
-              </Text>
-            </View>
-            <Switch
-              value={allDay}
-              trackColor={{ false: palette.border, true: palette.accent }}
-              onValueChange={(checked) => {
-                setEditingTime(null);
-                setDraft((prev) => toggleScheduleAllDay(prev, checked, today));
-              }}
-            />
-          </View>
-
+        {kind === "todo" && (draft.dueDate || draft.startDate) ? (
           <Pressable
             style={[
-              styles.row,
-              onOpenRepeat && {
-                borderBottomColor: palette.border,
-                borderBottomWidth: StyleSheet.hairlineWidth,
+              styles.clearBtn,
+              {
+                borderColor: palette.border,
+                backgroundColor: palette.bgGrouped,
               },
             ]}
-            onPress={() => setReminderExpanded((v) => !v)}
+            onPress={() => {
+              onConfirm(clearTaskSchedule());
+              onClose();
+            }}
           >
-            <View style={styles.rowIconLabel}>
-              <Bell size={16} color={palette.textSecondary} />
-              <Text style={[styles.rowLabel, { color: palette.text }]}>
-                {t("schedule.reminder")}
-              </Text>
-            </View>
-            <Text
-              style={{
-                fontSize: 13.5,
-                color: reminders.length > 0 ? palette.accent : palette.textMuted,
-              }}
-            >
-              {reminderSummary}
+            <Text style={{ color: palette.danger, fontSize: 15, fontWeight: "500" }}>
+              {t("task.removeDueDate")}
             </Text>
           </Pressable>
-
-          {reminderExpanded ? (
-            <View style={[styles.presetBox, { backgroundColor: palette.bgGrouped }]}>
-              <Text style={[styles.hintText, { color: palette.textMuted }]}>
-                {mode === "span"
-                  ? t("schedule.reminderAnchorStart")
-                  : t("schedule.reminderAnchorDue")}
-              </Text>
-              {presetReminders.map((rem) => {
-                const key = reminderKey(rem);
-                const active = reminderKeys.has(key);
-                return (
-                  <Pressable
-                    key={key}
-                    style={styles.presetItem}
-                    onPress={() => toggleReminder(rem)}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 14,
-                        color: active ? palette.accent : palette.text,
-                        fontWeight: active ? "600" : "400",
-                      }}
-                    >
-                      {describeTaskReminder(rem, locale)}
-                    </Text>
-                    {active ? <Check size={16} color={palette.accent} /> : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
-
-          {onOpenRepeat && kind === "todo" ? (
-            <Pressable
-              style={styles.row}
-              onPress={() => {
-                onConfirm(normalizeTaskSchedule(draft, undefined, { kind }));
-                onClose();
-                onOpenRepeat();
-              }}
-            >
-              <View style={styles.rowIconLabel}>
-                <Repeat size={16} color={palette.textSecondary} />
-                <Text style={[styles.rowLabel, { color: palette.text }]}>
-                  {t("repeat.label")}
-                </Text>
-              </View>
-              <Text
-                style={{
-                  fontSize: 13.5,
-                  color: draft.recurrence ? palette.accent : palette.textMuted,
-                }}
-              >
-                {draft.recurrence
-                  ? describeRecurrence(draft.recurrence, locale)
-                  : t("repeat.none")}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        ) : null}
       </ScrollView>
-    </BottomSheetOverlay>
+      </View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    paddingTop: 10,
-    maxHeight: "88%",
-  },
-  handle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: "center",
-    marginBottom: 10,
+  fullPage: {
+    flex: 1,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 18,
-    paddingBottom: 12,
+    paddingBottom: 14,
   },
   headerSide: {
     minWidth: 56,
@@ -652,35 +630,24 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   headerTitle: {
-    fontSize: 16.5,
+    fontSize: 17,
     fontWeight: "600",
   },
   scroll: {
-    flexGrow: 0,
+    flex: 1,
   },
   scrollContent: {
     paddingHorizontal: 16,
+    paddingTop: 12,
     gap: 12,
-    paddingBottom: 8,
   },
-  tabs: {
-    flexDirection: "row",
-    borderRadius: 10,
-    padding: 3,
-    gap: 4,
-  },
-  tab: {
-    flex: 1,
-    height: 34,
-    borderRadius: 8,
+  clearBtn: {
+    height: 44,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
-  },
-  tabText: {
-    fontSize: 14,
-  },
-  tabTextActive: {
-    fontWeight: "600",
+    marginTop: 8,
   },
   monthHeader: {
     flexDirection: "row",
@@ -699,6 +666,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  todayBtn: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  todayBtnText: {
+    fontSize: 13.5,
+    fontWeight: "600",
+  },
   navBtn: {
     padding: 4,
   },
@@ -706,8 +681,21 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
   },
+  calendarSlot: {
+    height: 292,
+  },
+  wheelCenter: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  calBody: {
+    flex: 1,
+  },
   weekRow: {
     flexDirection: "row",
+    height: 22,
+    alignItems: "center",
+    marginBottom: 6,
   },
   weekCell: {
     flex: 1,
@@ -720,7 +708,7 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     width: "14.2857%",
-    height: 40,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -731,56 +719,49 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     marginTop: 1,
   },
-  cardGroup: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
-    overflow: "hidden",
+  formSection: {
+    marginHorizontal: -16,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   row: {
+    height: 50,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingHorizontal: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowIconLabel: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
   rowLabel: {
-    fontSize: 14.5,
+    fontSize: 15,
   },
   rowRightGroup: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
   rowVal: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: "500",
+    fontVariant: ["tabular-nums"],
   },
   timePill: {
+    height: 30,
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  timePillText: {
+    fontSize: 13.5,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
   },
   wheelWrap: {
     paddingVertical: 4,
-  },
-  presetBox: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    gap: 6,
-  },
-  hintText: {
-    fontSize: 11.5,
-    marginBottom: 2,
-  },
-  presetItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 6,
   },
 });

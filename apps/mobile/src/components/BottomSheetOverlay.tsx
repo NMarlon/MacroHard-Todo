@@ -120,5 +120,6 @@ const styles = StyleSheet.create({
   },
   sheetWrap: {
     width: "100%",
+    maxHeight: "90%",
   },
 });

@@ -272,13 +272,13 @@ export default function TaskListScreen() {
     view.type === "smart"
       ? t(SMART_TITLE_KEYS[view.id])
       : displayListName(list, locale);
-  const titleSplit = useMemo(
-    () =>
-      view.type === "list" && view.id !== DEFAULT_LIST_ID
-        ? splitLeadingEmoji(title)
-        : { emoji: undefined, text: title },
-    [view, title],
-  );
+  const titleSplit = useMemo(() => {
+    if (view.type === "list" && view.id !== DEFAULT_LIST_ID) {
+      const split = splitLeadingEmoji(title);
+      return { emoji: split.emoji ?? list?.theme?.emoji, text: split.text };
+    }
+    return { emoji: undefined, text: title };
+  }, [view, title, list?.theme?.emoji]);
 
   const theme: ListTheme | undefined =
     view.type === "smart" ? smartTheme(db, view.id) : list?.theme;
@@ -702,6 +702,7 @@ export default function TaskListScreen() {
             enabled
             accentColor={visual.accent}
             renderCard={renderDraggableCard}
+            onLongPressItem={setMenuTask}
             onDragStateChange={setIsDraggingTask}
             onReorder={(nextIds) => {
               if (item.sectionKey) {
@@ -974,6 +975,7 @@ export default function TaskListScreen() {
             onOpenTask={handleOpenTask}
             onLongPressTask={setMenuTask}
             onToggleComplete={toggleComplete}
+            onOpenTheme={() => setMenuOpen(true)}
           />
         ) : (
         <FlatList
@@ -1057,6 +1059,9 @@ export default function TaskListScreen() {
         onToggleComplete={(target) => toggleComplete(target.id)}
         onSetDueDate={(target, dueDate) => updateTask(target.id, { dueDate })}
         onPickDueDate={(target) => setDueEditTask(target)}
+        onClearDueDate={(target) =>
+          updateTask(target.id, { dueDate: undefined, dueTime: undefined })
+        }
         onMoveToList={(target) => setMoveTarget(target)}
         onDuplicate={(target) => duplicateTask(target.id)}
         onDelete={handleDelete}
@@ -1091,6 +1096,7 @@ export default function TaskListScreen() {
         groups={groups}
         currentGroupId={list?.groupId}
         confirmBeforeDelete={db.settings.confirmBeforeDelete}
+        initialMode={isCalendar ? "theme" : "main"}
         onSelectSort={(nextSort) => setSort(vKey, nextSort)}
         onSelectTheme={handleSelectTheme}
         onRenameList={(name) => {

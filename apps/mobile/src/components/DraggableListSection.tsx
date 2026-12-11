@@ -593,8 +593,10 @@ export function DraggableListSection({
             ]}
           >
             <View style={styles.navLeft}>
-              {floatingSplit?.emoji ? (
-                <Text style={styles.listEmoji}>{floatingSplit.emoji}</Text>
+              {floatingSplit?.emoji || dragging.list.theme?.emoji ? (
+                <Text style={styles.listEmoji}>
+                  {floatingSplit?.emoji ?? dragging.list.theme?.emoji}
+                </Text>
               ) : (
                 <ListTodo
                   size={dragging.nested ? 19 : 20}
@@ -705,7 +707,9 @@ function DraggableListRow({
   onDragEnd,
   onDragCancel,
 }: DraggableListRowProps) {
-  const { emoji, text } = splitLeadingEmoji(list.name);
+  const split = splitLeadingEmoji(list.name);
+  const emoji = split.emoji ?? list.theme?.emoji;
+  const text = split.text;
 
   const pan = useMemo(
     () =>

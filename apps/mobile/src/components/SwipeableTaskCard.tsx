@@ -82,8 +82,8 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     return { activeStepsCount: active, doneStepsCount: done };
   }, [task.steps]);
 
-  const hasAttachments = useMemo(
-    () => (task.attachments ?? []).some((a) => !a.deletedAt),
+  const attachmentCount = useMemo(
+    () => (task.attachments ?? []).filter((a) => !a.deletedAt).length,
     [task.attachments],
   );
   const dueText = useMemo(
@@ -100,6 +100,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   );
   const overdue = !task.completed && pastDue;
   const isEvent = isEventTask(task);
+  const isDueToday = !task.completed && !isEvent && task.dueDate === today;
   const recurringOverdue = overdue && Boolean(task.recurrence);
   const manuallyInMyDay = task.myDay === today;
   const inMyDay = isTaskInMyDay(task, today, {
@@ -267,7 +268,11 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   }
 
   if (dueText) {
-    const dueColor = pastDue ? palette.danger : palette.textSecondary;
+    const dueColor = overdue
+      ? palette.danger
+      : isDueToday
+        ? accentColor
+        : palette.textSecondary;
     metaItems.push({
       key: "due",
       node: (
@@ -280,6 +285,11 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
         </View>
       ),
     });
+  } else if (task.recurrence && !isEvent) {
+    metaItems.push({
+      key: "repeat",
+      node: <Repeat size={12} color={palette.textSecondary} />,
+    });
   }
 
   if (task.reminderAt) {
@@ -289,17 +299,36 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     });
   }
 
-  if (hasAttachments) {
+  if (attachmentCount > 0) {
     metaItems.push({
       key: "attachments",
-      node: <Paperclip size={12} color={palette.textSecondary} />,
+      node: (
+        <View style={styles.metaChip}>
+          <Paperclip size={12} color={palette.textSecondary} />
+          {attachmentCount > 1 ? (
+            <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+              {attachmentCount}
+            </Text>
+          ) : null}
+        </View>
+      ),
     });
   }
 
   if (task.notes?.trim()) {
+    const notesOnly = metaItems.length === 0;
     metaItems.push({
       key: "notes",
-      node: <FileText size={12} color={palette.textSecondary} />,
+      node: (
+        <View style={styles.metaChip}>
+          <FileText size={12} color={palette.textSecondary} />
+          {notesOnly ? (
+            <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+              {t("task.notes")}
+            </Text>
+          ) : null}
+        </View>
+      ),
     });
   }
 

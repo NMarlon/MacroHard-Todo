@@ -19,6 +19,7 @@ import {
   displayListName,
   searchTasks,
   todayISO,
+  tomorrowISO,
   type Task,
 } from "@macrohard-todo/core";
 import { DatePickerSheet } from "../src/components/DatePickerSheet";
@@ -86,6 +87,14 @@ export default function SearchScreen() {
     (task: Task) => {
       const curToday = todayISO();
       setMyDay(task.id, task.myDay === curToday ? null : curToday);
+    },
+    [setMyDay],
+  );
+
+  const handleToggleTomorrow = useCallback(
+    (task: Task) => {
+      const curTomorrow = tomorrowISO(todayISO());
+      setMyDay(task.id, task.myDay === curTomorrow ? null : curTomorrow);
     },
     [setMyDay],
   );
@@ -199,10 +208,14 @@ export default function SearchScreen() {
         listName={menuTask ? listNames.get(menuTask.listId) : undefined}
         onClose={() => setMenuTask(null)}
         onToggleMyDay={handleToggleMyDay}
+        onToggleTomorrow={handleToggleTomorrow}
         onToggleStar={(t) => toggleImportance(t.id)}
         onToggleComplete={(t) => toggleComplete(t.id)}
         onSetDueDate={(t, dueDate) => updateTask(t.id, { dueDate })}
         onPickDueDate={(t) => setDueEditTask(t)}
+        onClearDueDate={(t) =>
+          updateTask(t.id, { dueDate: undefined, dueTime: undefined })
+        }
         onMoveToList={(t) => setMoveTarget(t)}
         onDuplicate={(t) => duplicateTask(t.id)}
         onDelete={handleDelete}

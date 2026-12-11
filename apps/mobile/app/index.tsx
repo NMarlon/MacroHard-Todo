@@ -13,6 +13,7 @@ import {
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  AlertTriangle,
   Calendar,
   CalendarDays,
   CheckCircle2,
@@ -29,6 +30,7 @@ import {
   Sun,
   Sunrise,
   Trash2,
+  X,
 } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
@@ -96,6 +98,8 @@ export default function ListsHomeScreen() {
   const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const sync = useMobileStore((s) => s.sync);
+  const loadWarning = useMobileStore((s) => s.loadWarning);
+  const [warningDismissed, setWarningDismissed] = useState(false);
   const syncNow = useMobileStore((s) => s.syncNow);
   const addList = useMobileStore((s) => s.addList);
   const addGroup = useMobileStore((s) => s.addGroup);
@@ -260,8 +264,11 @@ export default function ListsHomeScreen() {
               resizeMode="cover"
             />
           </View>
-          <View>
-            <Text style={[styles.profileName, { color: palette.text }]}>
+          <View style={styles.profileTextWrap}>
+            <Text
+              style={[styles.profileName, { color: palette.text }]}
+              numberOfLines={1}
+            >
               {profile.name}
             </Text>
             {sync.running ? (
@@ -274,6 +281,13 @@ export default function ListsHomeScreen() {
                   {t("settings.syncError")}
                 </Text>
               </Pressable>
+            ) : profile.subtitle ? (
+              <Text
+                style={[styles.syncHint, { color: palette.textSecondary }]}
+                numberOfLines={1}
+              >
+                {profile.subtitle}
+              </Text>
             ) : null}
           </View>
         </Pressable>
@@ -312,6 +326,28 @@ export default function ListsHomeScreen() {
           </Pressable>
         </View>
       </View>
+
+      {/* 数据文件损坏恢复提示 */}
+      {loadWarning && !warningDismissed ? (
+        <View
+          style={[
+            styles.warningBanner,
+            { backgroundColor: palette.warnBg, borderColor: palette.border },
+          ]}
+        >
+          <AlertTriangle size={16} color={palette.warnText} />
+          <Text style={[styles.warningText, { color: palette.warnText }]}>
+            {loadWarning}
+          </Text>
+          <Pressable
+            onPress={() => setWarningDismissed(true)}
+            hitSlop={8}
+            accessibilityLabel={t("common.close")}
+          >
+            <X size={15} color={palette.warnText} />
+          </Pressable>
+        </View>
+      ) : null}
 
       <ScrollView
         style={styles.scroll}
@@ -517,9 +553,31 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   profileBtn: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+    minWidth: 0,
+  },
+  profileTextWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  warningBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 14,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  warningText: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 18,
   },
   avatar: {
     width: 36,

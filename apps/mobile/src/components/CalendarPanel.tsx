@@ -19,8 +19,10 @@ import {
   ChevronRight,
   ChevronUp,
   ListFilter,
+  Palette,
   Plus,
   Repeat,
+  Star,
 } from "lucide-react-native";
 import {
   activeLists,
@@ -38,6 +40,7 @@ import {
   getChineseDaySubLabel,
   groupTasksByCalendarDate,
   isEventTask,
+  isRecurringOverdueOnDate,
   isTaskAllDay,
   isTaskOverdueOnDate,
   isoToDate,
@@ -79,6 +82,7 @@ interface CalendarPanelProps {
   onOpenTask: (task: Task) => void;
   onLongPressTask: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
+  onOpenTheme?: () => void;
 }
 
 function alpha(hex: string, hexAlpha: string): string {
@@ -197,6 +201,7 @@ export function CalendarPanel({
   onOpenTask,
   onLongPressTask,
   onToggleComplete,
+  onOpenTheme,
 }: CalendarPanelProps) {
   const palette = usePalette();
   const { locale, t } = useI18n();
@@ -488,6 +493,8 @@ export function CalendarPanel({
                 {weekCells.map((cell, index) => {
                   const isToday = cell.iso === today;
                   const isSelected = selectedDate === cell.iso;
+                  const badge = isZh ? getChineseDayBadge(cell.iso) : null;
+                  const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
                   const dots = resolveDayDots(
                     tasksByDate.get(cell.iso) ?? [],
                     today,
@@ -515,32 +522,67 @@ export function CalendarPanel({
                       >
                         {weekdayLabels[index]}
                       </Text>
-                      <View
-                        style={[
-                          styles.dayBadge,
-                          isSelected && { backgroundColor: palette.accent },
-                          !isSelected &&
-                            isToday && {
-                              backgroundColor: alpha(palette.accent, "1F"),
-                            },
-                        ]}
-                      >
-                        <Text
+                      <View style={styles.monthDayTop}>
+                        <View
                           style={[
-                            styles.dayNum,
-                            {
-                              color: isSelected
-                                ? "#ffffff"
-                                : isToday
-                                  ? palette.accent
-                                  : palette.text,
-                            },
-                            (isSelected || isToday) && styles.dayNumBold,
+                            styles.dayBadge,
+                            isSelected && { backgroundColor: palette.accent },
+                            !isSelected &&
+                              isToday && {
+                                backgroundColor: alpha(palette.accent, "1F"),
+                              },
                           ]}
                         >
-                          {cell.day}
-                        </Text>
+                          <Text
+                            style={[
+                              styles.dayNum,
+                              {
+                                color: isSelected
+                                  ? "#ffffff"
+                                  : isToday
+                                    ? palette.accent
+                                    : palette.text,
+                              },
+                              (isSelected || isToday) && styles.dayNumBold,
+                            ]}
+                          >
+                            {cell.day}
+                          </Text>
+                        </View>
+                        {badge ? (
+                          <Text
+                            style={[
+                              styles.cnBadge,
+                              {
+                                color:
+                                  badge === "holiday" ? "#059669" : "#dc2626",
+                              },
+                            ]}
+                          >
+                            {t(
+                              badge === "holiday"
+                                ? "calendar.holidayBadge"
+                                : "calendar.makeupBadge",
+                            )}
+                          </Text>
+                        ) : null}
                       </View>
+                      {subLabel ? (
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.lunarText,
+                            {
+                              color:
+                                subLabel.kind === "festival"
+                                  ? palette.accent
+                                  : palette.textMuted,
+                            },
+                          ]}
+                        >
+                          {subLabel.text}
+                        </Text>
+                      ) : null}
                       <View style={styles.dotRow}>
                         {dots.map((color, idx) => (
                           <View
@@ -689,7 +731,8 @@ export function CalendarPanel({
             <Pressable
               style={[
                 styles.popoverSwitchRow,
-                styles.popoverSwitchRowLast,
+                !onOpenTheme && styles.popoverSwitchRowLast,
+                { borderBottomColor: palette.border },
                 !showTodos && { opacity: 0.45 },
               ]}
               disabled={!showTodos}
@@ -714,6 +757,23 @@ export function CalendarPanel({
                 thumbColor="#ffffff"
               />
             </Pressable>
+
+            {onOpenTheme ? (
+              <Pressable
+                style={[styles.popoverSwitchRow, styles.popoverSwitchRowLast]}
+                onPress={() => {
+                  setFilterOpen(false);
+                  onOpenTheme();
+                }}
+              >
+                <View style={styles.popoverActionLeft}>
+                  <Palette size={16} color={palette.textSecondary} />
+                  <Text style={[styles.popoverRowLabel, { color: palette.text }]}>
+                    {t("theme.change")}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
           </Pressable>
         </Pressable>
       </Modal>
@@ -936,6 +996,7 @@ function AgendaCard({
   const palette = usePalette();
   const { locale, t } = useI18n();
   const isEvent = isEventTask(task);
+  const recurringOverdue = !isEvent && isRecurringOverdueOnDate(task, today);
   const { titleColor, subColor, bgColor, borderColor, leftBarColor } =
     resolveAgendaColors(task, today, palette);
   const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
@@ -955,6 +1016,10 @@ function AgendaCard({
       style={[
         styles.agendaCard,
         { backgroundColor: bgColor, borderColor },
+        recurringOverdue && {
+          borderBottomWidth: 2,
+          borderBottomColor: palette.dark ? "#8b6d1f" : "#d99a1e",
+        },
       ]}
       onPress={onOpen}
       onLongPress={onLongPress}
@@ -1031,6 +1096,11 @@ function AgendaCard({
           ) : null}
         </View>
       </View>
+      {!isEvent && task.importance === "high" ? (
+        <View style={styles.agendaStar}>
+          <Star size={15} color={palette.accent} fill={palette.accent} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -1105,6 +1175,12 @@ const styles = StyleSheet.create({
   popoverRowLabel: {
     fontSize: 15,
     fontWeight: "500",
+  },
+  popoverActionLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 3,
   },
   monthPopover: {
     position: "absolute",
@@ -1395,5 +1471,9 @@ const styles = StyleSheet.create({
   },
   agendaMeta: {
     fontSize: 12,
+  },
+  agendaStar: {
+    alignSelf: "center",
+    paddingLeft: 4,
   },
 });

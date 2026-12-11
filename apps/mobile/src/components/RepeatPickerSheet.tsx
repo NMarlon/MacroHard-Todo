@@ -12,12 +12,21 @@ import {
   Grid2x2,
   Sparkles,
   SlidersHorizontal,
+  X,
 } from "lucide-react-native";
 import {
+  calendarMonthGrid,
+  dateToISO,
+  dueDateLabel,
+  formatYearMonth,
+  isoToDate,
+  resolveWeekStartsOn,
+  todayISO,
   type MessageKey,
   type RecurrenceBasis,
   type RecurrenceFreq,
   type RecurrenceRule,
+  type WeekStartsOnSetting,
 } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
@@ -31,13 +40,14 @@ import {
 interface RepeatPickerSheetProps {
   visible: boolean;
   value?: RecurrenceRule;
+  weekStartsOn?: WeekStartsOnSetting;
   hideCompletionBasis?: boolean;
   onClose: () => void;
   onDismiss?: () => void;
   onConfirm: (rule: RecurrenceRule | undefined) => void;
 }
 
-type SheetMode = "presets" | "custom";
+type SheetMode = "presets" | "custom" | "endDate";
 
 const PRESETS: {
   key: string;
@@ -81,6 +91,7 @@ function PresetIcon({ id, color }: { id: string; color: string }) {
 export function RepeatPickerSheet({
   visible,
   value,
+  weekStartsOn: weekStartsOnSetting,
   hideCompletionBasis,
   onClose,
   onDismiss,
@@ -88,12 +99,38 @@ export function RepeatPickerSheet({
 }: RepeatPickerSheetProps) {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [mode, setMode] = useState<SheetMode>("presets");
   const [freq, setFreq] = useState<RecurrenceFreq>("weekly");
   const [interval, setInterval] = useState(1);
   const [weekdays, setWeekdays] = useState<number[]>([new Date().getDay()]);
   const [basis, setBasis] = useState<RecurrenceBasis>("schedule");
+  const [endDate, setEndDate] = useState<string | undefined>(undefined);
+  const [endMonthCursor, setEndMonthCursor] = useState<string>(todayISO());
+  const weekStartsOn = useMemo(
+    () => resolveWeekStartsOn(weekStartsOnSetting),
+    [weekStartsOnSetting],
+  );
+  const endCursorDate = useMemo(
+    () => isoToDate(endMonthCursor),
+    [endMonthCursor],
+  );
+  const endMonthCells = useMemo(
+    () =>
+      calendarMonthGrid(
+        endCursorDate.getFullYear(),
+        endCursorDate.getMonth(),
+        weekStartsOn,
+      ),
+    [endCursorDate, weekStartsOn],
+  );
+  const endWeekdayHeaders = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) =>
+        t(`weekday.full.${(weekStartsOn + i) % 7}` as MessageKey),
+      ),
+    [weekStartsOn, t],
+  );
 
   const freqOptions = useMemo<WheelOption<RecurrenceFreq>[]>(
     () => [
@@ -135,6 +172,8 @@ export function RepeatPickerSheet({
         : [new Date().getDay()],
     );
     setBasis(value?.basis ?? "schedule");
+    setEndDate(value?.endDate);
+    setEndMonthCursor(value?.endDate ?? todayISO());
   }, [visible, value]);
 
   const toggleWeekday = (day: number) => {
@@ -145,17 +184,35 @@ export function RepeatPickerSheet({
     );
   };
 
+  const preservedMeta = (): Partial<RecurrenceRule> => ({
+    ...(value?.totalOccurrences !== undefined
+      ? { totalOccurrences: value.totalOccurrences }
+      : {}),
+    ...(value?.occurrenceIndex !== undefined
+      ? { occurrenceIndex: value.occurrenceIndex }
+      : {}),
+  });
+
   const commitCustom = () => {
     const next: RecurrenceRule = {
+      ...preservedMeta(),
       freq,
       interval: Math.max(1, interval),
       basis: hideCompletionBasis ? "schedule" : basis,
       ...(freq === "weekly" && weekdays.length > 0
         ? { byWeekday: weekdays }
         : {}),
+      ...(endDate ? { endDate } : {}),
     };
     onConfirm(next);
     onClose();
+  };
+
+  const stepEndMonth = (delta: number) => {
+    const d = isoToDate(endMonthCursor);
+    setEndMonthCursor(
+      dateToISO(new Date(d.getFullYear(), d.getMonth() + delta, 1)),
+    );
   };
 
   return (
@@ -227,7 +284,12 @@ export function RepeatPickerSheet({
                     pressed && { backgroundColor: palette.bgGrouped },
                   ]}
                   onPress={() => {
-                    onConfirm({ ...p.rule, basis });
+                    onConfirm({
+                      ...preservedMeta(),
+                      ...p.rule,
+                      basis: hideCompletionBasis ? "schedule" : basis,
+                      ...(endDate ? { endDate } : {}),
+                    });
                     onClose();
                   }}
                 >
@@ -265,7 +327,7 @@ export function RepeatPickerSheet({
             </Pressable>
           </View>
         </>
-      ) : (
+      ) : mode === "custom" ? (
         <>
           <View style={styles.headerRow}>
             <Pressable
@@ -388,8 +450,150 @@ export function RepeatPickerSheet({
               </View>
             </View>
           ) : null}
+
+          {/* 可选结束日期 */}
+          <Pressable
+            style={[styles.endDateRow, { borderTopColor: palette.border }]}
+            onPress={() => {
+              setEndMonthCursor(endDate ?? todayISO());
+              setMode("endDate");
+            }}
+          >
+            <Text style={[styles.basisLabel, { color: palette.textSecondary }]}>
+              {t("repeat.endDate")}
+            </Text>
+            <View style={styles.endDateRight}>
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: endDate ? "600" : "400",
+                  color: endDate ? palette.accent : palette.textMuted,
+                }}
+              >
+                {endDate ? dueDateLabel(endDate, locale) : "—"}
+              </Text>
+              {endDate ? (
+                <Pressable
+                  hitSlop={8}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    setEndDate(undefined);
+                  }}
+                >
+                  <X size={15} color={palette.textMuted} />
+                </Pressable>
+              ) : (
+                <ChevronRight size={16} color={palette.textMuted} />
+              )}
+            </View>
+          </Pressable>
         </>
-      )}
+      ) : null}
+
+      {mode === "endDate" ? (
+        <>
+          <View style={styles.headerRow}>
+            <Pressable
+              style={styles.headerLeft}
+              onPress={() => setMode("custom")}
+              hitSlop={10}
+            >
+              <ChevronLeft size={23} color={palette.accent} />
+            </Pressable>
+            <Text style={[styles.headerTitle, { color: palette.text }]}>
+              {t("repeat.endDate")}
+            </Text>
+            {endDate ? (
+              <Pressable
+                style={styles.headerRight}
+                onPress={() => {
+                  setEndDate(undefined);
+                  setMode("custom");
+                }}
+                hitSlop={10}
+              >
+                <Text style={{ color: palette.danger, fontSize: 15 }}>
+                  {t("common.clear")}
+                </Text>
+              </Pressable>
+            ) : (
+              <View style={styles.headerRight} />
+            )}
+          </View>
+          <View style={styles.endCalHead}>
+            <Pressable
+              style={styles.endCalNav}
+              onPress={() => stepEndMonth(-1)}
+              hitSlop={8}
+            >
+              <ChevronLeft size={18} color={palette.textSecondary} />
+            </Pressable>
+            <Text style={[styles.endCalMonth, { color: palette.text }]}>
+              {formatYearMonth(
+                endCursorDate.getFullYear(),
+                endCursorDate.getMonth(),
+                locale,
+              )}
+            </Text>
+            <Pressable
+              style={styles.endCalNav}
+              onPress={() => stepEndMonth(1)}
+              hitSlop={8}
+            >
+              <ChevronRight size={18} color={palette.textSecondary} />
+            </Pressable>
+          </View>
+          <View style={styles.endCalWeekRow}>
+            {endWeekdayHeaders.map((lbl) => (
+              <Text
+                key={lbl}
+                style={[styles.endCalWeekText, { color: palette.textMuted }]}
+              >
+                {lbl}
+              </Text>
+            ))}
+          </View>
+          <View style={styles.endCalGrid}>
+            {endMonthCells.map((cell) => {
+              const selected = endDate === cell.iso;
+              const isToday = cell.iso === todayISO();
+              return (
+                <Pressable
+                  key={cell.iso}
+                  style={styles.endCalCell}
+                  onPress={() => {
+                    setEndDate(cell.iso);
+                    setMode("custom");
+                  }}
+                >
+                  <View
+                    style={[
+                      styles.endCalCircle,
+                      selected && { backgroundColor: palette.accent },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: selected || isToday ? "600" : "400",
+                        color: selected
+                          ? "#ffffff"
+                          : !cell.inMonth
+                            ? palette.textMuted
+                            : isToday
+                              ? palette.accent
+                              : palette.text,
+                      }}
+                    >
+                      {cell.day}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      ) : null}
     </BottomSheetOverlay>
   );
 }
@@ -478,5 +682,65 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
+  },
+  endDateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 14,
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  endDateRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  endCalHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingBottom: 8,
+  },
+  endCalNav: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  endCalMonth: {
+    fontSize: 15.5,
+    fontWeight: "600",
+  },
+  endCalWeekRow: {
+    flexDirection: "row",
+    paddingHorizontal: 10,
+    paddingBottom: 4,
+  },
+  endCalWeekText: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 12,
+  },
+  endCalGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingHorizontal: 10,
+  },
+  endCalCell: {
+    width: "14.2857%",
+    alignItems: "center",
+    paddingVertical: 4,
+  },
+  endCalCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "transparent",
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

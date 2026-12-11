@@ -33,6 +33,7 @@ interface DraggableTaskListProps {
   enabled: boolean;
   accentColor: string;
   renderCard: (task: Task) => ReactNode;
+  onLongPressItem?: (task: Task) => void;
   onDragStateChange: (dragging: boolean) => void;
   onReorder: (nextIds: string[]) => void;
 }
@@ -42,6 +43,7 @@ export function DraggableTaskList({
   enabled,
   accentColor,
   renderCard,
+  onLongPressItem,
   onDragStateChange,
   onReorder,
 }: DraggableTaskListProps) {
@@ -119,7 +121,7 @@ export function DraggableTaskList({
   }, [onDragStateChange]);
 
   const handleDragEnd = useCallback(
-    (from: number, to: number) => {
+    (from: number, to: number, movedDist: number) => {
       onDragStateChange(false);
       if (
         from >= 0 &&
@@ -135,10 +137,18 @@ export function DraggableTaskList({
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
           () => {},
         );
+      } else if (
+        from >= 0 &&
+        from < tasks.length &&
+        from === to &&
+        movedDist < 10 &&
+        onLongPressItem
+      ) {
+        onLongPressItem(tasks[from]);
       }
       setDraggingTask(null);
     },
-    [tasks, onDragStateChange, onReorder],
+    [tasks, onDragStateChange, onReorder, onLongPressItem],
   );
 
   // 目标落点空槽指示框
@@ -257,7 +267,7 @@ interface DraggableTaskRowProps {
   onLayoutRow: (index: number, y: number, height: number) => void;
   onDragStart: (index: number) => void;
   onStepHaptic: () => void;
-  onDragEnd: (from: number, to: number) => void;
+  onDragEnd: (from: number, to: number, movedDist: number) => void;
   onDragCancel: () => void;
   children: ReactNode;
 }
@@ -276,6 +286,8 @@ const DraggableTaskRow = memo(function DraggableTaskRow({
   onDragCancel,
   children,
 }: DraggableTaskRowProps) {
+  const maxMoveY = useSharedValue(0);
+
   const pan = useMemo(
     () =>
       Gesture.Pan()
@@ -284,10 +296,13 @@ const DraggableTaskRow = memo(function DraggableTaskRow({
           activeIdx.value = index;
           hoverIdx.value = index;
           dragY.value = 0;
+          maxMoveY.value = 0;
           scheduleOnRN(onDragStart, index);
         })
         .onUpdate((e) => {
           dragY.value = e.translationY;
+          const absY = Math.abs(e.translationY);
+          if (absY > maxMoveY.value) maxMoveY.value = absY;
           const arr = layouts.value;
           const self = arr[index];
           if (!self) return;
@@ -310,7 +325,8 @@ const DraggableTaskRow = memo(function DraggableTaskRow({
         .onEnd(() => {
           const from = activeIdx.value;
           const to = hoverIdx.value;
-          scheduleOnRN(onDragEnd, from, to);
+          const movedDist = maxMoveY.value;
+          scheduleOnRN(onDragEnd, from, to, movedDist);
         })
         .onFinalize((_e, success) => {
           if (!success && activeIdx.value === index) {

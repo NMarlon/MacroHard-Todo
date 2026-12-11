@@ -7,6 +7,7 @@ import {
   Sun,
   Sunrise,
   Trash2,
+  X,
 } from "lucide-react-native";
 import { addDaysISO, isEventTask, todayISO, type Task } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
@@ -23,6 +24,7 @@ interface TaskActionSheetProps {
   onToggleComplete: (task: Task) => void;
   onSetDueDate: (task: Task, dueDate: string) => void;
   onPickDueDate: (task: Task) => void;
+  onClearDueDate?: (task: Task) => void;
   onMoveToList: (task: Task) => void;
   onDuplicate: (task: Task) => void;
   onDelete: (task: Task) => void;
@@ -39,6 +41,7 @@ export function TaskActionSheet({
   onToggleComplete,
   onSetDueDate,
   onPickDueDate,
+  onClearDueDate,
   onMoveToList,
   onDuplicate,
   onDelete,
@@ -152,6 +155,16 @@ export function TaskActionSheet({
                 icon: <Calendar size={19} color={palette.textSecondary} />,
                 onPress: () => onPickDueDate(task),
               },
+              ...(task.dueDate && onClearDueDate
+                ? [
+                    {
+                      key: "due-clear",
+                      label: t("task.removeDueDate"),
+                      icon: <X size={19} color={palette.textSecondary} />,
+                      onPress: () => onClearDueDate(task),
+                    },
+                  ]
+                : []),
             ]
           : []),
         {

@@ -36,10 +36,12 @@ import {
   Star,
   Sun,
   Sunrise,
+  Tag,
   Trash2,
   X,
 } from "lucide-react-native";
 import {
+  activeTasks,
   addDaysISO,
   clearTaskDueDate,
   clearTaskSchedule,
@@ -61,6 +63,7 @@ import {
   listById,
   myDayOptionsFromSettings,
   nextOccurrenceOnOrAfter,
+  normalizeTaskSchedule,
   primaryReminderAt,
   reminderLabel,
   taskById,
@@ -112,6 +115,7 @@ export default function TaskDetailScreen() {
   const deleteTask = useMobileStore((s) => s.deleteTask);
   const addTask = useMobileStore((s) => s.addTask);
   const addStep = useMobileStore((s) => s.addStep);
+  const updateStep = useMobileStore((s) => s.updateStep);
   const toggleStep = useMobileStore((s) => s.toggleStep);
   const deleteStep = useMobileStore((s) => s.deleteStep);
   const reorderSteps = useMobileStore((s) => s.reorderSteps);
@@ -120,6 +124,7 @@ export default function TaskDetailScreen() {
   const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
 
   const [stepDraft, setStepDraft] = useState("");
+  const [tagDraft, setTagDraft] = useState("");
   const [isDraggingStep, setIsDraggingStep] = useState(false);
   const [dueSheetOpen, setDueSheetOpen] = useState(false);
   const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
@@ -140,6 +145,19 @@ export default function TaskDetailScreen() {
     () => (task ? listById(db, task.listId) : undefined),
     [db, task],
   );
+  const allDbTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of activeTasks(db)) {
+      for (const raw of item.tags ?? []) {
+        const clean = raw.trim();
+        if (!clean) continue;
+        counts.set(clean, (counts.get(clean) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([name]) => name);
+  }, [db]);
 
   if (!task || task.deletedAt) {
     return (
@@ -197,9 +215,14 @@ export default function TaskDetailScreen() {
   const ownerListName = ownerList
     ? displayListName(ownerList, locale)
     : t("list.defaultName");
-  const createdLabel = t("date.createdOn", {
-    date: formatShortMonthDayWeekday(task.createdAt, locale),
-  });
+  const footerDateLabel =
+    !isEvent && task.completedAt
+      ? t("date.completedAt", {
+          date: formatShortMonthDayWeekday(task.completedAt, locale),
+        })
+      : t("date.createdOn", {
+          date: formatShortMonthDayWeekday(task.createdAt, locale),
+        });
 
   const handleDelete = () => {
     const perform = () => {
@@ -247,6 +270,60 @@ export default function TaskDetailScreen() {
   const activeAttachments = (task.attachments ?? []).filter(
     (a) => !a.deletedAt,
   );
+  const taskTags = task.tags ?? [];
+  const tagNeedle = tagDraft.trim().replace(/^#+/, "").toLowerCase();
+  const suggestedTags = allDbTags
+    .filter(
+      (tag) =>
+        !taskTags.includes(tag) &&
+        (!tagNeedle || tag.toLowerCase().includes(tagNeedle)),
+    )
+    .slice(0, 12);
+
+  const commitTags = (raw: string) => {
+    const parts = raw
+      .split(/[,，;；\s]+/)
+      .map((s) => s.trim().replace(/^#+/, ""))
+      .filter(Boolean);
+    if (parts.length > 0) {
+      const next = Array.from(new Set([...taskTags, ...parts]));
+      if (next.length !== taskTags.length) {
+        updateTask(task.id, { tags: next });
+      }
+    }
+    setTagDraft("");
+  };
+
+  const handleTagInputChange = (val: string) => {
+    if (/[,，;；]/.test(val)) {
+      const segments = val.split(/[,，;；]/);
+      const trailing = segments.pop() ?? "";
+      const ready = segments
+        .map((s) => s.trim().replace(/^#+/, ""))
+        .filter(Boolean);
+      if (ready.length > 0) {
+        const next = Array.from(new Set([...taskTags, ...ready]));
+        if (next.length !== taskTags.length) {
+          updateTask(task.id, { tags: next });
+        }
+      }
+      setTagDraft(trailing);
+      return;
+    }
+    setTagDraft(val);
+  };
+
+  const handleAddQuickTag = (tag: string) => {
+    if (!taskTags.includes(tag)) {
+      updateTask(task.id, { tags: [...taskTags, tag] });
+    }
+    setTagDraft("");
+  };
+
+  const handleRemoveTag = (tag: string) => {
+    const next = taskTags.filter((item) => item !== tag);
+    updateTask(task.id, { tags: next.length > 0 ? next : undefined });
+  };
 
   const savePickedAttachment = async (
     uri: string,
@@ -462,6 +539,9 @@ export default function TaskDetailScreen() {
           <DraggableStepList
             steps={activeSteps}
             onToggle={(stepId) => toggleStep(task.id, stepId)}
+            onRename={(stepId, title) =>
+              updateStep(task.id, stepId, { title })
+            }
             onPromote={handlePromoteStep}
             onDelete={(stepId) => deleteStep(task.id, stepId)}
             onDragStateChange={setIsDraggingStep}
@@ -607,16 +687,10 @@ export default function TaskDetailScreen() {
           );
         })()}
 
-        {/* 提醒 */}
+        {/* 提醒：始终打开独立的提醒面板（有日期时支持预设多选 + 自定义日期时间钻取） */}
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={() => {
-            if (task.startDate || task.dueDate) {
-              setDueSheetOpen(true);
-            } else {
-              setReminderSheetOpen(true);
-            }
-          }}
+          onPress={() => setReminderSheetOpen(true)}
         >
           <Bell
             size={20}
@@ -816,6 +890,100 @@ export default function TaskDetailScreen() {
           </Text>
         </Pressable>
 
+        {/* 标签（支持已打标签胶囊删除、回车/逗号新增、已有标签快捷点选） */}
+        <View style={[styles.tagsSection, { borderBottomColor: palette.border }]}>
+          <View style={styles.tagsMainRow}>
+            <View style={styles.tagsIconWrap}>
+              <Tag
+                size={20}
+                color={taskTags.length > 0 ? palette.accent : palette.textSecondary}
+              />
+            </View>
+            <View style={styles.tagsWrap}>
+              {taskTags.map((tag) => (
+                <View
+                  key={tag}
+                  style={[
+                    styles.tagChip,
+                    {
+                      backgroundColor: palette.dark ? "#1c3144" : "#e8f0fe",
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[styles.tagChipText, { color: palette.accent }]}
+                    numberOfLines={1}
+                  >
+                    #{tag}
+                  </Text>
+                  <Pressable
+                    onPress={() => handleRemoveTag(tag)}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("task.deleteTagAria", { tag })}
+                  >
+                    <X size={13} color={palette.accent} />
+                  </Pressable>
+                </View>
+              ))}
+              <TextInput
+                value={tagDraft}
+                onChangeText={handleTagInputChange}
+                placeholder={
+                  taskTags.length > 0
+                    ? t("task.addTagMore")
+                    : t("task.addTagEnterHint")
+                }
+                placeholderTextColor={palette.textMuted}
+                returnKeyType="done"
+                blurOnSubmit={false}
+                onSubmitEditing={() => commitTags(tagDraft)}
+                onBlur={() => {
+                  if (tagDraft.trim()) commitTags(tagDraft);
+                }}
+                accessibilityLabel={t("task.tags")}
+                style={[styles.tagInput, { color: palette.text }]}
+              />
+            </View>
+          </View>
+          {suggestedTags.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.tagSuggestRow}
+            >
+              {suggestedTags.map((tag) => (
+                <Pressable
+                  key={tag}
+                  style={({ pressed }) => [
+                    styles.tagSuggestChip,
+                    {
+                      backgroundColor: palette.bgGrouped,
+                      borderColor: palette.border,
+                    },
+                    pressed && { opacity: 0.7 },
+                  ]}
+                  onPress={() => handleAddQuickTag(tag)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`+${tag}`}
+                >
+                  <Plus size={12} color={palette.textSecondary} />
+                  <Text
+                    style={[
+                      styles.tagSuggestText,
+                      { color: palette.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {tag}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
+        </View>
+
         {/* 备注预览卡片（点击或点「打开」进入独立备注抽屉页） */}
         <Pressable
           style={({ pressed }) => [
@@ -854,7 +1022,7 @@ export default function TaskDetailScreen() {
       >
         <View style={{ width: 24 }} />
         <Text style={[styles.createdText, { color: palette.textMuted }]}>
-          {createdLabel}
+          {footerDateLabel}
         </Text>
         <Pressable
           onPress={handleDelete}
@@ -873,9 +1041,6 @@ export default function TaskDetailScreen() {
         kind={isEvent ? "event" : "todo"}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setDueSheetOpen(false)}
-        onOpenRepeat={
-          isEvent ? undefined : () => setRepeatSheetOpen(true)
-        }
         onConfirm={(next) => {
           updateTask(task.id, next);
           if (next.reminderAt && db.settings.reminderEnabled) {
@@ -890,8 +1055,31 @@ export default function TaskDetailScreen() {
       <ReminderPickerSheet
         visible={reminderSheetOpen}
         value={task.reminderAt}
+        schedule={taskToScheduleFields(task)}
+        kind={isEvent ? "event" : "todo"}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setReminderSheetOpen(false)}
+        onConfirmReminders={(reminders) => {
+          const next = normalizeTaskSchedule(
+            {
+              ...taskToScheduleFields(task),
+              reminders: reminders.length > 0 ? reminders : undefined,
+            },
+            undefined,
+            { kind: isEvent ? "event" : "todo" },
+          );
+          updateTask(task.id, {
+            reminders: next.reminders,
+            reminderAt: next.reminderAt,
+          });
+          if (next.reminderAt && db.settings.reminderEnabled) {
+            void ensureNotificationPermissionWithAlert(t).then((st) => {
+              if (st === "granted") {
+                void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
+              }
+            });
+          }
+        }}
         onConfirm={(reminderAt) => {
           updateTask(task.id, {
             reminderAt,
@@ -911,14 +1099,36 @@ export default function TaskDetailScreen() {
       <RepeatPickerSheet
         visible={repeatSheetOpen}
         value={task.recurrence}
+        weekStartsOn={db.settings.weekStartsOn}
         hideCompletionBasis={isEvent}
         onClose={() => setRepeatSheetOpen(false)}
-        onConfirm={(recurrence) =>
+        onConfirm={(recurrence) => {
+          if (!recurrence) {
+            updateTask(task.id, { recurrence: undefined });
+            return;
+          }
+          const nextDue = task.dueDate ?? today;
+          const anchorIso = task.startDate ?? nextDue;
+          const anchorBase = new Date(`${anchorIso}T00:00:00`);
+          const withAnchor =
+            recurrence.freq === "monthly" || recurrence.freq === "yearly"
+              ? {
+                  ...recurrence,
+                  anchorDay: anchorBase.getDate(),
+                  anchorMonth:
+                    recurrence.freq === "yearly"
+                      ? anchorBase.getMonth()
+                      : undefined,
+                }
+              : recurrence;
           updateTask(task.id, {
-            recurrence,
-            dueDate: recurrence ? (task.dueDate ?? today) : task.dueDate,
-          })
-        }
+            recurrence: {
+              ...withAnchor,
+              occurrenceIndex: withAnchor.occurrenceIndex ?? 1,
+            },
+            dueDate: nextDue,
+          });
+        }}
       />
       <MoveToListSheet
         task={moveSheetOpen ? task : null}
@@ -1103,6 +1313,65 @@ const styles = StyleSheet.create({
   attrText: {
     flex: 1,
     fontSize: 15.5,
+  },
+  tagsSection: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  tagsMainRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 16,
+  },
+  tagsIconWrap: {
+    height: 28,
+    justifyContent: "center",
+  },
+  tagsWrap: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+  },
+  tagChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingLeft: 10,
+    paddingRight: 7,
+    paddingVertical: 4,
+    borderRadius: 12,
+    maxWidth: "100%",
+  },
+  tagChipText: {
+    fontSize: 13.5,
+    fontWeight: "500",
+    flexShrink: 1,
+  },
+  tagInput: {
+    flexGrow: 1,
+    minWidth: 120,
+    height: 28,
+    fontSize: 15,
+    padding: 0,
+  },
+  tagSuggestRow: {
+    paddingLeft: 36,
+    gap: 8,
+  },
+  tagSuggestChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  tagSuggestText: {
+    fontSize: 12.5,
   },
   warnCard: {
     borderRadius: 12,
