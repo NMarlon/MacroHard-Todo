@@ -1147,12 +1147,14 @@ export default function TaskDetailScreen() {
           styles.tagSheet,
           {
             backgroundColor: palette.card,
-            maxHeight: Math.round(windowHeight * 0.75),
-            paddingBottom: Math.max(insets.bottom, 16) + 8,
+            height: Math.max(360, Math.round(windowHeight * 0.5)),
+            maxHeight: Math.round(windowHeight * 0.8),
+            paddingBottom: Math.max(insets.bottom, 16),
           },
         ]}
       >
         <KeyboardAvoidingView
+          style={styles.tagSheetBody}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
         <View style={[styles.tagSheetHandle, { backgroundColor: palette.border }]} />
@@ -1211,7 +1213,7 @@ export default function TaskDetailScreen() {
           ) : null}
         </View>
         <ScrollView
-          style={{ maxHeight: Math.min(340, Math.round(windowHeight * 0.48)) }}
+          style={styles.tagSheetScroll}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -1508,7 +1510,12 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingTop: 10,
-    minHeight: 336,
+  },
+  tagSheetBody: {
+    flex: 1,
+  },
+  tagSheetScroll: {
+    flex: 1,
   },
   tagSheetHandle: {
     width: 38,

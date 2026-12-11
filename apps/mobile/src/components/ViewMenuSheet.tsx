@@ -255,8 +255,7 @@ export function ViewMenuSheet({
             styles.sheet,
             {
               backgroundColor: palette.card,
-              paddingBottom: insets.bottom + 28,
-              minHeight: 336,
+              paddingBottom: insets.bottom + 24,
               maxHeight: Math.round(windowHeight * 0.75),
             },
           ]}
