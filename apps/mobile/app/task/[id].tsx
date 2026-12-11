@@ -33,6 +33,7 @@ import {
   Paperclip,
   Plus,
   Repeat,
+  Search,
   Share2,
   Star,
   Sun,
@@ -134,6 +135,7 @@ export default function TaskDetailScreen() {
   const [moveSheetOpen, setMoveSheetOpen] = useState(false);
   const [notesSheetOpen, setNotesSheetOpen] = useState(false);
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
+  const [tagSearch, setTagSearch] = useState("");
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [attaching, setAttaching] = useState(false);
   const [openingAttId, setOpeningAttId] = useState<string | null>(null);
@@ -274,6 +276,22 @@ export default function TaskDetailScreen() {
     (a) => !a.deletedAt,
   );
   const taskTags = task.tags ?? [];
+  const normalizedTagSearch = tagSearch.trim().replace(/^#+/, "");
+  const filteredDbTags = normalizedTagSearch
+    ? allDbTags.filter((tag) =>
+        tag.toLowerCase().includes(normalizedTagSearch.toLowerCase()),
+      )
+    : allDbTags;
+  const canCreateSearchedTag =
+    Boolean(normalizedTagSearch) &&
+    !allDbTags.some(
+      (tag) => tag.toLowerCase() === normalizedTagSearch.toLowerCase(),
+    );
+
+  const closeTagPicker = () => {
+    setTagPickerOpen(false);
+    setTagSearch("");
+  };
 
   const commitTags = (raw: string) => {
     const parts = raw
@@ -1111,7 +1129,7 @@ export default function TaskDetailScreen() {
       />
       <BottomSheetOverlay
         visible={tagPickerOpen}
-        onClose={() => setTagPickerOpen(false)}
+        onClose={closeTagPicker}
         sheetStyle={[
           styles.tagSheet,
           {
@@ -1140,7 +1158,7 @@ export default function TaskDetailScreen() {
           </Text>
           <Pressable
             style={[styles.tagSheetSide, styles.tagSheetRight]}
-            onPress={() => setTagPickerOpen(false)}
+            onPress={closeTagPicker}
             hitSlop={10}
           >
             <Text style={{ color: palette.accent, fontSize: 15.5, fontWeight: "600" }}>
@@ -1148,11 +1166,63 @@ export default function TaskDetailScreen() {
             </Text>
           </Pressable>
         </View>
+        <View
+          style={[
+            styles.tagSearchWrap,
+            { backgroundColor: palette.bgGrouped, borderColor: palette.border },
+          ]}
+        >
+          <Search size={16} color={palette.textMuted} />
+          <TextInput
+            value={tagSearch}
+            onChangeText={setTagSearch}
+            placeholder={t("common.search")}
+            placeholderTextColor={palette.textMuted}
+            returnKeyType="done"
+            onSubmitEditing={() => {
+              if (canCreateSearchedTag) {
+                commitTags(normalizedTagSearch);
+                setTagSearch("");
+              }
+            }}
+            style={[styles.tagSearchInput, { color: palette.text }]}
+          />
+          {tagSearch ? (
+            <Pressable onPress={() => setTagSearch("")} hitSlop={8}>
+              <X size={15} color={palette.textMuted} />
+            </Pressable>
+          ) : null}
+        </View>
         <ScrollView
           style={styles.tagSheetScroll}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          {allDbTags.map((tag) => {
+          {canCreateSearchedTag ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.tagSheetRow,
+                { borderBottomColor: palette.border },
+                pressed && { backgroundColor: palette.bgGrouped },
+              ]}
+              onPress={() => {
+                commitTags(normalizedTagSearch);
+                setTagSearch("");
+              }}
+            >
+              <Plus size={17} color={palette.accent} />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.tagSheetLabel,
+                  { color: palette.accent, fontWeight: "600" },
+                ]}
+              >
+                {t("common.add")} #{normalizedTagSearch}
+              </Text>
+            </Pressable>
+          ) : null}
+          {filteredDbTags.map((tag) => {
             const selected = taskTags.includes(tag);
             return (
               <Pressable
@@ -1444,6 +1514,22 @@ const styles = StyleSheet.create({
   tagSheetTitle: {
     fontSize: 16.5,
     fontWeight: "600",
+  },
+  tagSearchWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    height: 38,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  tagSearchInput: {
+    flex: 1,
+    fontSize: 14.5,
+    padding: 0,
   },
   tagSheetScroll: {
     maxHeight: 340,
