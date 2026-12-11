@@ -46,7 +46,6 @@ interface SpotColors {
   paperStroke: string;
   line: string;
   accent: string;
-  accentSoft: string;
   warm: string;
   warmSoft: string;
   onAccent: string;
@@ -73,9 +72,6 @@ function FluentSpotIllustration({
           <Stop offset="100%" stopColor={colors.warm} stopOpacity="0.65" />
         </LinearGradient>
       </Defs>
-
-      {/* 柔和底层光晕圆（Fluent 2 Spot 视觉锚点） */}
-      <Circle cx="44" cy="45" r="33" fill={colors.accentSoft} />
 
       {kind === "calendar" ? (
         <>
@@ -348,7 +344,6 @@ export function EmptyStateView({
         paperStroke: "rgba(255, 255, 255, 0.35)",
         line: "#cfd6e0",
         accent,
-        accentSoft: "rgba(255, 255, 255, 0.14)",
         warm: "#f6c358",
         warmSoft: "rgba(246, 195, 88, 0.24)",
         onAccent: "#ffffff",
@@ -360,7 +355,6 @@ export function EmptyStateView({
           paperStroke: "rgba(255, 255, 255, 0.12)",
           line: "#555a64",
           accent,
-          accentSoft: "rgba(79, 140, 255, 0.14)",
           warm: "#f0b429",
           warmSoft: "rgba(240, 180, 41, 0.20)",
           onAccent: "#ffffff",
@@ -371,7 +365,6 @@ export function EmptyStateView({
           paperStroke: "rgba(15, 108, 189, 0.14)",
           line: "#d2d8e2",
           accent,
-          accentSoft: "rgba(15, 108, 189, 0.09)",
           warm: "#f2a93b",
           warmSoft: "rgba(242, 169, 59, 0.20)",
           onAccent: "#ffffff",
