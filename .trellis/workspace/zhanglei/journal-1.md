@@ -913,3 +913,50 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 准备 `v0.3.0` 发版收口（`npm run bump 0.3.0`、`cargo check`、`CHANGELOG.md`、`npm run check:release` 与 `npm run verify -- --coverage`）
+
+
+## Session 32: 移动端四档抽屉规范统一、提醒与 PC 对齐、我的一天对称分组与丝滑日切换
+
+**Date**: 2026-12-12
+**Task**: 移动端交互与视觉细节全量打磨（抽屉规范 / 标签搜索 / 提醒对齐 / 我的一天对称分组 / 今天明天切换动画）
+**Branch**: `master`
+
+### Summary
+
+围绕 MuMu 实机体验逐项精修移动端抽屉高度规范、标签搜索抽屉、移动清单半屏化、提醒抽屉与 PC 逻辑对齐、我的一天对称分组头以及「今天 ↔ 明天」原地切换动画，并通过全量 `npm run verify` 门禁。
+
+### Main Changes
+
+- 标签与四档抽屉规范（Apple HIG + Material 3 + Fluent 2 Mobile）：将任务详情已有标签建议收敛到末尾 `⌄` 触发的 50% 半屏搜索选择抽屉（支持搜索过滤与一键新建 `#tag`）；`MoveToListSheet` 从全屏 Modal 改为 50% 半屏 `BottomSheetOverlay`；`ActionSheet` / `ViewMenuSheet` / `DatePickerSheet` / `ReminderPickerSheet` / `RepeatPickerSheet` 去除人工死白留空回归内容自适应；`BottomSheetOverlay` 开关自动 `Keyboard.dismiss()` 消除遮罩背后光标残留，并沉淀至 `.trellis/spec/frontend/component-guidelines.md`
+- 提醒抽屉与 PC 100% 对齐：`ReminderPickerSheet` 复用 `presetReminderKeys` + `savedCustomReminders`（展示所有非预设提醒并修复全天/具体时间切换后隐身 Bug），自定义行采用 `Bell` + `✓` + `×` 分组呈现，勾选/新增/删除即时落盘避免点遮罩丢改动
+- 「我的一天 / 明天」双端对称分组与原地切换动画：PC（`MainPane`）与移动端（`app/list/[id]`）统一保留原生 To Do 白卡片风格，并在存在日程与待办时对称展示可折叠 `今日日程 / 今日任务`（`明日日程 / 明日任务`）分组头；移动端 `[今天 | 明天]` 从 `router.replace` 改为页内 `activeDayTab` 状态 + 200ms 滑动白色滑块与 180ms 列表轻柔淡入平推，彻底消除页面跳闪
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d89d2e5` | style(mobile): center Today button between month nav chevrons |
+| `400de42` | feat(mobile): move tag suggestions to scrollable picker sheet |
+| `4bee52b` | feat(mobile): add search and quick-create to tag picker sheet |
+| `95df325` | style(mobile): enforce 336dp minHeight floor on tag picker sheet |
+| `4f7bb49` | fix(mobile): standardize bottom sheet pixel heights, scroll, and zero-jitter wheel slots |
+| `876ff8c` | fix(mobile): dismiss keyboard and background input focus when opening sheets |
+| `9521863` | fix(mobile): align bottom sheets to 4-tier HIG/M3/Fluent detent standard |
+| `e649c17` | fix(mobile): convert MoveToListSheet from full-screen modal to 50% bottom sheet |
+| `1847079` | feat: redesign My Day/Tomorrow events as compact DayEventsCard and align mobile reminders |
+| `be45dba` | feat: restore native To Do event cards with symmetric Today's events / Today's tasks headers |
+| `05ff262` | fix(mobile): switch Today/Tomorrow tab in-place with smooth sliding pill and list transition |
+
+### Testing
+
+- [OK] `npm run verify` 全量通过（exit 0）：release consistency、core / desktop / agent-bridge / mobile typecheck、Vitest 40 文件 399 测试、desktop & agent-bridge build、Rust check & 23 单测
+- [OK] MuMu Android 模拟器逐项实机截屏确认：50% 标签/移动至半屏抽屉、自适应添加文件操作菜单、无残留光标、我的一天对称分组及今天/明天原地滑动切换
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 桌面 ↔ 移动端 WebDAV 双向同步联调与 iOS 冒烟验证
+- 准备 `v0.3.0` 发版收口（`npm run bump 0.3.0`、`cargo check`、`CHANGELOG.md`、`npm run check:release` 与 `npm run verify -- --coverage`）
