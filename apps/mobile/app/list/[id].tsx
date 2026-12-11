@@ -7,6 +7,8 @@ import {
 } from "react";
 import {
   Alert,
+  Animated,
+  Easing,
   FlatList,
   ImageBackground,
   KeyboardAvoidingView,
@@ -258,7 +260,72 @@ export default function TaskListScreen() {
     return () => clearTimeout(timer);
   }, [quickAdd]);
 
-  const view = useMemo(() => parseViewParam(String(id ?? "smart:myday")), [id]);
+  const routeView = useMemo(
+    () => parseViewParam(String(id ?? "smart:myday")),
+    [id],
+  );
+  const isDayRoute =
+    routeView.type === "smart" &&
+    (routeView.id === "myday" || routeView.id === "tomorrow");
+  const [activeDayTab, setActiveDayTab] = useState<"myday" | "tomorrow">(() =>
+    routeView.type === "smart" && routeView.id === "tomorrow"
+      ? "tomorrow"
+      : "myday",
+  );
+  const dayTabAnim = useRef(
+    new Animated.Value(
+      routeView.type === "smart" && routeView.id === "tomorrow" ? 1 : 0,
+    ),
+  ).current;
+  const dayListOpacity = useRef(new Animated.Value(1)).current;
+  const dayListShift = useRef(new Animated.Value(0)).current;
+  const [daySwitchWidth, setDaySwitchWidth] = useState(0);
+
+  useEffect(() => {
+    if (
+      routeView.type === "smart" &&
+      (routeView.id === "myday" || routeView.id === "tomorrow")
+    ) {
+      setActiveDayTab(routeView.id);
+      dayTabAnim.setValue(routeView.id === "tomorrow" ? 1 : 0);
+    }
+  }, [routeView, dayTabAnim]);
+
+  const handleSwitchDayTab = useCallback(
+    (next: "myday" | "tomorrow") => {
+      if (next === activeDayTab) return;
+      const goingRight = next === "tomorrow";
+      setActiveDayTab(next);
+      Animated.timing(dayTabAnim, {
+        toValue: goingRight ? 1 : 0,
+        duration: 200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+      dayListOpacity.setValue(0.35);
+      dayListShift.setValue(goingRight ? 14 : -14);
+      Animated.parallel([
+        Animated.timing(dayListOpacity, {
+          toValue: 1,
+          duration: 180,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(dayListShift, {
+          toValue: 0,
+          duration: 180,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start();
+    },
+    [activeDayTab, dayTabAnim, dayListOpacity, dayListShift],
+  );
+
+  const view = useMemo<TodoView>(
+    () => (isDayRoute ? { type: "smart", id: activeDayTab } : routeView),
+    [isDayRoute, activeDayTab, routeView],
+  );
   const isMyDay = view.type === "smart" && view.id === "myday";
   const isTomorrow = view.type === "smart" && view.id === "tomorrow";
   const isCalendar = view.type === "smart" && view.id === "calendar";
@@ -850,15 +917,42 @@ export default function TaskListScreen() {
                 locale,
               )}
             </Text>
-            <View style={[styles.daySwitch, { backgroundColor: pillBg }]}>
+            <View
+              style={[styles.daySwitch, { backgroundColor: pillBg }]}
+              onLayout={(e) => {
+                const w = e.nativeEvent.layout.width;
+                if (w > 0 && Math.abs(w - daySwitchWidth) > 0.5) {
+                  setDaySwitchWidth(w);
+                }
+              }}
+            >
+              {daySwitchWidth > 0 ? (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.dayTabThumb,
+                    {
+                      backgroundColor: palette.card,
+                      width: (daySwitchWidth - 4) / 2,
+                      transform: [
+                        {
+                          translateX: dayTabAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [0, (daySwitchWidth - 4) / 2],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
+                />
+              ) : null}
               <Pressable
                 style={[
                   styles.dayTab,
-                  isMyDay && { backgroundColor: palette.card },
+                  daySwitchWidth === 0 &&
+                    isMyDay && { backgroundColor: palette.card },
                 ]}
-                onPress={() => {
-                  if (!isMyDay) router.replace("/list/smart:myday");
-                }}
+                onPress={() => handleSwitchDayTab("myday")}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isMyDay }}
               >
@@ -874,11 +968,10 @@ export default function TaskListScreen() {
               <Pressable
                 style={[
                   styles.dayTab,
-                  isTomorrow && { backgroundColor: palette.card },
+                  daySwitchWidth === 0 &&
+                    isTomorrow && { backgroundColor: palette.card },
                 ]}
-                onPress={() => {
-                  if (!isTomorrow) router.replace("/list/smart:tomorrow");
-                }}
+                onPress={() => handleSwitchDayTab("tomorrow")}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isTomorrow }}
               >
@@ -998,6 +1091,15 @@ export default function TaskListScreen() {
             onOpenTheme={() => setMenuOpen(true)}
           />
         ) : (
+        <Animated.View
+          style={[
+            styles.scroll,
+            {
+              opacity: dayListOpacity,
+              transform: [{ translateX: dayListShift }],
+            },
+          ]}
+        >
         <FlatList
           data={listRows}
           keyExtractor={keyExtractor}
@@ -1022,6 +1124,7 @@ export default function TaskListScreen() {
             />
           }
         />
+        </Animated.View>
         )}
         {quickOpen ? (
           <Pressable
@@ -1247,13 +1350,23 @@ const styles = StyleSheet.create({
     marginTop: -4,
   },
   daySwitch: {
+    position: "relative",
     flexDirection: "row",
     alignItems: "center",
     padding: 2,
     borderRadius: 8,
-    gap: 2,
+  },
+  dayTabThumb: {
+    position: "absolute",
+    top: 2,
+    bottom: 2,
+    left: 2,
+    borderRadius: 6,
   },
   dayTab: {
+    minWidth: 50,
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
