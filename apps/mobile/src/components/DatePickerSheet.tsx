@@ -381,12 +381,14 @@ export function DatePickerSheet({
               </View>
 
               {yearMonthOpen ? (
-                <YearMonthWheelPicker
-                  year={cursorYear}
-                  month={cursorMonth}
-                  onChangeYear={setCursorYear}
-                  onChangeMonth={setCursorMonth}
-                />
+                <View style={styles.wheelSlot}>
+                  <YearMonthWheelPicker
+                    year={cursorYear}
+                    month={cursorMonth}
+                    onChangeYear={setCursorYear}
+                    onChangeMonth={setCursorMonth}
+                  />
+                </View>
               ) : (
                 <>
                   {/* 星期表头 */}
@@ -573,7 +575,13 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
+    backgroundColor: "transparent",
+    overflow: "hidden",
     alignItems: "center",
+    justifyContent: "center",
+  },
+  wheelSlot: {
+    height: 332,
     justifyContent: "center",
   },
 });

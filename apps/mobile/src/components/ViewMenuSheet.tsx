@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
@@ -91,6 +92,7 @@ export function ViewMenuSheet({
   onDeleteList,
 }: ViewMenuSheetProps) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const palette = usePalette();
   const { locale, t } = useI18n();
   const [mode, setMode] = useState<SubMode>(initialMode);
@@ -255,6 +257,7 @@ export function ViewMenuSheet({
               backgroundColor: palette.card,
               paddingBottom: insets.bottom + 28,
               minHeight: 336,
+              maxHeight: Math.round(windowHeight * 0.75),
             },
           ]}
           onPress={(e) => e.stopPropagation()}
@@ -647,7 +650,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingTop: 10,
-    maxHeight: "75%",
   },
   handle: {
     width: 38,

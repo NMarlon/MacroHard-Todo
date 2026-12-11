@@ -13,6 +13,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -108,6 +109,7 @@ function formatFileSize(bytes: number): string {
 export default function TaskDetailScreen() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const palette = usePalette();
   const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
@@ -1134,10 +1136,14 @@ export default function TaskDetailScreen() {
           styles.tagSheet,
           {
             backgroundColor: palette.card,
+            maxHeight: Math.round(windowHeight * 0.75),
             paddingBottom: Math.max(insets.bottom, 16) + 8,
           },
         ]}
       >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
         <View style={[styles.tagSheetHandle, { backgroundColor: palette.border }]} />
         <View style={styles.tagSheetHeader}>
           {taskTags.length > 0 ? (
@@ -1257,6 +1263,7 @@ export default function TaskDetailScreen() {
             );
           })}
         </ScrollView>
+        </KeyboardAvoidingView>
       </BottomSheetOverlay>
       <NotesSheetModal
         visible={notesSheetOpen}

@@ -3,9 +3,11 @@ import {
   Animated,
   PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -94,6 +96,7 @@ export function ReminderPickerSheet({
   onConfirmReminders,
 }: ReminderPickerSheetProps) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const palette = usePalette();
   const { locale, t } = useI18n();
   const isZh = locale === "zh-CN";
@@ -358,7 +361,11 @@ export function ReminderPickerSheet({
           </View>
 
           {isScheduleMode ? (
-            <View style={styles.listBody}>
+            <ScrollView
+              style={{ maxHeight: Math.round(windowHeight * 0.58) }}
+              contentContainerStyle={styles.listBody}
+              showsVerticalScrollIndicator={false}
+            >
               <Text style={[styles.anchorHint, { color: palette.textMuted }]}>
                 {kind === "event"
                   ? scheduleAllDay
@@ -438,7 +445,7 @@ export function ReminderPickerSheet({
                 </Text>
                 <ChevronRight size={19} color={palette.textMuted} />
               </Pressable>
-            </View>
+            </ScrollView>
           ) : (
           <View style={styles.listBody}>
             <Pressable
@@ -588,12 +595,14 @@ export function ReminderPickerSheet({
           </View>
 
           {yearMonthOpen ? (
-            <YearMonthWheelPicker
-              year={cursorYear}
-              month={cursorMonth}
-              onChangeYear={setCursorYear}
-              onChangeMonth={setCursorMonth}
-            />
+            <View style={styles.wheelSlot}>
+              <YearMonthWheelPicker
+                year={cursorYear}
+                month={cursorMonth}
+                onChangeYear={setCursorYear}
+                onChangeMonth={setCursorMonth}
+              />
+            </View>
           ) : (
             <>
               {/* 星期表头 */}
@@ -852,7 +861,13 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
+    backgroundColor: "transparent",
+    overflow: "hidden",
     alignItems: "center",
+    justifyContent: "center",
+  },
+  wheelSlot: {
+    height: 392,
     justifyContent: "center",
   },
   timeEntryRow: {

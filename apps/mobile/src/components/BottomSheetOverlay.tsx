@@ -6,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   View,
+  useWindowDimensions,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -14,6 +15,7 @@ interface BottomSheetOverlayProps {
   visible: boolean;
   onClose: () => void;
   onDismiss?: () => void;
+  allowFullHeight?: boolean;
   sheetStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
 }
@@ -24,9 +26,11 @@ export function BottomSheetOverlay({
   visible,
   onClose,
   onDismiss,
+  allowFullHeight = false,
   sheetStyle,
   children,
 }: BottomSheetOverlayProps) {
+  const { height: windowHeight } = useWindowDimensions();
   const [mounted, setMounted] = useState(visible);
   const mountedRef = useRef(visible);
   const progress = useRef(new Animated.Value(visible ? 1 : 0)).current;
@@ -97,6 +101,7 @@ export function BottomSheetOverlay({
       <Animated.View
         style={[
           styles.sheetWrap,
+          !allowFullHeight && { maxHeight: Math.round(windowHeight * 0.85) },
           { transform: [{ translateY }] },
         ]}
         pointerEvents="box-none"
@@ -120,6 +125,5 @@ const styles = StyleSheet.create({
   },
   sheetWrap: {
     width: "100%",
-    maxHeight: "90%",
   },
 });

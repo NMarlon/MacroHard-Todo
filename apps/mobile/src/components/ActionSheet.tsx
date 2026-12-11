@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
@@ -33,6 +40,7 @@ export function ActionSheet({
   onClose,
 }: ActionSheetProps) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const palette = usePalette();
   const { t } = useI18n();
 
@@ -44,6 +52,7 @@ export function ActionSheet({
         styles.sheet,
         {
           backgroundColor: palette.card,
+          maxHeight: Math.round(windowHeight * 0.78),
           paddingBottom: insets.bottom + 24,
         },
       ]}
@@ -138,7 +147,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 16,
     paddingTop: 10,
     minHeight: 336,
-    maxHeight: "78%",
   },
   handle: {
     width: 38,

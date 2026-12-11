@@ -384,6 +384,7 @@ export function SuggestionSheet({
     <BottomSheetOverlay
       visible={visible}
       onClose={onClose}
+      allowFullHeight
       sheetStyle={styles.sheetContainer}
     >
       <Reanimated.View
