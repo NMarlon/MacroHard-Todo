@@ -132,6 +132,8 @@ export const zhCN = {
   "repeat.basisCompletion": "按完成日期",
   "section.todayEvents": "今日日程",
   "section.tomorrowEvents": "明日日程",
+  "section.todayTasks": "今日任务",
+  "section.tomorrowTasks": "明日任务",
   "section.completed": "已完成",
   "section.dueToday": "今天到期",
   "section.recent": "最近添加",

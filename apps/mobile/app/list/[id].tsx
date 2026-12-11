@@ -69,7 +69,6 @@ import {
 import { mobileAdapter } from "../../src/adapter/mobileAdapter";
 import { CalendarPanel } from "../../src/components/CalendarPanel";
 import { DatePickerSheet } from "../../src/components/DatePickerSheet";
-import { DayEventsCard } from "../../src/components/DayEventsCard";
 import { DraggableTaskList } from "../../src/components/DraggableTaskList";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import {
@@ -164,14 +163,6 @@ const PLANNED_FILTERS: {
 ];
 
 type ListRowItem =
-  | {
-      kind: "day-events";
-      key: string;
-      title: string;
-      anchorDate: string;
-      events: Task[];
-      collapsed: boolean;
-    }
   | {
       kind: "section-header";
       key: string;
@@ -273,7 +264,6 @@ export default function TaskListScreen() {
   const isCalendar = view.type === "smart" && view.id === "calendar";
   const vKey = viewKey(view);
   const today = todayISO();
-  const tomorrow = tomorrowISO();
   const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
   const includeOverdue = db.settings.showOverdueInMyDay ?? false;
 
@@ -613,33 +603,56 @@ export default function TaskListScreen() {
       if (dayEvents.length > 0) {
         const eventsCollapsed = collapsed.has("events");
         out.push({
-          kind: "day-events",
-          key: "de:events",
+          kind: "section-header",
+          key: "sh:events",
+          sectionKey: "events",
           title: t(
             view.type === "smart" && view.id === "tomorrow"
               ? "section.tomorrowEvents"
               : "section.todayEvents",
           ),
-          anchorDate:
-            view.type === "smart" && view.id === "tomorrow" ? tomorrow : today,
-          events: dayEvents,
+          count: dayEvents.length,
           collapsed: eventsCollapsed,
+        });
+        if (!eventsCollapsed) {
+          for (const task of dayEvents) {
+            out.push({ kind: "task", key: `t:${task.id}`, task });
+          }
+        }
+      }
+
+      const showTasksHeader = dayEvents.length > 0 && flatTodos.length > 0;
+      const tasksCollapsed = showTasksHeader && collapsed.has("tasks");
+      if (showTasksHeader) {
+        out.push({
+          kind: "section-header",
+          key: "sh:tasks",
+          sectionKey: "tasks",
+          title: t(
+            view.type === "smart" && view.id === "tomorrow"
+              ? "section.tomorrowTasks"
+              : "section.todayTasks",
+          ),
+          count: flatTodos.length,
+          collapsed: tasksCollapsed,
         });
       }
 
-      if (
-        canReorderFlat &&
-        flatTodos.length > 1 &&
-        flatTodos.length <= DRAG_REORDER_LIMIT
-      ) {
-        out.push({
-          kind: "draggable-group",
-          key: "dg:flat",
-          tasks: flatTodos,
-        });
-      } else {
-        for (const task of flatTodos) {
-          out.push({ kind: "task", key: `t:${task.id}`, task });
+      if (!tasksCollapsed) {
+        if (
+          canReorderFlat &&
+          flatTodos.length > 1 &&
+          flatTodos.length <= DRAG_REORDER_LIMIT
+        ) {
+          out.push({
+            kind: "draggable-group",
+            key: "dg:flat",
+            tasks: flatTodos,
+          });
+        } else {
+          for (const task of flatTodos) {
+            out.push({ kind: "task", key: `t:${task.id}`, task });
+          }
         }
       }
     }
@@ -669,8 +682,6 @@ export default function TaskListScreen() {
     canReorderFlat,
     tasks,
     completedInList,
-    today,
-    tomorrow,
     t,
   ]);
 
@@ -681,20 +692,6 @@ export default function TaskListScreen() {
 
   const renderRow = useCallback(
     ({ item }: ListRenderItemInfo<ListRowItem>) => {
-      if (item.kind === "day-events") {
-        return (
-          <DayEventsCard
-            title={item.title}
-            events={item.events}
-            anchorDate={item.anchorDate}
-            collapsed={item.collapsed}
-            onToggleCollapse={() => handleToggleSection("events")}
-            onPressEvent={handleOpenTask}
-            onLongPressEvent={setMenuTask}
-          />
-        );
-      }
-
       if (item.kind === "section-header") {
         return (
           <View style={styles.sectionHeaderWrap}>

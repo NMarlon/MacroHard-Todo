@@ -134,6 +134,8 @@ export const en: MessageDictionary = {
   "repeat.basisCompletion": "Completion date",
   "section.todayEvents": "Today's events",
   "section.tomorrowEvents": "Tomorrow's events",
+  "section.todayTasks": "Today's tasks",
+  "section.tomorrowTasks": "Tomorrow's tasks",
   "section.completed": "Completed",
   "section.dueToday": "Due today",
   "section.recent": "Recently added",

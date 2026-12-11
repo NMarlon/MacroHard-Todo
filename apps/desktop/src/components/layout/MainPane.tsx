@@ -60,7 +60,6 @@ import {
 import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { QuickAdd } from "../task/QuickAdd";
 import { CalendarView } from "../calendar/CalendarView";
-import { DayEventsCard } from "./DayEventsCard";
 import { SectionHeader } from "./SectionHeader";
 import { TaskRow } from "../task/TaskRow";
 import { TaskContextMenu } from "../task/TaskContextMenu";
@@ -577,55 +576,75 @@ export function MainPane({
             );
           })
         ) : (
-          <>
-            {(isMyDay || isTomorrow) && visible.some(isEventTask) ? (
-              <DayEventsCard
-                title={t(
-                  isTomorrow ? "section.tomorrowEvents" : "section.todayEvents",
-                )}
-                events={visible.filter(isEventTask)}
-                anchorDate={isTomorrow ? tomorrowISO() : todayISO()}
-                collapsed={collapsed.includes("events")}
-                selectedTaskId={selectedTaskId}
-                onToggleCollapse={() => toggleSection(viewKey(view), "events")}
-                onSelect={(task) => {
-                  setSkipSuggestAnim(false);
-                  setSuggestOpen(false);
-                  selectTask(task.id === selectedTaskId ? null : task.id);
-                }}
-                onContextMenu={(task, event) => {
-                  setDatePickerTarget(null);
-                  setTaskMenu({
-                    taskId: task.id,
-                    x: event.clientX,
-                    y: event.clientY,
-                  });
-                }}
-              />
-            ) : null}
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              onDragEnd={onDragEnd}
-            >
-              <SortableContext
-                items={visible
-                  .filter((t) => !((isMyDay || isTomorrow) && isEventTask(t)))
-                  .map((t) => t.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                {visible
-                  .filter((t) => !((isMyDay || isTomorrow) && isEventTask(t)))
-                  .map((task) =>
-                    sortable ? (
-                      <SortableTaskRow key={task.id} {...rowProps(task)} />
-                    ) : (
-                      <TaskRow key={task.id} {...rowProps(task)} />
-                    ),
-                  )}
-              </SortableContext>
-            </DndContext>
-          </>
+          (() => {
+            const isDayView = isMyDay || isTomorrow;
+            const dayEvents = isDayView ? visible.filter(isEventTask) : [];
+            const flatTodos = isDayView
+              ? visible.filter((item) => !isEventTask(item))
+              : visible;
+            const showTasksHeader = dayEvents.length > 0 && flatTodos.length > 0;
+            const tasksCollapsed = showTasksHeader && collapsed.includes("tasks");
+            return (
+              <>
+                {dayEvents.length > 0 ? (
+                  <div className="section-block">
+                    <SectionHeader
+                      title={t(
+                        isTomorrow
+                          ? "section.tomorrowEvents"
+                          : "section.todayEvents",
+                      )}
+                      count={dayEvents.length}
+                      collapsed={collapsed.includes("events")}
+                      onToggle={() => toggleSection(viewKey(view), "events")}
+                    />
+                    {!collapsed.includes("events")
+                      ? dayEvents.map((task) => (
+                          <TaskRow key={task.id} {...rowProps(task)} />
+                        ))
+                      : null}
+                  </div>
+                ) : null}
+                <div className={showTasksHeader ? "section-block" : undefined}>
+                  {showTasksHeader ? (
+                    <SectionHeader
+                      title={t(
+                        isTomorrow
+                          ? "section.tomorrowTasks"
+                          : "section.todayTasks",
+                      )}
+                      count={flatTodos.length}
+                      collapsed={tasksCollapsed}
+                      onToggle={() => toggleSection(viewKey(view), "tasks")}
+                    />
+                  ) : null}
+                  {!tasksCollapsed ? (
+                    <DndContext
+                      sensors={sensors}
+                      collisionDetection={closestCenter}
+                      onDragEnd={onDragEnd}
+                    >
+                      <SortableContext
+                        items={flatTodos.map((item) => item.id)}
+                        strategy={verticalListSortingStrategy}
+                      >
+                        {flatTodos.map((task) =>
+                          sortable ? (
+                            <SortableTaskRow
+                              key={task.id}
+                              {...rowProps(task)}
+                            />
+                          ) : (
+                            <TaskRow key={task.id} {...rowProps(task)} />
+                          ),
+                        )}
+                      </SortableContext>
+                    </DndContext>
+                  ) : null}
+                </div>
+              </>
+            );
+          })()
         )}
 
         {isMyDay && visible.length === 0 && !query.trim() ? (
