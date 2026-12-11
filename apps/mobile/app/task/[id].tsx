@@ -23,6 +23,7 @@ import {
   Calendar,
   Camera,
   Check,
+  ChevronDown,
   ChevronLeft,
   Clock,
   FileText,
@@ -80,6 +81,7 @@ import {
   setPendingAttachmentMeta,
 } from "../../src/adapter/mobileAdapter";
 import { ActionSheet } from "../../src/components/ActionSheet";
+import { BottomSheetOverlay } from "../../src/components/BottomSheetOverlay";
 import { SchedulePickerSheet } from "../../src/components/SchedulePickerSheet";
 import { DraggableStepList } from "../../src/components/DraggableStepList";
 import { MarkdownView } from "../../src/components/MarkdownView";
@@ -131,6 +133,7 @@ export default function TaskDetailScreen() {
   const [repeatSheetOpen, setRepeatSheetOpen] = useState(false);
   const [moveSheetOpen, setMoveSheetOpen] = useState(false);
   const [notesSheetOpen, setNotesSheetOpen] = useState(false);
+  const [tagPickerOpen, setTagPickerOpen] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [attaching, setAttaching] = useState(false);
   const [openingAttId, setOpeningAttId] = useState<string | null>(null);
@@ -271,14 +274,6 @@ export default function TaskDetailScreen() {
     (a) => !a.deletedAt,
   );
   const taskTags = task.tags ?? [];
-  const tagNeedle = tagDraft.trim().replace(/^#+/, "").toLowerCase();
-  const suggestedTags = allDbTags
-    .filter(
-      (tag) =>
-        !taskTags.includes(tag) &&
-        (!tagNeedle || tag.toLowerCase().includes(tagNeedle)),
-    )
-    .slice(0, 12);
 
   const commitTags = (raw: string) => {
     const parts = raw
@@ -313,11 +308,12 @@ export default function TaskDetailScreen() {
     setTagDraft(val);
   };
 
-  const handleAddQuickTag = (tag: string) => {
-    if (!taskTags.includes(tag)) {
-      updateTask(task.id, { tags: [...taskTags, tag] });
-    }
-    setTagDraft("");
+  const handleToggleTag = (tag: string) => {
+    const exists = taskTags.includes(tag);
+    const next = exists
+      ? taskTags.filter((item) => item !== tag)
+      : [...taskTags, tag];
+    updateTask(task.id, { tags: next.length > 0 ? next : undefined });
   };
 
   const handleRemoveTag = (tag: string) => {
@@ -630,7 +626,11 @@ export default function TaskDetailScreen() {
                   toggleScheduleAllDay(taskToScheduleFields(task), next, today),
                 )
               }
-              trackColor={{ false: palette.border, true: palette.accent }}
+              trackColor={{
+                false: palette.dark ? "#48484c" : "#c7c7cc",
+                true: palette.accent,
+              }}
+              thumbColor="#ffffff"
               accessibilityLabel={t("schedule.allDay")}
             />
           </View>
@@ -890,7 +890,7 @@ export default function TaskDetailScreen() {
           </Text>
         </Pressable>
 
-        {/* 标签（支持已打标签胶囊删除、回车/逗号新增、已有标签快捷点选） */}
+        {/* 标签（已打标签胶囊 + 行内新增 + 末尾已有标签滚动选择按钮） */}
         <View style={[styles.tagsSection, { borderBottomColor: palette.border }]}>
           <View style={styles.tagsMainRow}>
             <View style={styles.tagsIconWrap}>
@@ -945,43 +945,18 @@ export default function TaskDetailScreen() {
                 style={[styles.tagInput, { color: palette.text }]}
               />
             </View>
+            {allDbTags.length > 0 ? (
+              <Pressable
+                style={styles.tagPickerBtn}
+                onPress={() => setTagPickerOpen(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={t("task.tags")}
+              >
+                <ChevronDown size={18} color={palette.textMuted} />
+              </Pressable>
+            ) : null}
           </View>
-          {suggestedTags.length > 0 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.tagSuggestRow}
-            >
-              {suggestedTags.map((tag) => (
-                <Pressable
-                  key={tag}
-                  style={({ pressed }) => [
-                    styles.tagSuggestChip,
-                    {
-                      backgroundColor: palette.bgGrouped,
-                      borderColor: palette.border,
-                    },
-                    pressed && { opacity: 0.7 },
-                  ]}
-                  onPress={() => handleAddQuickTag(tag)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`+${tag}`}
-                >
-                  <Plus size={12} color={palette.textSecondary} />
-                  <Text
-                    style={[
-                      styles.tagSuggestText,
-                      { color: palette.textSecondary },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {tag}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          ) : null}
         </View>
 
         {/* 备注预览卡片（点击或点「打开」进入独立备注抽屉页） */}
@@ -1134,6 +1109,85 @@ export default function TaskDetailScreen() {
         task={moveSheetOpen ? task : null}
         onClose={() => setMoveSheetOpen(false)}
       />
+      <BottomSheetOverlay
+        visible={tagPickerOpen}
+        onClose={() => setTagPickerOpen(false)}
+        sheetStyle={[
+          styles.tagSheet,
+          {
+            backgroundColor: palette.card,
+            paddingBottom: Math.max(insets.bottom, 16) + 8,
+          },
+        ]}
+      >
+        <View style={[styles.tagSheetHandle, { backgroundColor: palette.border }]} />
+        <View style={styles.tagSheetHeader}>
+          {taskTags.length > 0 ? (
+            <Pressable
+              style={styles.tagSheetSide}
+              onPress={() => updateTask(task.id, { tags: undefined })}
+              hitSlop={10}
+            >
+              <Text style={{ color: palette.danger, fontSize: 15 }}>
+                {t("common.clear")}
+              </Text>
+            </Pressable>
+          ) : (
+            <View style={styles.tagSheetSide} />
+          )}
+          <Text style={[styles.tagSheetTitle, { color: palette.text }]}>
+            {t("task.tags")}
+          </Text>
+          <Pressable
+            style={[styles.tagSheetSide, styles.tagSheetRight]}
+            onPress={() => setTagPickerOpen(false)}
+            hitSlop={10}
+          >
+            <Text style={{ color: palette.accent, fontSize: 15.5, fontWeight: "600" }}>
+              {t("common.done")}
+            </Text>
+          </Pressable>
+        </View>
+        <ScrollView
+          style={styles.tagSheetScroll}
+          showsVerticalScrollIndicator={false}
+        >
+          {allDbTags.map((tag) => {
+            const selected = taskTags.includes(tag);
+            return (
+              <Pressable
+                key={tag}
+                style={({ pressed }) => [
+                  styles.tagSheetRow,
+                  { borderBottomColor: palette.border },
+                  pressed && { backgroundColor: palette.bgGrouped },
+                ]}
+                onPress={() => handleToggleTag(tag)}
+              >
+                <Tag
+                  size={17}
+                  color={selected ? palette.accent : palette.textSecondary}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.tagSheetLabel,
+                    {
+                      color: selected ? palette.accent : palette.text,
+                      fontWeight: selected ? "600" : "400",
+                    },
+                  ]}
+                >
+                  #{tag}
+                </Text>
+                {selected ? (
+                  <Check size={18} color={palette.accent} strokeWidth={2.5} />
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </BottomSheetOverlay>
       <NotesSheetModal
         visible={notesSheetOpen}
         taskTitle={task.title}
@@ -1317,7 +1371,6 @@ const styles = StyleSheet.create({
   tagsSection: {
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 10,
   },
   tagsMainRow: {
     flexDirection: "row",
@@ -1339,10 +1392,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingLeft: 10,
-    paddingRight: 7,
+    paddingLeft: 8,
+    paddingRight: 6,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 4,
     maxWidth: "100%",
   },
   tagChipText: {
@@ -1352,26 +1405,60 @@ const styles = StyleSheet.create({
   },
   tagInput: {
     flexGrow: 1,
-    minWidth: 120,
+    minWidth: 110,
     height: 28,
     fontSize: 15,
     padding: 0,
   },
-  tagSuggestRow: {
-    paddingLeft: 36,
-    gap: 8,
+  tagPickerBtn: {
+    height: 28,
+    width: 28,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  tagSuggestChip: {
+  tagSheet: {
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingTop: 10,
+  },
+  tagSheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 10,
+  },
+  tagSheetHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingBottom: 12,
   },
-  tagSuggestText: {
-    fontSize: 12.5,
+  tagSheetSide: {
+    minWidth: 52,
+  },
+  tagSheetRight: {
+    alignItems: "flex-end",
+  },
+  tagSheetTitle: {
+    fontSize: 16.5,
+    fontWeight: "600",
+  },
+  tagSheetScroll: {
+    maxHeight: 340,
+  },
+  tagSheetRow: {
+    height: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingHorizontal: 20,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tagSheetLabel: {
+    flex: 1,
+    fontSize: 15.5,
   },
   warnCard: {
     borderRadius: 12,
