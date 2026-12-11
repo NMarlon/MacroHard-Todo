@@ -277,18 +277,34 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
             ]}
           >
             <View style={styles.composerInputRow}>
-              <View
-                style={[
-                  styles.emptyCircle,
-                  { borderColor: palette.textMuted },
-                ]}
-              />
+              {quickKind === "event" ? (
+                <Calendar
+                  size={20}
+                  color={palette.textMuted}
+                  strokeWidth={1.7}
+                />
+              ) : (
+                <View
+                  style={[
+                    styles.emptyCircle,
+                    { borderColor: palette.textMuted },
+                  ]}
+                />
+              )}
               <TextInput
                 ref={quickInputRef}
                 autoFocus
                 value={quickTitle}
                 onChangeText={setQuickTitle}
-                placeholder={t("task.addPlaceholder")}
+                placeholder={
+                  quickKind === "event"
+                    ? quickDueDate
+                      ? t("calendar.addEventForDate", {
+                          date: dueDateLabel(quickDueDate, locale),
+                        })
+                      : t("task.addEventPlaceholder")
+                    : t("task.addPlaceholder")
+                }
                 placeholderTextColor={palette.textMuted}
                 returnKeyType="done"
                 submitBehavior="submit"
@@ -312,6 +328,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               keyboardShouldPersistTaps="always"
               contentContainerStyle={styles.composerToolRow}
             >
+              {quickKind === "todo" ? (
               <Pressable
                 style={[
                   styles.toolBtn,
@@ -333,6 +350,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                   </Text>
                 ) : null}
               </Pressable>
+              ) : null}
 
               <Pressable
                 style={[

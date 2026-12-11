@@ -42,6 +42,7 @@ import {
   displayListName,
   formatDateHeader,
   isoToDate,
+  isEventTask,
   listById,
   listSections,
   moveList,
@@ -591,18 +592,47 @@ export default function TaskListScreen() {
         }
       }
     } else if (tasks.length > 0) {
+      const isDayView =
+        view.type === "smart" &&
+        (view.id === "myday" || view.id === "tomorrow");
+      const dayEvents = isDayView ? tasks.filter(isEventTask) : [];
+      const flatTodos = isDayView
+        ? tasks.filter((item) => !isEventTask(item))
+        : tasks;
+
+      if (dayEvents.length > 0) {
+        const eventsCollapsed = collapsed.has("events");
+        out.push({
+          kind: "section-header",
+          key: "sh:events",
+          sectionKey: "events",
+          title: t(
+            view.type === "smart" && view.id === "tomorrow"
+              ? "section.tomorrowEvents"
+              : "section.todayEvents",
+          ),
+          count: dayEvents.length,
+          collapsed: eventsCollapsed,
+        });
+        if (!eventsCollapsed) {
+          for (const task of dayEvents) {
+            out.push({ kind: "task", key: `t:${task.id}`, task });
+          }
+        }
+      }
+
       if (
         canReorderFlat &&
-        tasks.length > 1 &&
-        tasks.length <= DRAG_REORDER_LIMIT
+        flatTodos.length > 1 &&
+        flatTodos.length <= DRAG_REORDER_LIMIT
       ) {
         out.push({
           kind: "draggable-group",
           key: "dg:flat",
-          tasks,
+          tasks: flatTodos,
         });
       } else {
-        for (const task of tasks) {
+        for (const task of flatTodos) {
           out.push({ kind: "task", key: `t:${task.id}`, task });
         }
       }

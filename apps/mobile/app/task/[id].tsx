@@ -9,6 +9,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -42,6 +43,8 @@ import {
   addDaysISO,
   clearTaskDueDate,
   clearTaskSchedule,
+  dateToISO,
+  daysBetweenISO,
   describeRecurrence,
   describeTaskReminder,
   displayListName,
@@ -58,11 +61,13 @@ import {
   listById,
   myDayOptionsFromSettings,
   nextOccurrenceOnOrAfter,
+  primaryReminderAt,
   reminderLabel,
   taskById,
   taskToScheduleFields,
   todayISO,
   toggleScheduleAllDay,
+  type Task,
   tomorrowISO,
   type Attachment,
 } from "@macrohard-todo/core";
@@ -528,70 +533,51 @@ export default function TaskDetailScreen() {
           </>
         ) : null}
 
-        {/* 日程全天行（与「我的一天」交互一致：开启高亮+×，关闭置灰点击开启） */}
+        {/* 日程全天行：标准原生 Switch 开关（对齐 PC 端 Fluent 规范） */}
         {isEvent ? (
-          <Pressable
+          <View
             style={[styles.attrRow, { borderBottomColor: palette.border }]}
-            onPress={() =>
-              updateTask(
-                task.id,
-                toggleScheduleAllDay(taskToScheduleFields(task), !allDay, today),
-              )
-            }
           >
-            <Clock
-              size={20}
-              color={allDay ? palette.accent : palette.textSecondary}
-            />
-            <Text
-              style={[
-                styles.attrText,
-                { color: allDay ? palette.accent : palette.textSecondary },
-              ]}
-            >
-              {allDay ? t("schedule.allDay") : t("schedule.setAllDay")}
+            <Clock size={20} color={palette.textSecondary} />
+            <Text style={[styles.attrText, { color: palette.text }]}>
+              {t("schedule.allDay")}
             </Text>
-            {allDay ? (
-              <Pressable
-                onPress={() =>
-                  updateTask(
-                    task.id,
-                    toggleScheduleAllDay(taskToScheduleFields(task), false, today),
-                  )
-                }
-                hitSlop={10}
-              >
-                <X size={17} color={palette.textMuted} />
-              </Pressable>
-            ) : null}
-          </Pressable>
+            <Switch
+              value={allDay}
+              onValueChange={(next) =>
+                updateTask(
+                  task.id,
+                  toggleScheduleAllDay(taskToScheduleFields(task), next, today),
+                )
+              }
+              trackColor={{ false: palette.border, true: palette.accent }}
+              accessibilityLabel={t("schedule.allDay")}
+            />
+          </View>
         ) : null}
 
         {/* 日期与时间段 */}
+        {(() => {
+          const eventEndDate = task.dueDate ?? task.startDate;
+          const eventPast =
+            isEvent && Boolean(eventEndDate && eventEndDate < today);
+          const scheduleColor = overdue
+            ? palette.danger
+            : eventPast
+              ? palette.textSecondary
+              : scheduleSummary
+                ? palette.accent
+                : palette.textSecondary;
+          return (
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
           onPress={() => setDueSheetOpen(true)}
         >
-          <Calendar
-            size={20}
-            color={
-              overdue
-                ? palette.danger
-                : scheduleSummary
-                  ? palette.accent
-                  : palette.textSecondary
-            }
-          />
+          <Calendar size={20} color={scheduleColor} />
           <Text
             style={[
               styles.attrText,
-              {
-                color: overdue
-                  ? palette.danger
-                  : scheduleSummary
-                    ? palette.accent
-                    : palette.textSecondary,
-              },
+              { color: scheduleColor },
             ]}
           >
             {scheduleSummary
@@ -618,6 +604,8 @@ export default function TaskDetailScreen() {
             </Pressable>
           ) : null}
         </Pressable>
+          );
+        })()}
 
         {/* 提醒 */}
         <Pressable
@@ -707,15 +695,41 @@ export default function TaskDetailScreen() {
             <Pressable
               style={styles.warnBtn}
               onPress={() => {
-                if (isSpanTask(task)) {
-                  const spanDays = getTaskSpanDays(task);
-                  updateTask(task.id, {
-                    startDate: jumpTarget,
-                    dueDate: addDaysISO(jumpTarget, spanDays),
+                const anchor = task.startDate ?? task.dueDate ?? today;
+                const span = isSpanTask(task);
+                const spanDays = span ? getTaskSpanDays(task) : 0;
+                const nextDue = span ? addDaysISO(jumpTarget, spanDays) : jumpTarget;
+                const patch: Partial<Task> = {
+                  startDate: span ? jumpTarget : undefined,
+                  dueDate: nextDue,
+                  occurrenceKey: `${task.seriesId ?? task.id}:${jumpTarget}`,
+                };
+                if (task.reminders && task.reminders.length > 0) {
+                  const dayDelta = daysBetweenISO(anchor, jumpTarget);
+                  const shiftedReminders = task.reminders.map((r) => {
+                    if (r.kind !== "absolute") return { ...r };
+                    const dt = new Date(r.at);
+                    dt.setDate(dt.getDate() + dayDelta);
+                    return { kind: "absolute" as const, at: dt.getTime() };
                   });
-                } else {
-                  updateTask(task.id, { dueDate: jumpTarget });
+                  patch.reminders = shiftedReminders;
+                  patch.reminderAt = primaryReminderAt({
+                    startDate: patch.startDate,
+                    startTime: task.startTime,
+                    dueDate: patch.dueDate,
+                    dueTime: task.dueTime,
+                    isAllDay: task.isAllDay,
+                    reminders: shiftedReminders,
+                  });
+                } else if (task.reminderAt) {
+                  const reminder = new Date(task.reminderAt);
+                  const offset = daysBetweenISO(anchor, dateToISO(reminder));
+                  const shifted = new Date(`${jumpTarget}T00:00:00`);
+                  shifted.setDate(shifted.getDate() + offset);
+                  shifted.setHours(reminder.getHours(), reminder.getMinutes(), 0, 0);
+                  patch.reminderAt = shifted.getTime();
                 }
+                updateTask(task.id, patch);
               }}
             >
               <Text style={[styles.warnBtnText, { color: palette.warnText }]}>

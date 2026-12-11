@@ -71,8 +71,10 @@ async function readKvStore(): Promise<Record<string, string>> {
       kvCache = JSON.parse(text) as Record<string, string>;
       return kvCache;
     }
-  } catch {
-    /* ignore */
+  } catch (err) {
+    createLogger("mobile.storage").warn("Failed to read KV store; falling back to empty map", {
+      error: formatLogError(err),
+    });
   }
   kvCache = {};
   return kvCache;

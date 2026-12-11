@@ -433,7 +433,7 @@ export default function SettingsScreen() {
                     },
                   })
                 }
-                trackColor={{ true: palette.accent }}
+                trackColor={{ false: palette.border, true: palette.accent }}
               />
             </View>
           ))}
@@ -441,7 +441,14 @@ export default function SettingsScreen() {
             label={t("settings.autoHideEmptySmartLists")}
             value={settings.autoHideEmptySmartLists}
             onValueChange={(v) => updateSettings({ autoHideEmptySmartLists: v })}
+            last
           />
+        </View>
+
+        <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
+          {t("settings.group.myDayRules")}
+        </Text>
+        <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
           <SwitchRow
             label={t("settings.showDueTodayInMyDay")}
             value={settings.showDueTodayInMyDay}
@@ -768,7 +775,6 @@ export default function SettingsScreen() {
       <ActionSheet
         visible={rolloverSheetOpen}
         title={t("settings.myDayRollover")}
-        subtitle={t("settings.myDayRolloverHint")}
         items={(["off", "prompt", "auto"] as MyDayRolloverMode[]).map((mode) => ({
           key: mode,
           label:
@@ -821,7 +827,7 @@ function SwitchRow({
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ true: palette.accent }}
+        trackColor={{ false: palette.border, true: palette.accent }}
       />
     </View>
   );

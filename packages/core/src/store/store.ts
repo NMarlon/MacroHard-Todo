@@ -971,7 +971,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
       toggleImportance: (id) => {
         commit((db) => {
           const target = db.tasks.find((t) => t.id === id && !t.deletedAt);
-          if (!target) return db;
+          if (!target || isEventTask(target)) return db;
           const nextImportance = target.importance === "high" ? "normal" : "high";
           let nextOrder = target.order;
           if (nextImportance === "high" && db.settings.moveStarredToTop) {
@@ -1000,11 +1000,15 @@ export function createTodoStore(adapter: PlatformAdapter) {
       },
 
       setMyDay: (id, date) => {
-        updateTaskWith(id, (t, deviceId) => ({
-          ...t,
-          myDay: date,
-          ...touch(deviceId),
-        }));
+        updateTaskWith(id, (t, deviceId) =>
+          isEventTask(t)
+            ? t
+            : {
+                ...t,
+                myDay: date,
+                ...touch(deviceId),
+              },
+        );
       },
 
       addStep: (taskId, title) => {

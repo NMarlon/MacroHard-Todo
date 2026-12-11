@@ -1,26 +1,55 @@
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import {
-  memo,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentRef,
-} from "react";
-import {
+  LayoutAnimation,
+  Modal,
+  PanResponder,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 import {
+  Calendar as CalendarIcon,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  ListFilter,
   Plus,
   Repeat,
 } from "lucide-react-native";
+import {
+  activeLists,
+  addDaysISO,
+  calendarMonthGrid,
+  calendarWeekDays,
+  dateToISO,
+  displayListName,
+  dueDateLabel,
+  formatShortMonthDayWeekday,
+  formatSpanProgressLabel,
+  formatTaskScheduleLabel,
+  formatYearMonth,
+  getChineseDayBadge,
+  getChineseDaySubLabel,
+  groupTasksByCalendarDate,
+  isEventTask,
+  isTaskAllDay,
+  isTaskOverdueOnDate,
+  isoToDate,
+  resolveWeekStartsOn,
+  todayISO,
+  type CalendarDayCell,
+  type MessageKey,
+  type Task,
+} from "@macrohard-todo/core";
+import { useI18n } from "../hooks/useI18n";
+import { useMobileStore } from "../store/useMobileStore";
+import { usePalette, type MobilePalette } from "../theme/colors";
 
 const EN_MONTH_SHORT = [
   "Jan",
@@ -37,73 +66,123 @@ const EN_MONTH_SHORT = [
   "Dec",
 ] as const;
 
-const HOUR_HEIGHT = 40;
-const GUTTER_WIDTH = 44;
-const TIMELINE_HEIGHT = 24 * HOUR_HEIGHT;
-const MONTH_CHIP_LIMIT = 3;
-const CHIP_BG_ALPHA = "1F";
-const CHIP_BORDER_ALPHA = "3D";
-
-import {
-  activeTasks,
-  addDaysISO,
-  buildDayTimeBlocks,
-  buildWeekSpanLanes,
-  calendarMonthGrid,
-  calendarWeekDays,
-  dateToISO,
-  dueDateLabel,
-  formatCalendarWeekRange,
-  formatYearMonth,
-  getChineseDayBadge,
-  getChineseDaySubLabel,
-  groupTasksByCalendarDate,
-  isEventTask,
-  isSpanTask,
-  isTaskAllDay,
-  isTaskOverdueOnDate,
-  isoToDate,
-  resolveWeekStartsOn,
-  todayISO,
-  type CalendarDayCell,
-  type CalendarSpanSegment,
-  type CalendarTimeBlock,
-  type MessageKey,
-  type Task,
-} from "@macrohard-todo/core";
-import { useI18n } from "../hooks/useI18n";
-import { useMobileStore } from "../store/useMobileStore";
-import { usePalette } from "../theme/colors";
-
 interface CalendarPanelProps {
   selectedDate: string;
   onSelectDate: (iso: string) => void;
   accentColor: string;
   headerFg: string;
   pillBg: string;
-  topInset?: number;
-  onBack?: () => void;
-  onAdd?: () => void;
-  onCreateAt?: (dateISO: string, hour: number) => void;
+  topInset: number;
+  onBack: () => void;
+  onAdd: () => void;
+  onCreateAt: (date: string, time: string) => void;
   onOpenTask: (task: Task) => void;
   onLongPressTask: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
 }
 
-/** #RRGGBB + 两位 alpha → #RRGGBBAA（React Native 支持 8 位 hex） */
-function alpha(hex: string, a: string): string {
-  return /^#[0-9a-fA-F]{6}$/.test(hex) ? `${hex}${a}` : hex;
+function alpha(hex: string, hexAlpha: string): string {
+  return hex.startsWith("#") && hex.length === 7 ? `${hex}${hexAlpha}` : hex;
 }
 
-function chipTime(task: Task): string | undefined {
-  if (isTaskAllDay(task)) return undefined;
-  return task.startTime ?? task.dueTime;
+/** 统一日历项配色：日程用 Fluent 实底浅蓝 + 左竖线，待办用干净白/暗卡，逾期用 Fluent 浅红 */
+function resolveAgendaColors(
+  task: Task,
+  today: string,
+  palette: MobilePalette,
+): {
+  titleColor: string;
+  subColor: string;
+  bgColor: string;
+  borderColor: string;
+  leftBarColor?: string;
+} {
+  if (isEventTask(task)) {
+    const endDate = task.dueDate ?? task.startDate;
+    const past = Boolean(endDate && endDate < today);
+    if (palette.dark) {
+      return past
+        ? {
+            titleColor: palette.textSecondary,
+            subColor: palette.textMuted,
+            bgColor: "#232c35",
+            borderColor: "transparent",
+            leftBarColor: "#3a6082",
+          }
+        : {
+            titleColor: palette.text,
+            subColor: palette.textSecondary,
+            bgColor: "#1c3144",
+            borderColor: "transparent",
+            leftBarColor: "#479ef5",
+          };
+    }
+    return past
+      ? {
+          titleColor: palette.textSecondary,
+          subColor: palette.textMuted,
+          bgColor: "#f0f6fc",
+          borderColor: "transparent",
+          leftBarColor: "#8abce6",
+        }
+      : {
+          titleColor: palette.text,
+          subColor: palette.textSecondary,
+          bgColor: "#e1effa",
+          borderColor: "transparent",
+          leftBarColor: "#0f6cbd",
+        };
+  }
+  if (task.completed) {
+    return {
+      titleColor: palette.textMuted,
+      subColor: palette.textMuted,
+      bgColor: palette.dark ? "#282726" : "#f3f2f1",
+      borderColor: "transparent",
+    };
+  }
+  if (isTaskOverdueOnDate(task, today)) {
+    return {
+      titleColor: palette.dark ? "#f1707b" : "#a4262c",
+      subColor: palette.dark ? "#f1707b" : "#a4262c",
+      bgColor: palette.dark ? "#442726" : "#fde7e9",
+      borderColor: "transparent",
+    };
+  }
+  return {
+    titleColor: palette.text,
+    subColor: palette.textSecondary,
+    bgColor: palette.card,
+    borderColor: palette.border,
+  };
 }
 
-function isMultiDaySpan(task: Task): boolean {
-  return (
-    isSpanTask(task) && Boolean(task.dueDate && task.dueDate > task.startDate!)
-  );
+/** 计算某天格子的圆点指示器（最多 3 个：日程蓝点 / 逾期待办红点 / 普通待办灰点） */
+function resolveDayDots(
+  items: readonly Task[],
+  today: string,
+  palette: MobilePalette,
+): string[] {
+  if (items.length === 0) return [];
+  const dots: string[] = [];
+  const eventColor = palette.dark ? "#479ef5" : "#0f6cbd";
+  const pastEventColor = palette.dark ? "#4f7294" : "#8abce6";
+  const overdueColor = palette.danger;
+  const todoColor = palette.textMuted;
+
+  for (const task of items) {
+    if (dots.length >= 3) break;
+    if (isEventTask(task)) {
+      const endDate = task.dueDate ?? task.startDate;
+      const past = Boolean(endDate && endDate < today);
+      dots.push(past ? pastEventColor : eventColor);
+    } else if (!task.completed && isTaskOverdueOnDate(task, today)) {
+      dots.push(overdueColor);
+    } else {
+      dots.push(todoColor);
+    }
+  }
+  return dots;
 }
 
 export function CalendarPanel({
@@ -115,7 +194,6 @@ export function CalendarPanel({
   topInset,
   onBack,
   onAdd,
-  onCreateAt,
   onOpenTask,
   onLongPressTask,
   onToggleComplete,
@@ -123,23 +201,18 @@ export function CalendarPanel({
   const palette = usePalette();
   const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
-  const { height: windowHeight } = useWindowDimensions();
   const today = todayISO();
   const isZh = locale === "zh-CN";
-  const monthChipLimit = windowHeight < 720 ? 2 : MONTH_CHIP_LIMIT;
 
   const [mode, setMode] = useState<"month" | "week">("month");
-  const [cursorISO, setCursorISO] = useState(today);
+  const [cursorISO, setCursorISO] = useState(selectedDate || today);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
-  const [pickerYear, setPickerYear] = useState(() => isoToDate(today).getFullYear());
+  const [pickerYear, setPickerYear] = useState(() =>
+    isoToDate(selectedDate || today).getFullYear(),
+  );
   const [showTodos, setShowTodos] = useState(false);
-  const [gridHeight, setGridHeight] = useState(0);
-  const [nowMinutes, setNowMinutes] = useState(() => {
-    const n = new Date();
-    return n.getHours() * 60 + n.getMinutes();
-  });
-  const timelineRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const timelineScrolled = useRef(false);
+  const [showCompleted, setShowCompleted] = useState(true);
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const weekStartsOn = useMemo(
     () => resolveWeekStartsOn(db.settings.weekStartsOn),
@@ -154,6 +227,14 @@ export function CalendarPanel({
     [weekStartsOn, t],
   );
 
+  const listNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const list of activeLists(db)) {
+      map.set(list.id, displayListName(list, locale));
+    }
+    return map;
+  }, [db, locale]);
+
   const cursorDate = useMemo(() => isoToDate(cursorISO), [cursorISO]);
 
   const monthCells = useMemo(
@@ -166,108 +247,50 @@ export function CalendarPanel({
     [cursorDate, weekStartsOn],
   );
 
-  const monthRowCount = Math.max(1, Math.ceil(monthCells.length / 7));
-  const monthCellHeight =
-    gridHeight > 0 ? Math.floor(gridHeight / monthRowCount) : undefined;
-
   const weekCells = useMemo(
     () => calendarWeekDays(cursorISO, weekStartsOn),
     [cursorISO, weekStartsOn],
   );
 
   const tasksByDate = useMemo(
-    () => groupTasksByCalendarDate(db, { includeTodos: showTodos }),
-    [db, showTodos],
-  );
-
-  const visibleTasks = useMemo(
-    () => (showTodos ? activeTasks(db) : activeTasks(db).filter(isEventTask)),
-    [db, showTodos],
-  );
-
-  const weekDates = useMemo(
-    () => weekCells.map((cell) => cell.iso),
-    [weekCells],
-  );
-
-  const allDayLanes = useMemo(
     () =>
-      buildWeekSpanLanes(
-        visibleTasks.filter(
-          (task) => isTaskAllDay(task) || isMultiDaySpan(task),
-        ),
-        weekDates,
-      ),
-    [visibleTasks, weekDates],
+      groupTasksByCalendarDate(db, {
+        includeTodos: showTodos,
+        includeCompleted: showCompleted,
+      }),
+    [db, showTodos, showCompleted],
   );
 
-  const allDayLaneCount = useMemo(
+  const selectedDayItems = useMemo(
+    () => tasksByDate.get(selectedDate) ?? [],
+    [tasksByDate, selectedDate],
+  );
+
+  const periodTitle = useMemo(
     () =>
-      allDayLanes.reduce((max, seg) => Math.max(max, seg.lane + 1), 0),
-    [allDayLanes],
-  );
-
-  const weekBlocks = useMemo(
-    () => weekDates.map((iso) => buildDayTimeBlocks(visibleTasks, iso)),
-    [visibleTasks, weekDates],
-  );
-
-  useEffect(() => {
-    if (mode !== "week") {
-      timelineScrolled.current = false;
-      return;
-    }
-    const updateNow = () => {
-      const n = new Date();
-      setNowMinutes(n.getHours() * 60 + n.getMinutes());
-    };
-    // 进入周视图时立即刷新，避免显示上一次进入时的旧时间线
-    updateNow();
-    const timer = setInterval(updateNow, 60_000);
-    return () => clearInterval(timer);
-  }, [mode]);
-
-  useEffect(() => {
-    if (mode !== "week" || timelineScrolled.current) return;
-    timelineScrolled.current = true;
-    const focusMinutes = selectedDate === today ? nowMinutes : 8 * 60;
-    const id = setTimeout(() => {
-      timelineRef.current?.scrollTo({
-        y: Math.max(0, (focusMinutes / 60) * HOUR_HEIGHT - 16),
-        animated: false,
-      });
-    }, 0);
-    return () => clearTimeout(id);
-  }, [mode, selectedDate, today, nowMinutes]);
-
-  const periodTitle = useMemo(() => {
-    if (mode === "month") {
-      return formatYearMonth(
+      formatYearMonth(
         cursorDate.getFullYear(),
         cursorDate.getMonth(),
         locale,
-      );
-    }
-    return formatCalendarWeekRange(
-      isoToDate(weekCells[0].iso),
-      isoToDate(weekCells[6].iso),
-      locale,
-    );
-  }, [mode, cursorDate, weekCells, locale]);
+      ),
+    [cursorDate, locale],
+  );
 
-  const stepPeriod = (delta: number) => {
-    if (mode === "month") {
-      const next = new Date(
-        cursorDate.getFullYear(),
-        cursorDate.getMonth() + delta,
-        1,
-      );
-      setCursorISO(dateToISO(next));
-    } else {
-      const next = addDaysISO(cursorISO, delta * 7);
-      setCursorISO(next);
-      onSelectDate(next);
-    }
+  const selectedDateTitle = useMemo(
+    () => formatShortMonthDayWeekday(isoToDate(selectedDate).getTime(), locale),
+    [selectedDate, locale],
+  );
+
+  const stepMonth = (delta: number) => {
+    const d = isoToDate(cursorISO);
+    const next = dateToISO(new Date(d.getFullYear(), d.getMonth() + delta, 1));
+    setCursorISO(next);
+  };
+
+  const stepWeek = (delta: number) => {
+    const next = addDaysISO(cursorISO, delta * 7);
+    setCursorISO(next);
+    onSelectDate(next);
   };
 
   const jumpToday = () => {
@@ -275,114 +298,99 @@ export function CalendarPanel({
     onSelectDate(today);
   };
 
+  const handleSelectDay = (iso: string) => {
+    onSelectDate(iso);
+    setCursorISO(iso);
+  };
+
+  const setCalendarMode = useCallback(
+    (next: "month" | "week") => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setCursorISO(selectedDate);
+      setMode(next);
+    },
+    [selectedDate],
+  );
+
+  const toggleCalendarMode = useCallback(() => {
+    setCalendarMode(mode === "month" ? "week" : "month");
+  }, [mode, setCalendarMode]);
+
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const setCalendarModeRef = useRef(setCalendarMode);
+  setCalendarModeRef.current = setCalendarMode;
+
+  const collapsePanResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_evt, gs) =>
+        Math.abs(gs.dy) > 8 && Math.abs(gs.dy) > Math.abs(gs.dx),
+      onPanResponderRelease: (_evt, gs) => {
+        if (gs.dy > 16 && modeRef.current === "week") {
+          setCalendarModeRef.current("month");
+        } else if (gs.dy < -16 && modeRef.current === "month") {
+          setCalendarModeRef.current("week");
+        }
+      },
+    }),
+  ).current;
+
   return (
-    <View style={[styles.root, { paddingTop: (topInset ?? 0) + 6 }]}>
-      {/* 沉浸式单行头部：返回 + ‹ 周期 › + 月/周 + 加号 */}
-      <View style={styles.immersiveHeader}>
+    <View style={[styles.root, { paddingTop: topInset + 6 }]}>
+      {/* 精简顶栏：返回 + 年月选择 + 筛选 + 新建（月/周切换统一收口在日历底部折叠手柄） */}
+      <View style={styles.header}>
         <Pressable
           style={styles.headerBtn}
           onPress={onBack}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel={t("list.backToLists")}
+          accessibilityLabel={t("common.back")}
         >
           <ChevronLeft size={22} color={headerFg} />
         </Pressable>
-        <Pressable
-          style={styles.headerBtn}
-          onPress={() => stepPeriod(-1)}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t("calendar.prev")}
-        >
-          <ChevronLeft size={16} color={headerFg} />
-        </Pressable>
+
         <Pressable
           style={styles.periodBtn}
           onPress={() => {
-            if (!monthPickerOpen) {
-              setPickerYear(cursorDate.getFullYear());
-            }
+            setFilterOpen(false);
+            if (!monthPickerOpen) setPickerYear(cursorDate.getFullYear());
             setMonthPickerOpen((v) => !v);
           }}
-          hitSlop={6}
           accessibilityRole="button"
+          accessibilityLabel={periodTitle}
         >
           <Text
+            style={[styles.periodTitle, { color: headerFg }]}
             numberOfLines={1}
-            style={[styles.periodText, { color: headerFg }]}
           >
             {periodTitle}
           </Text>
-          <ChevronDown size={13} color={headerFg} />
-        </Pressable>
-        <Pressable
-          style={styles.headerBtn}
-          onPress={() => stepPeriod(1)}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t("calendar.next")}
-        >
-          <ChevronRight size={16} color={headerFg} />
+          <ChevronDown size={15} color={headerFg} />
         </Pressable>
 
-        <View style={[styles.modeSwitch, { backgroundColor: pillBg }]}>
-          <Pressable
-            style={[
-              styles.modeTab,
-              mode === "month" && { backgroundColor: palette.card },
-            ]}
-            onPress={() => setMode("month")}
-          >
-            <Text
-              style={[
-                styles.modeTabText,
-                { color: mode === "month" ? palette.text : headerFg },
-              ]}
-            >
-              {t("calendar.month")}
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[
-              styles.modeTab,
-              mode === "week" && { backgroundColor: palette.card },
-            ]}
-            onPress={() => {
-              setCursorISO(selectedDate);
-              setMode("week");
-            }}
-          >
-            <Text
-              style={[
-                styles.modeTabText,
-                { color: mode === "week" ? palette.text : headerFg },
-              ]}
-            >
-              {t("calendar.week")}
-            </Text>
-          </Pressable>
-        </View>
+        <View style={styles.headerSpacer} />
 
         <Pressable
           style={[
-            styles.modeTab,
-            showTodos && { backgroundColor: palette.card },
+            styles.headerBtn,
+            (showTodos || filterOpen) && {
+              backgroundColor: palette.card,
+              borderRadius: 6,
+            },
           ]}
-          onPress={() => setShowTodos((v) => !v)}
+          onPress={() => {
+            setMonthPickerOpen(false);
+            setFilterOpen((v) => !v);
+          }}
           hitSlop={6}
           accessibilityRole="button"
-          accessibilityState={{ selected: showTodos }}
-          accessibilityLabel={t("calendar.showTodos")}
+          accessibilityState={{ expanded: filterOpen, selected: showTodos }}
+          accessibilityLabel={t("calendar.filter")}
         >
-          <Text
-            style={[
-              styles.modeTabText,
-              { color: showTodos ? palette.text : headerFg },
-            ]}
-          >
-            {t("task.kind.todo")}
-          </Text>
+          <ListFilter
+            size={16}
+            color={showTodos || filterOpen ? palette.accent : headerFg}
+          />
         </Pressable>
 
         <Pressable
@@ -394,709 +402,635 @@ export function CalendarPanel({
             date: dueDateLabel(selectedDate, locale),
           })}
         >
-          <Plus size={18} color={headerFg} />
+          <Plus size={19} color={headerFg} />
         </Pressable>
       </View>
 
-      {/* 年月快速选择器 */}
-      {monthPickerOpen ? (
+      {/* 主卡片：上方可折叠月历/周条 + 底部居中展开收起箭头 + 下方选中日完整日程列表 */}
+      <View
+        style={[
+          styles.calendarCard,
+          { backgroundColor: palette.card, borderColor: palette.border },
+        ]}
+      >
         <View
-          style={[
-            styles.monthPickerCard,
-            { backgroundColor: palette.card, borderColor: palette.border },
-          ]}
+          style={{ borderBottomColor: palette.border, borderBottomWidth: StyleSheet.hairlineWidth }}
+          {...collapsePanResponder.panHandlers}
         >
-          <View style={styles.mpHead}>
-            <Pressable
-              style={styles.mpNavBtn}
-              onPress={() => setPickerYear((y) => y - 1)}
-              hitSlop={8}
-            >
-              <ChevronLeft size={16} color={palette.textSecondary} />
-            </Pressable>
-            <Text style={[styles.mpYearText, { color: palette.text }]}>
-              {isZh ? `${pickerYear}年` : String(pickerYear)}
-            </Text>
-            <Pressable
-              style={styles.mpNavBtn}
-              onPress={() => setPickerYear((y) => y + 1)}
-              hitSlop={8}
-            >
-              <ChevronRight size={16} color={palette.textSecondary} />
-            </Pressable>
-          </View>
-          <View style={styles.mpGrid}>
-            {Array.from({ length: 12 }, (_, m) => {
-              const isActive =
-                pickerYear === cursorDate.getFullYear() &&
-                m === cursorDate.getMonth();
-              return (
+          {mode === "month" ? (
+            <View style={styles.monthSection}>
+              <View style={styles.cardSubBar}>
                 <Pressable
-                  key={m}
-                  style={[
-                    styles.mpItem,
-                    isActive && { backgroundColor: accentColor },
-                  ]}
-                  onPress={() => {
-                    const target = dateToISO(new Date(pickerYear, m, 1));
-                    setCursorISO(target);
-                    if (mode === "week") onSelectDate(target);
-                    setMonthPickerOpen(false);
-                  }}
+                  style={styles.cardNavBtn}
+                  onPress={() => stepMonth(-1)}
+                  hitSlop={8}
+                  accessibilityLabel={t("calendar.prev")}
                 >
-                  <Text
-                    style={[
-                      styles.mpItemText,
-                      { color: isActive ? "#ffffff" : palette.text },
-                    ]}
-                  >
-                    {isZh ? `${m + 1}月` : EN_MONTH_SHORT[m]}
+                  <ChevronLeft size={16} color={palette.textSecondary} />
+                </Pressable>
+                <Pressable
+                  style={styles.todayChip}
+                  onPress={jumpToday}
+                  hitSlop={6}
+                >
+                  <Text style={[styles.todayChipText, { color: palette.accent }]}>
+                    {t("calendar.today")}
                   </Text>
                 </Pressable>
-              );
-            })}
-          </View>
+                <Pressable
+                  style={styles.cardNavBtn}
+                  onPress={() => stepMonth(1)}
+                  hitSlop={8}
+                  accessibilityLabel={t("calendar.next")}
+                >
+                  <ChevronRight size={16} color={palette.textSecondary} />
+                </Pressable>
+              </View>
+
+              <View style={styles.weekdayRow}>
+                {weekdayLabels.map((label) => (
+                  <Text
+                    key={label}
+                    style={[styles.weekdayText, { color: palette.textSecondary }]}
+                  >
+                    {label}
+                  </Text>
+                ))}
+              </View>
+
+              <View style={styles.monthGrid}>
+                {monthCells.map((cell) => (
+                  <MonthDayCell
+                    key={cell.iso}
+                    cell={cell}
+                    items={tasksByDate.get(cell.iso) ?? []}
+                    isZh={isZh}
+                    isToday={cell.iso === today}
+                    isSelected={selectedDate === cell.iso}
+                    accentColor={palette.accent}
+                    today={today}
+                    onSelect={() => handleSelectDay(cell.iso)}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : (
+            <View style={styles.weekStripWrap}>
+              <Pressable
+                style={styles.stripArrow}
+                onPress={() => stepWeek(-1)}
+                hitSlop={8}
+                accessibilityLabel={t("calendar.prev")}
+              >
+                <ChevronLeft size={16} color={palette.textSecondary} />
+              </Pressable>
+              <View style={styles.weekStripDays}>
+                {weekCells.map((cell, index) => {
+                  const isToday = cell.iso === today;
+                  const isSelected = selectedDate === cell.iso;
+                  const dots = resolveDayDots(
+                    tasksByDate.get(cell.iso) ?? [],
+                    today,
+                    palette,
+                  );
+                  return (
+                    <Pressable
+                      key={cell.iso}
+                      style={styles.weekDayCell}
+                      onPress={() => handleSelectDay(cell.iso)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${weekdayLabels[index]} ${cell.day}`}
+                    >
+                      <Text
+                        style={[
+                          styles.weekDayLabel,
+                          {
+                            color:
+                              isSelected || isToday
+                                ? palette.accent
+                                : palette.textSecondary,
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {weekdayLabels[index]}
+                      </Text>
+                      <View
+                        style={[
+                          styles.dayBadge,
+                          isSelected && { backgroundColor: palette.accent },
+                          !isSelected &&
+                            isToday && {
+                              backgroundColor: alpha(palette.accent, "1F"),
+                            },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.dayNum,
+                            {
+                              color: isSelected
+                                ? "#ffffff"
+                                : isToday
+                                  ? palette.accent
+                                  : palette.text,
+                            },
+                            (isSelected || isToday) && styles.dayNumBold,
+                          ]}
+                        >
+                          {cell.day}
+                        </Text>
+                      </View>
+                      <View style={styles.dotRow}>
+                        {dots.map((color, idx) => (
+                          <View
+                            key={idx}
+                            style={[styles.dot, { backgroundColor: color }]}
+                          />
+                        ))}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Pressable
+                style={styles.stripArrow}
+                onPress={() => stepWeek(1)}
+                hitSlop={8}
+                accessibilityLabel={t("calendar.next")}
+              >
+                <ChevronRight size={16} color={palette.textSecondary} />
+              </Pressable>
+            </View>
+          )}
+
+          {/* 月/周展开收起箭头（点击或上下滑动切换，符合 Outlook / 苹果日历移动端交互） */}
           <Pressable
-            style={styles.mpToday}
-            onPress={() => {
-              jumpToday();
-              setMonthPickerOpen(false);
-            }}
+            style={styles.collapseHandle}
+            onPress={toggleCalendarMode}
+            hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={t("calendar.today")}
+            accessibilityState={{ expanded: mode === "month" }}
+            accessibilityLabel={
+              mode === "month" ? t("calendar.week") : t("calendar.month")
+            }
           >
-            <Text style={[styles.mpTodayText, { color: accentColor }]}>
-              {t("calendar.today")}
-            </Text>
+            {mode === "month" ? (
+              <ChevronUp size={16} color={palette.textMuted} />
+            ) : (
+              <ChevronDown size={16} color={palette.textMuted} />
+            )}
           </Pressable>
         </View>
-      ) : null}
 
-      {mode === "month" ? (
-        <>
-          <View
-            style={[
-              styles.calendarCard,
-              { backgroundColor: palette.card, borderColor: palette.border },
-            ]}
-          >
-            <View style={styles.weekdayRow}>
-              {weekdayLabels.map((label) => (
-                <Text
-                  key={label}
-                  style={[styles.weekdayText, { color: palette.textSecondary }]}
-                >
-                  {label}
-                </Text>
-              ))}
-            </View>
-
-            <View
-              style={styles.grid}
-              onLayout={(event) =>
-                setGridHeight(event.nativeEvent.layout.height)
-              }
-            >
-              {monthCells.map((cell) => (
-                <MonthCell
-                  key={cell.iso}
-                  cell={cell}
-                  items={tasksByDate.get(cell.iso) ?? []}
-                  chipLimit={monthChipLimit}
-                  height={monthCellHeight}
-                  isZh={isZh}
-                  isToday={cell.iso === today}
-                  isSelected={selectedDate === cell.iso}
-                  accentColor={accentColor}
-                  today={today}
-                  onSelectDate={() => {
-                    onSelectDate(cell.iso);
-                    setCursorISO(cell.iso);
-                    setMode("week");
-                  }}
-                  onOpenTask={onOpenTask}
-                  onLongPressTask={onLongPressTask}
-                />
-              ))}
-            </View>
-          </View>
-        </>
-      ) : (
-        <View style={styles.weekRoot}>
-          {/* 7 天日期行 */}
-          <View style={styles.weekHeaderRow}>
-            <View style={{ width: GUTTER_WIDTH }} />
-            {weekCells.map((cell) => {
-              const isToday = cell.iso === today;
-              const isSelected = selectedDate === cell.iso;
-              const entry = weekdayLabels[weekCells.indexOf(cell)];
-              return (
-                <Pressable
-                  key={cell.iso}
-                  style={styles.weekHeadCell}
-                  onPress={() => onSelectDate(cell.iso)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${entry} ${cell.day}`}
-                >
-                  <Text
-                    style={[
-                      styles.weekHeadWeekday,
-                      { color: isSelected ? accentColor : palette.textMuted },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {entry}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.weekHeadDay,
-                      {
-                        color: isSelected
-                          ? accentColor
-                          : isToday
-                            ? palette.danger
-                            : palette.text,
-                      },
-                      (isToday || isSelected) && styles.weekHeadDayBold,
-                    ]}
-                  >
-                    {cell.day}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* 全天 / 跨天条 */}
-          <View style={styles.allDayRow}>
-            <Text style={[styles.allDayLabel, { color: palette.textMuted }]}>
-              {t("calendar.allDay")}
-            </Text>
-            <View
-              style={[
-                styles.allDayLanes,
-                { minHeight: Math.max(24, allDayLaneCount * 20 + 4) },
-              ]}
-            >
-              {allDayLanes.map((segment) => (
-                <AllDayBar
-                  key={`${segment.task.id}:${segment.startCol}`}
-                  segment={segment}
-                  accentColor={accentColor}
-                  today={today}
-                  onOpenTask={onOpenTask}
-                  onLongPressTask={onLongPressTask}
-                />
-              ))}
-            </View>
-          </View>
-
-          {/* 24 小时时间轴 */}
-          <ScrollView
-            ref={timelineRef}
-            style={styles.timelineScroll}
-            contentContainerStyle={styles.timelineContent}
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.timelineInner}>
-              <View style={styles.timeGutter}>
-                {Array.from({ length: 24 }, (_, hour) => (
-                  <View
-                    key={hour}
-                    style={[styles.hourCell, { height: HOUR_HEIGHT }]}
-                  >
-                    {hour > 0 ? (
-                      <Text
-                        style={[styles.hourText, { color: palette.textMuted }]}
-                      >
-                        {String(hour).padStart(2, "0")}:00
-                      </Text>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
-
-              <View style={styles.dayColumns}>
-                {weekCells.map((cell, idx) => (
-                  <View
-                    key={cell.iso}
-                    style={[
-                      styles.dayColumn,
-                      { borderColor: palette.border },
-                      cell.iso === today && {
-                        backgroundColor: alpha(accentColor, "08"),
-                      },
-                    ]}
-                  >
-                    {Array.from({ length: 24 }, (_, hour) => (
-                      <Pressable
-                        key={hour}
-                        style={[
-                          styles.hourSlot,
-                          {
-                            height: HOUR_HEIGHT,
-                            borderColor: palette.border,
-                          },
-                        ]}
-                        onPress={() => onCreateAt?.(cell.iso, hour)}
-                        accessibilityRole="button"
-                        accessibilityLabel={t("calendar.addTaskForDate", {
-                          date: `${cell.iso} ${String(hour).padStart(2, "0")}:00`,
-                        })}
-                      />
-                    ))}
-                    {cell.iso === today ? (
-                      <View
-                        pointerEvents="none"
-                        style={[
-                          styles.nowLine,
-                          {
-                            top: (nowMinutes / 60) * HOUR_HEIGHT,
-                            backgroundColor: palette.danger,
-                          },
-                        ]}
-                      />
-                    ) : null}
-                    {weekBlocks[idx].map((block) => (
-                      <TimeBlock
-                        key={`${block.task.id}:${block.startMinutes}`}
-                        block={block}
-                        accentColor={accentColor}
-                        today={today}
-                        onOpenTask={onOpenTask}
-                        onLongPressTask={onLongPressTask}
-                        onToggleComplete={onToggleComplete}
-                      />
-                    ))}
-                  </View>
-                ))}
-              </View>
-            </View>
-          </ScrollView>
+        {/* 下半屏：选中日期的完整日程/待办列表（清晰可读，零省略号挤压） */}
+        <View style={styles.agendaHeader}>
+          <Text style={[styles.agendaTitle, { color: palette.text }]}>
+            {selectedDateTitle}
+          </Text>
+          {selectedDate !== today ? (
+            <Pressable onPress={jumpToday} hitSlop={8}>
+              <Text style={[styles.todayLink, { color: palette.accent }]}>
+                {t("calendar.today")}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
-      )}
+
+        <ScrollView
+          style={styles.agendaScroll}
+          contentContainerStyle={styles.agendaContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {selectedDayItems.length === 0 ? (
+            <View style={styles.agendaEmpty}>
+              <Text
+                style={[styles.agendaEmptyText, { color: palette.textMuted }]}
+              >
+                {t("calendar.noTasksOnDay")}
+              </Text>
+              <Pressable
+                style={[
+                  styles.agendaAddBtn,
+                  { backgroundColor: alpha(palette.accent, "16") },
+                ]}
+                onPress={onAdd}
+              >
+                <Plus size={15} color={palette.accent} />
+                <Text
+                  style={[styles.agendaAddBtnText, { color: palette.accent }]}
+                >
+                  {t("task.addEventPlaceholder")}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            selectedDayItems.map((task) => (
+              <AgendaCard
+                key={task.id}
+                task={task}
+                today={today}
+                listName={listNameById.get(task.listId)}
+                onOpen={() => onOpenTask(task)}
+                onLongPress={() => onLongPressTask(task)}
+                onToggleComplete={() => onToggleComplete(task.id)}
+              />
+            ))
+          )}
+        </ScrollView>
+      </View>
+
+      {/* 筛选轻量锚定浮层：贴近右上角按钮悬浮（iOS Menu / Material DropdownMenu 规范，不顶飞布局、零跨屏移动） */}
+      <Modal
+        visible={filterOpen}
+        transparent
+        statusBarTranslucent
+        animationType="fade"
+        onRequestClose={() => setFilterOpen(false)}
+      >
+        <Pressable
+          style={styles.popoverBackdrop}
+          onPress={() => setFilterOpen(false)}
+        >
+          <Pressable
+            style={[
+              styles.filterPopover,
+              {
+                top: topInset + 46,
+                backgroundColor: palette.card,
+                borderColor: palette.border,
+              },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <Pressable
+              style={[
+                styles.popoverSwitchRow,
+                { borderBottomColor: palette.border },
+              ]}
+              onPress={() => setShowTodos((v) => !v)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: showTodos }}
+            >
+              <Text style={[styles.popoverRowLabel, { color: palette.text }]}>
+                {t("calendar.showTodos")}
+              </Text>
+              <Switch
+                value={showTodos}
+                onValueChange={setShowTodos}
+                trackColor={{
+                  false: palette.dark ? "#48484c" : "#c7c7cc",
+                  true: palette.accent,
+                }}
+                thumbColor="#ffffff"
+              />
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.popoverSwitchRow,
+                styles.popoverSwitchRowLast,
+                !showTodos && { opacity: 0.45 },
+              ]}
+              disabled={!showTodos}
+              onPress={() => setShowCompleted((v) => !v)}
+              accessibilityRole="switch"
+              accessibilityState={{
+                checked: showTodos && showCompleted,
+                disabled: !showTodos,
+              }}
+            >
+              <Text style={[styles.popoverRowLabel, { color: palette.text }]}>
+                {t("calendar.showCompleted")}
+              </Text>
+              <Switch
+                value={showTodos && showCompleted}
+                disabled={!showTodos}
+                onValueChange={setShowCompleted}
+                trackColor={{
+                  false: palette.dark ? "#48484c" : "#c7c7cc",
+                  true: palette.accent,
+                }}
+                thumbColor="#ffffff"
+              />
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* 年月快速选择锚定浮层：贴近顶部年月按钮悬浮，不挤压下方日历 */}
+      <Modal
+        visible={monthPickerOpen}
+        transparent
+        statusBarTranslucent
+        animationType="fade"
+        onRequestClose={() => setMonthPickerOpen(false)}
+      >
+        <Pressable
+          style={styles.popoverBackdrop}
+          onPress={() => setMonthPickerOpen(false)}
+        >
+          <Pressable
+            style={[
+              styles.monthPopover,
+              {
+                top: topInset + 46,
+                backgroundColor: palette.card,
+                borderColor: palette.border,
+              },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.mpHeader}>
+              <Pressable
+                style={styles.mpNavBtn}
+                onPress={() => setPickerYear((y) => y - 1)}
+                hitSlop={8}
+              >
+                <ChevronLeft size={18} color={palette.textSecondary} />
+              </Pressable>
+              <Text style={[styles.mpYearText, { color: palette.text }]}>
+                {isZh ? `${pickerYear}年` : String(pickerYear)}
+              </Text>
+              <Pressable
+                style={styles.mpNavBtn}
+                onPress={() => setPickerYear((y) => y + 1)}
+                hitSlop={8}
+              >
+                <ChevronRight size={18} color={palette.textSecondary} />
+              </Pressable>
+            </View>
+
+            <View style={styles.mpGrid}>
+              {Array.from({ length: 12 }, (_, m) => {
+                const isActive =
+                  pickerYear === cursorDate.getFullYear() &&
+                  m === cursorDate.getMonth();
+                return (
+                  <Pressable
+                    key={m}
+                    style={[
+                      styles.mpItem,
+                      isActive && { backgroundColor: palette.accent },
+                    ]}
+                    onPress={() => {
+                      const target = dateToISO(new Date(pickerYear, m, 1));
+                      setCursorISO(target);
+                      onSelectDate(target);
+                      setMonthPickerOpen(false);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.mpItemText,
+                        { color: isActive ? "#ffffff" : palette.text },
+                      ]}
+                    >
+                      {isZh ? `${m + 1}月` : EN_MONTH_SHORT[m]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Pressable
+              style={[styles.mpTodayRow, { borderTopColor: palette.border }]}
+              onPress={() => {
+                jumpToday();
+                setMonthPickerOpen(false);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t("calendar.today")}
+            >
+              <Text style={[styles.mpTodayText, { color: palette.accent }]}>
+                {t("calendar.today")}
+              </Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
 
-/* ---------------- 月视图任务卡 ---------------- */
-
-const MonthCell = memo(function MonthCell({
+const MonthDayCell = memo(function MonthDayCell({
   cell,
   items,
-  chipLimit,
-  height,
   isZh,
   isToday,
   isSelected,
   accentColor,
   today,
-  onSelectDate,
-  onOpenTask,
-  onLongPressTask,
+  onSelect,
 }: {
   cell: CalendarDayCell;
-  items: Task[];
-  chipLimit: number;
-  height?: number;
+  items: readonly Task[];
   isZh: boolean;
   isToday: boolean;
   isSelected: boolean;
   accentColor: string;
   today: string;
-  onSelectDate: () => void;
-  onOpenTask: (task: Task) => void;
-  onLongPressTask: (task: Task) => void;
+  onSelect: () => void;
 }) {
   const palette = usePalette();
   const { t } = useI18n();
   const badge = isZh ? getChineseDayBadge(cell.iso) : null;
   const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
-  const shown = items.slice(0, chipLimit);
-  const overflow = items.length - shown.length;
+  const dots = resolveDayDots(items, today, palette);
 
   return (
     <Pressable
-      style={[
-        styles.cell,
-        height ? { height } : null,
-        isSelected && { backgroundColor: accentColor, borderRadius: 10 },
-      ]}
-      onPress={onSelectDate}
+      style={styles.monthCell}
+      onPress={onSelect}
+      accessibilityRole="button"
+      accessibilityLabel={cell.iso}
     >
-      <View style={styles.dayTopRow}>
-        <Text
+      <View style={styles.monthDayTop}>
+        <View
           style={[
-            styles.dayNum,
-            {
-              color: isSelected
-                ? "#ffffff"
-                : isToday
-                  ? accentColor
-                  : cell.inMonth
-                    ? palette.text
-                    : palette.textMuted,
-            },
-            isToday && !isSelected && styles.dayTodayBold,
+            styles.dayBadge,
+            isSelected && { backgroundColor: accentColor },
+            !isSelected &&
+              isToday && { backgroundColor: alpha(accentColor, "1F") },
           ]}
         >
-          {cell.day}
-        </Text>
+          <Text
+            style={[
+              styles.dayNum,
+              {
+                color: isSelected
+                  ? "#ffffff"
+                  : !cell.inMonth
+                    ? palette.textMuted
+                    : isToday
+                      ? accentColor
+                      : palette.text,
+              },
+              (isSelected || isToday) && styles.dayNumBold,
+            ]}
+          >
+            {cell.day}
+          </Text>
+        </View>
         {badge ? (
           <Text
             style={[
               styles.cnBadge,
               {
-                color: isSelected
-                  ? "rgba(255,255,255,0.9)"
-                  : badge === "holiday"
+                color:
+                  badge === "holiday"
                     ? "#059669"
                     : "#dc2626",
               },
             ]}
           >
-            {badge === "holiday"
-              ? t("calendar.holidayBadge")
-              : t("calendar.makeupBadge")}
+            {t(
+              badge === "holiday"
+                ? "calendar.holidayBadge"
+                : "calendar.makeupBadge",
+            )}
           </Text>
         ) : null}
       </View>
-
       {subLabel ? (
         <Text
           numberOfLines={1}
           style={[
             styles.lunarText,
             {
-              color: isSelected
-                ? "rgba(255,255,255,0.9)"
-                : subLabel.kind === "festival"
+              color:
+                subLabel.kind === "festival"
                   ? accentColor
                   : palette.textMuted,
+              opacity: cell.inMonth ? 0.85 : 0.45,
             },
           ]}
         >
           {subLabel.text}
         </Text>
       ) : null}
-
-      <View style={styles.chips}>
-        {shown.map((task) => (
-          <TaskChip
-            key={task.id}
-            task={task}
-            isSelected={isSelected}
-            accentColor={accentColor}
-            today={today}
-            onOpenTask={onOpenTask}
-            onLongPressTask={onLongPressTask}
-          />
+      <View style={styles.dotRow}>
+        {dots.map((color, idx) => (
+          <View key={idx} style={[styles.dot, { backgroundColor: color }]} />
         ))}
-        {overflow > 0 ? (
-          <Text
-            style={[
-              styles.chipMore,
-              {
-                color: isSelected
-                  ? "rgba(255,255,255,0.85)"
-                  : palette.textMuted,
-              },
-            ]}
-          >
-            +{overflow}
-          </Text>
-        ) : null}
       </View>
     </Pressable>
   );
 });
 
-function TaskChip({
+function AgendaCard({
   task,
-  isSelected,
-  accentColor,
   today,
-  onOpenTask,
-  onLongPressTask,
+  listName,
+  onOpen,
+  onLongPress,
+  onToggleComplete,
 }: {
   task: Task;
-  isSelected: boolean;
-  accentColor: string;
   today: string;
-  onOpenTask: (task: Task) => void;
-  onLongPressTask: (task: Task) => void;
+  listName?: string;
+  onOpen: () => void;
+  onLongPress: () => void;
+  onToggleComplete: () => void;
 }) {
   const palette = usePalette();
-  const { t } = useI18n();
-  const time = chipTime(task);
-  const overdue = isTaskOverdueOnDate(task, today);
+  const { locale, t } = useI18n();
   const isEvent = isEventTask(task);
-  const textColor = isSelected
-    ? task.completed
-      ? "rgba(255,255,255,0.65)"
-      : "#ffffff"
-    : task.completed
-      ? palette.textMuted
-      : isEvent
-        ? palette.textSecondary
-        : overdue
-          ? palette.danger
-          : accentColor;
-  const backgroundColor = isSelected
-    ? "rgba(255,255,255,0.16)"
-    : task.completed
-      ? "rgba(128,128,128,0.10)"
-      : isEvent
-        ? "rgba(128,128,128,0.08)"
-        : overdue
-          ? "rgba(209,52,56,0.16)"
-          : alpha(accentColor, CHIP_BG_ALPHA);
-  const borderColor = isSelected
-    ? "rgba(255,255,255,0.32)"
-    : task.completed || isEvent
-      ? palette.border
-      : overdue
-        ? "rgba(209,52,56,0.55)"
-        : alpha(accentColor, CHIP_BORDER_ALPHA);
+  const { titleColor, subColor, bgColor, borderColor, leftBarColor } =
+    resolveAgendaColors(task, today, palette);
+  const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
+  const spanProgress = !task.completed
+    ? formatSpanProgressLabel(task, today, locale)
+    : null;
+  const timeText = isEvent
+    ? isTaskAllDay(task)
+      ? t("calendar.allDay")
+      : task.startTime && task.dueTime
+        ? `${task.startTime}–${task.dueTime}`
+        : (task.startTime ?? scheduleLabel)
+    : (task.dueTime ?? scheduleLabel);
 
   return (
     <Pressable
       style={[
-        styles.chip,
-        { backgroundColor, borderColor },
-        task.completed && styles.chipDone,
+        styles.agendaCard,
+        { backgroundColor: bgColor, borderColor },
       ]}
-      onPress={() => onOpenTask(task)}
-      onLongPress={() => onLongPressTask(task)}
-      delayLongPress={320}
-      accessibilityRole="button"
-      accessibilityLabel={`${time ? `${time} ` : ""}${task.title}`}
-    >
-      {time ? (
-        <Text style={[styles.chipTime, { color: textColor }]}>{time}</Text>
-      ) : null}
-      <Text
-        numberOfLines={1}
-        style={[
-          styles.chipTitle,
-          { color: textColor },
-          task.completed && styles.chipTitleDone,
-        ]}
-      >
-        {task.title}
-      </Text>
-      {task.recurrence && !isEvent ? (
-        <Repeat
-          size={9}
-          strokeWidth={2.2}
-          color={textColor}
-          accessibilityLabel={t("task.repeating")}
-        />
-      ) : null}
-    </Pressable>
-  );
-}
-
-/* ---------------- 周视图 ---------------- */
-
-function AllDayBar({
-  segment,
-  accentColor,
-  today,
-  onOpenTask,
-  onLongPressTask,
-}: {
-  segment: CalendarSpanSegment;
-  accentColor: string;
-  today: string;
-  onOpenTask: (task: Task) => void;
-  onLongPressTask: (task: Task) => void;
-}) {
-  const palette = usePalette();
-  const { t } = useI18n();
-  const { task } = segment;
-  const overdue = isTaskOverdueOnDate(task, today);
-  const isEvent = isEventTask(task);
-  const textColor = task.completed
-    ? palette.textMuted
-    : isEvent
-      ? palette.textSecondary
-      : overdue
-        ? palette.danger
-        : accentColor;
-  const backgroundColor = task.completed
-    ? "rgba(128,128,128,0.10)"
-    : isEvent
-      ? "rgba(128,128,128,0.08)"
-      : overdue
-        ? "rgba(209,52,56,0.16)"
-        : alpha(accentColor, CHIP_BG_ALPHA);
-  const borderColor = task.completed || isEvent
-    ? palette.border
-    : overdue
-      ? "rgba(209,52,56,0.55)"
-      : alpha(accentColor, CHIP_BORDER_ALPHA);
-
-  return (
-    <Pressable
-      style={[
-        styles.allDayBar,
-        {
-          left: `${(segment.startCol / 7) * 100}%`,
-          width: `${(segment.spanCols / 7) * 100}%`,
-          top: segment.lane * 20,
-          backgroundColor,
-          borderColor,
-        },
-        task.completed && styles.chipDone,
-      ]}
-      onPress={() => onOpenTask(task)}
-      onLongPress={() => onLongPressTask(task)}
+      onPress={onOpen}
+      onLongPress={onLongPress}
       delayLongPress={320}
       accessibilityRole="button"
       accessibilityLabel={task.title}
     >
-      <Text
-        numberOfLines={1}
-        style={[
-          styles.allDayBarTitle,
-          { color: textColor },
-          task.completed && styles.chipTitleDone,
-        ]}
-      >
-        {task.title}
-      </Text>
-      {task.recurrence && !isEvent ? (
-        <Repeat
-          size={9}
-          strokeWidth={2.2}
-          color={textColor}
-          accessibilityLabel={t("task.repeating")}
+      {leftBarColor ? (
+        <View
+          style={[styles.agendaLeftBar, { backgroundColor: leftBarColor }]}
         />
       ) : null}
-    </Pressable>
-  );
-}
-
-function TimeBlock({
-  block,
-  accentColor,
-  today,
-  onOpenTask,
-  onLongPressTask,
-  onToggleComplete,
-}: {
-  block: CalendarTimeBlock;
-  accentColor: string;
-  today: string;
-  onOpenTask: (task: Task) => void;
-  onLongPressTask: (task: Task) => void;
-  onToggleComplete: (taskId: string) => void;
-}) {
-  const palette = usePalette();
-  const { t } = useI18n();
-  const { task } = block;
-  const overdue = isTaskOverdueOnDate(task, today);
-  const isEvent = isEventTask(task);
-  const textColor = task.completed
-    ? palette.textMuted
-    : isEvent
-      ? palette.textSecondary
-      : overdue
-        ? palette.danger
-        : accentColor;
-  const backgroundColor = task.completed
-    ? "rgba(128,128,128,0.10)"
-    : isEvent
-      ? "rgba(128,128,128,0.08)"
-      : overdue
-        ? "rgba(209,52,56,0.16)"
-        : alpha(accentColor, CHIP_BG_ALPHA);
-  const borderColor = task.completed || isEvent
-    ? palette.border
-    : overdue
-      ? "rgba(209,52,56,0.55)"
-      : alpha(accentColor, CHIP_BORDER_ALPHA);
-  const height = Math.max(
-    18,
-    ((block.endMinutes - block.startMinutes) / 60) * HOUR_HEIGHT - 1,
-  );
-  const timeRange =
-    task.startTime && task.dueTime
-      ? `${task.startTime}–${task.dueTime}`
-      : (task.startTime ?? task.dueTime ?? "");
-
-  return (
-    <Pressable
-      style={[
-        styles.timeBlock,
-        {
-          top: (block.startMinutes / 60) * HOUR_HEIGHT,
-          height,
-          backgroundColor,
-          borderColor,
-        },
-        task.completed && styles.chipDone,
-      ]}
-      onPress={() => onOpenTask(task)}
-      onLongPress={() => onLongPressTask(task)}
-      delayLongPress={320}
-      accessibilityRole="button"
-      accessibilityLabel={`${timeRange} ${task.title}`}
-    >
-      <View style={styles.timeBlockHead}>
-        {!isEvent ? (
-          <Pressable
-            style={[
-              styles.blockCheck,
-              {
-                borderColor: task.completed ? accentColor : textColor,
-                backgroundColor: task.completed ? accentColor : "transparent",
-              },
-            ]}
-            onPress={(event) => {
-              event.stopPropagation();
-              onToggleComplete(task.id);
-            }}
-            hitSlop={6}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: task.completed }}
-            accessibilityLabel={
-              task.completed ? t("task.uncomplete") : t("task.complete")
-            }
-          >
-            {task.completed ? (
-              <Text style={styles.blockCheckMark}>✓</Text>
-            ) : null}
-          </Pressable>
-        ) : null}
-        <Text
-          numberOfLines={1}
+      {isEvent ? (
+        <View style={styles.agendaLead}>
+          <CalendarIcon size={16} color={leftBarColor ?? palette.accent} />
+        </View>
+      ) : (
+        <Pressable
           style={[
-            styles.timeBlockTitle,
-            { color: textColor },
-            task.completed && styles.chipTitleDone,
+            styles.agendaCheck,
+            {
+              borderColor: task.completed ? palette.accent : palette.textMuted,
+              backgroundColor: task.completed ? palette.accent : "transparent",
+            },
+          ]}
+          hitSlop={8}
+          onPress={(e) => {
+            e.stopPropagation();
+            onToggleComplete();
+          }}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: task.completed }}
+          accessibilityLabel={
+            task.completed ? t("task.uncomplete") : t("task.complete")
+          }
+        >
+          {task.completed ? (
+            <Check size={11} color="#ffffff" strokeWidth={3} />
+          ) : null}
+        </Pressable>
+      )}
+      <View style={styles.agendaBody}>
+        <Text
+          numberOfLines={2}
+          style={[
+            styles.agendaCardTitle,
+            { color: titleColor },
+            task.completed && styles.agendaCardTitleDone,
           ]}
         >
           {task.title}
         </Text>
-        {task.recurrence && !isEvent ? (
-          <Repeat
-            size={9}
-            strokeWidth={2.2}
-            color={textColor}
-            accessibilityLabel={t("task.repeating")}
-          />
-        ) : null}
+        <View style={styles.agendaMetaRow}>
+          {timeText ? (
+            <Text style={[styles.agendaMeta, { color: subColor }]}>
+              {timeText}
+            </Text>
+          ) : null}
+          {spanProgress ? (
+            <Text style={[styles.agendaMeta, { color: subColor }]}>
+              · {spanProgress}
+            </Text>
+          ) : null}
+          {listName ? (
+            <Text
+              numberOfLines={1}
+              style={[styles.agendaMeta, { color: subColor }]}
+            >
+              · {listName}
+            </Text>
+          ) : null}
+          {task.recurrence && !isEvent ? (
+            <Repeat size={11} color={subColor} strokeWidth={1.8} />
+          ) : null}
+        </View>
       </View>
-      {height >= 30 ? (
-        <Text
-          numberOfLines={1}
-          style={[styles.timeBlockTime, { color: textColor }]}
-        >
-          {timeRange}
-        </Text>
-      ) : null}
     </Pressable>
   );
 }
@@ -1105,332 +1039,361 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     paddingHorizontal: 10,
-    gap: 8,
+    paddingBottom: 10,
   },
-  immersiveHeader: {
+  header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 2,
+    gap: 6,
     paddingHorizontal: 2,
+    marginBottom: 8,
   },
   headerBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 7,
+    width: 34,
+    height: 34,
     alignItems: "center",
     justifyContent: "center",
-  },
-  periodText: {
-    fontSize: 13.5,
-    fontWeight: "600",
-    flexShrink: 1,
   },
   periodBtn: {
-    flex: 1,
-    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
+    gap: 4,
+    paddingHorizontal: 4,
+    height: 34,
   },
-  modeSwitch: {
-    flexDirection: "row",
-    padding: 2,
-    borderRadius: 8,
-    gap: 2,
-  },
-  modeTab: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  modeTabText: {
-    fontSize: 12.5,
+  periodTitle: {
+    fontSize: 17,
     fontWeight: "600",
   },
-  monthPickerCard: {
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 10,
+  headerSpacer: {
+    flex: 1,
   },
-  mpHead: {
+  popoverBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.18)",
+  },
+  filterPopover: {
+    position: "absolute",
+    right: 12,
+    width: 224,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000000",
+        shadowOpacity: 0.16,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 6 },
+      },
+      default: {
+        elevation: 10,
+      },
+    }),
+  },
+  popoverSwitchRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  popoverSwitchRowLast: {
+    borderBottomWidth: 0,
+  },
+  popoverRowLabel: {
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  monthPopover: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    overflow: "hidden",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000000",
+        shadowOpacity: 0.16,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 6 },
+      },
+      default: {
+        elevation: 10,
+      },
+    }),
+  },
+  mpHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingBottom: 8,
   },
   mpNavBtn: {
-    width: 30,
-    height: 30,
+    width: 32,
+    height: 32,
     alignItems: "center",
     justifyContent: "center",
   },
   mpYearText: {
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: "600",
   },
   mpGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
+    paddingHorizontal: 12,
+    paddingBottom: 10,
+    gap: 6,
   },
   mpItem: {
-    width: "25%",
-    height: 34,
+    width: "23%",
+    paddingVertical: 10,
     borderRadius: 8,
     alignItems: "center",
-    justifyContent: "center",
   },
   mpItemText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: "500",
   },
-  mpToday: {
-    marginTop: 6,
-    paddingVertical: 8,
+  mpTodayRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 10,
     alignItems: "center",
-    justifyContent: "center",
   },
   mpTodayText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "600",
   },
   calendarCard: {
+    flex: 1,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    flex: 1,
+    overflow: "hidden",
+  },
+  monthSection: {
+    paddingHorizontal: 6,
+    paddingTop: 4,
+    paddingBottom: 2,
+  },
+  cardSubBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 6,
+    paddingBottom: 2,
+  },
+  cardNavBtn: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  todayChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  todayChipText: {
+    fontSize: 12.5,
+    fontWeight: "600",
   },
   weekdayRow: {
     flexDirection: "row",
-    marginBottom: 4,
+    paddingVertical: 4,
   },
   weekdayText: {
     flex: 1,
     textAlign: "center",
     fontSize: 11.5,
-    fontWeight: "600",
+    fontWeight: "500",
   },
-  grid: {
-    flex: 1,
+  monthGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
   },
-  cell: {
+  monthCell: {
     width: "14.2857%",
-    alignItems: "stretch",
-    paddingVertical: 3,
-    paddingHorizontal: 2,
-    minHeight: 62,
-    justifyContent: "flex-start",
+    alignItems: "center",
+    paddingVertical: 4,
+    minHeight: 50,
   },
-  dayTopRow: {
+  monthDayTop: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
-    minHeight: 14,
+    gap: 1,
+  },
+  dayBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "transparent",
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
   },
   dayNum: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: "500",
   },
-  dayTodayBold: {
-    fontWeight: "800",
+  dayNumBold: {
+    fontWeight: "700",
   },
   cnBadge: {
-    fontSize: 8,
+    fontSize: 9,
     fontWeight: "700",
   },
   lunarText: {
-    fontSize: 8,
-    textAlign: "center",
-    marginTop: -1,
+    fontSize: 9.5,
+    marginTop: 1,
   },
-  chips: {
-    marginTop: 2,
-    gap: 1,
-    minWidth: 0,
-  },
-  chip: {
-    height: 15,
-    borderRadius: 3,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 3,
+  dotRow: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    overflow: "hidden",
-    minWidth: 0,
-  },
-  chipTime: {
-    fontSize: 7.5,
-    fontWeight: "600",
-    flexShrink: 0,
-  },
-  chipTitle: {
-    fontSize: 8.5,
-    fontWeight: "500",
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  chipTitleDone: {
-    textDecorationLine: "line-through",
-  },
-  chipDone: {
-    opacity: 0.72,
-  },
-  chipMore: {
-    fontSize: 8,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  weekRoot: {
-    flex: 1,
-    minHeight: 0,
-  },
-  weekHeaderRow: {
-    flexDirection: "row",
-    alignItems: "stretch",
-    paddingBottom: 4,
-  },
-  weekHeadCell: {
-    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 2,
+    gap: 3,
+    height: 7,
+    marginTop: 2,
   },
-  weekHeadWeekday: {
-    fontSize: 10.5,
+  dot: {
+    width: 4.5,
+    height: 4.5,
+    borderRadius: 2.25,
+  },
+  weekStripWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: 10,
+    paddingBottom: 2,
+    paddingHorizontal: 4,
+  },
+  collapseHandle: {
+    height: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stripArrow: {
+    width: 26,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  weekStripDays: {
+    flex: 1,
+    flexDirection: "row",
+  },
+  weekDayCell: {
+    flex: 1,
+    alignItems: "center",
+    gap: 3,
+  },
+  weekDayLabel: {
+    fontSize: 11,
     fontWeight: "500",
   },
-  weekHeadDay: {
+  agendaHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 6,
+  },
+  agendaTitle: {
+    fontSize: 14.5,
+    fontWeight: "600",
+  },
+  todayLink: {
     fontSize: 13,
     fontWeight: "600",
-    marginTop: 1,
   },
-  weekHeadDayBold: {
-    fontWeight: "800",
-  },
-  allDayRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 3,
-    minHeight: 28,
-  },
-  allDayLabel: {
-    width: GUTTER_WIDTH,
-    fontSize: 9.5,
-    textAlign: "left",
-    paddingLeft: 2,
-    paddingTop: 4,
-  },
-  allDayLanes: {
-    flex: 1,
-    position: "relative",
-  },
-  allDayBar: {
-    position: "absolute",
-    height: 18,
-    borderRadius: 3,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 3,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    overflow: "hidden",
-  },
-  allDayBarTitle: {
-    fontSize: 9,
-    fontWeight: "500",
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  timelineScroll: {
+  agendaScroll: {
     flex: 1,
   },
-  timelineContent: {
-    minHeight: TIMELINE_HEIGHT,
+  agendaContent: {
+    paddingHorizontal: 12,
+    paddingBottom: 20,
+    gap: 8,
   },
-  timelineInner: {
-    flexDirection: "row",
-    height: TIMELINE_HEIGHT,
-  },
-  timeGutter: {
-    width: GUTTER_WIDTH,
-  },
-  hourCell: {
-    justifyContent: "flex-start",
-  },
-  hourText: {
-    fontSize: 9,
-    marginTop: -5,
-    paddingLeft: 2,
-  },
-  dayColumns: {
-    flex: 1,
-    flexDirection: "row",
-  },
-  dayColumn: {
-    flex: 1,
-    position: "relative",
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    overflow: "hidden",
-  },
-  hourSlot: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderStyle: "dashed",
-  },
-  nowLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 1.5,
-    zIndex: 5,
-  },
-  timeBlock: {
-    position: "absolute",
-    left: 1,
-    right: 1,
-    zIndex: 3,
-    borderRadius: 3,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 2,
-    paddingVertical: 1,
-    overflow: "hidden",
-  },
-  timeBlockHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    minWidth: 0,
-  },
-  blockCheck: {
-    width: 11,
-    height: 11,
-    borderRadius: 5.5,
-    borderWidth: 1.2,
+  agendaEmpty: {
     alignItems: "center",
     justifyContent: "center",
-    flexShrink: 0,
+    paddingVertical: 32,
+    gap: 12,
   },
-  blockCheckMark: {
-    fontSize: 7,
-    lineHeight: 9,
-    color: "#ffffff",
-    fontWeight: "700",
+  agendaEmptyText: {
+    fontSize: 13.5,
   },
-  timeBlockTitle: {
-    fontSize: 9,
+  agendaAddBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  agendaAddBtnText: {
+    fontSize: 13.5,
     fontWeight: "600",
-    flexShrink: 1,
-    minWidth: 0,
   },
-  timeBlockTime: {
-    fontSize: 8,
+  agendaCard: {
+    position: "relative",
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  agendaLeftBar: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 3,
+  },
+  agendaLead: {
+    width: 20,
+    height: 20,
+    alignItems: "center",
+    justifyContent: "center",
     marginTop: 1,
-    opacity: 0.85,
+  },
+  agendaCheck: {
+    width: 19,
+    height: 19,
+    borderRadius: 9.5,
+    borderWidth: 1.6,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  agendaBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  agendaCardTitle: {
+    fontSize: 14.5,
+    fontWeight: "600",
+    lineHeight: 20,
+  },
+  agendaCardTitleDone: {
+    textDecorationLine: "line-through",
+  },
+  agendaMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 4,
+  },
+  agendaMeta: {
+    fontSize: 12,
   },
 });

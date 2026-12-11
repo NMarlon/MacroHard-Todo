@@ -11,6 +11,7 @@ import {
 import { isTaskInMyDay, myDayOptionsFromSettings } from "./views";
 import {
   formatTaskScheduleLabel,
+  isEventTask,
   isTaskActiveOnDate,
   resolveTaskReminderTimestamps,
 } from "./schedule";
@@ -124,7 +125,7 @@ export function computeAppBadgeCount(
   return incomplete.filter(
     (task) =>
       isTaskActiveOnDate(task, today) ||
-      Boolean(task.dueDate && task.dueDate < today),
+      (!isEventTask(task) && Boolean(task.dueDate && task.dueDate < today)),
   ).length;
 }
 

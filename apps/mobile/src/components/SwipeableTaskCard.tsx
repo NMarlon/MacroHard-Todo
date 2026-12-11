@@ -152,21 +152,23 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   const renderLeftActions = useCallback(
     () => (
       <View style={styles.leftActions}>
-        <RectButton
-          style={[
-            styles.actionBox,
-            { backgroundColor: palette.swipeMyDay },
-          ]}
-          onPress={handleSwipeMyDay}
-          accessibilityLabel={
-            manuallyInMyDay ? t("task.removeFromMyDayShort") : t("task.addToMyDay")
-          }
-        >
-          <Sun size={20} color="#ffffff" />
-          <Text style={styles.actionLabel}>
-            {manuallyInMyDay ? t("task.swipeRemove") : t("view.myday")}
-          </Text>
-        </RectButton>
+        {!isEvent ? (
+          <RectButton
+            style={[
+              styles.actionBox,
+              { backgroundColor: palette.swipeMyDay },
+            ]}
+            onPress={handleSwipeMyDay}
+            accessibilityLabel={
+              manuallyInMyDay ? t("task.removeFromMyDayShort") : t("task.addToMyDay")
+            }
+          >
+            <Sun size={20} color="#ffffff" />
+            <Text style={styles.actionLabel}>
+              {manuallyInMyDay ? t("task.swipeRemove") : t("view.myday")}
+            </Text>
+          </RectButton>
+        ) : null}
         <RectButton
           style={[
             styles.actionBox,
@@ -181,6 +183,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
       </View>
     ),
     [
+      isEvent,
       palette.swipeMyDay,
       palette.swipeMove,
       manuallyInMyDay,

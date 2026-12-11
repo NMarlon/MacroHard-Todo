@@ -145,7 +145,7 @@ export function SchedulePickerSheet({
     edited?: "start" | "end",
   ) => {
     setDraft((prev) =>
-      normalizeTaskSchedule({ ...prev, ...patch }, prev, { edited }),
+      normalizeTaskSchedule({ ...prev, ...patch }, prev, { edited, kind }),
     );
   };
 

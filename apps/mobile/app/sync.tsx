@@ -23,6 +23,8 @@ import {
   RefreshCw,
 } from "lucide-react-native";
 import {
+  createLogger,
+  formatLogError,
   formatTimestamp,
   resolveTestUrl,
   type MessageKey,
@@ -224,8 +226,17 @@ export default function SyncScreen() {
               webdavEncrypt: false,
               lastSyncAt: undefined,
             });
-            await mobileAdapter.secretDelete("webdav-password").catch(() => {});
-            await mobileAdapter.secretDelete("sync-passphrase").catch(() => {});
+            const syncLog = createLogger("mobile.sync");
+            await mobileAdapter.secretDelete("webdav-password").catch((err) => {
+              syncLog.warn("Failed to delete webdav-password secret", {
+                error: formatLogError(err),
+              });
+            });
+            await mobileAdapter.secretDelete("sync-passphrase").catch((err) => {
+              syncLog.warn("Failed to delete sync-passphrase secret", {
+                error: formatLogError(err),
+              });
+            });
             setUrl("https://dav.jianguoyun.com/dav/");
             setUser("");
             setPassword("");

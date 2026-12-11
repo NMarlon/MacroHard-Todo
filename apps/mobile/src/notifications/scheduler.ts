@@ -2,6 +2,8 @@ import { Alert, Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import {
   computeAppBadgeCount,
+  createLogger,
+  formatLogError,
   isReminderNotificationId,
   resolveLocale,
   selectPendingReminders,
@@ -10,6 +12,8 @@ import {
   type Locale,
   type MessageKey,
 } from "@macrohard-todo/core";
+
+const notifyLog = createLogger("mobile.notifications");
 
 export const REMINDER_CHANNEL_ID = "reminders";
 
@@ -115,14 +119,15 @@ async function ensureAndroidChannel(locale: Locale): Promise<void> {
     await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
       name: t("notifications.channelName", undefined, locale),
       importance: Notifications.AndroidImportance.MAX,
-      sound: "default",
       enableVibrate: true,
       vibrationPattern: [0, 250, 250, 250],
       showBadge: true,
     });
     channelLocale = locale;
-  } catch {
-    /* ignore */
+  } catch (err) {
+    notifyLog.warn("Failed to configure Android notification channel", {
+      error: formatLogError(err),
+    });
   }
 }
 
@@ -161,7 +166,12 @@ async function reconcileOnce(db: DB): Promise<void> {
     await Promise.all(
       managedExisting.map((req) =>
         Notifications.cancelScheduledNotificationAsync(req.identifier).catch(
-          () => {},
+          (err) => {
+            notifyLog.warn("Failed to cancel scheduled notification", {
+              id: req.identifier,
+              error: formatLogError(err),
+            });
+          },
         ),
       ),
     );
@@ -191,7 +201,12 @@ async function reconcileOnce(db: DB): Promise<void> {
       keptUnchanged.add(req.identifier);
     } else {
       await Notifications.cancelScheduledNotificationAsync(req.identifier).catch(
-        () => {},
+        (err) => {
+          notifyLog.warn("Failed to cancel outdated notification", {
+            id: req.identifier,
+            error: formatLogError(err),
+          });
+        },
       );
     }
   }
@@ -204,7 +219,7 @@ async function reconcileOnce(db: DB): Promise<void> {
         content: {
           title: item.title,
           body: item.body,
-          sound: "default",
+          sound: true,
           data: {
             taskId: item.taskId,
             reminderAt: item.reminderAt,
@@ -233,7 +248,11 @@ export function syncNotificationsAndBadgeNow(db: DB): Promise<void> {
       if (!snapshot) return;
       await reconcileOnce(snapshot);
     })
-    .catch(() => {});
+    .catch((err) => {
+      notifyLog.warn("Notification & badge sync failed", {
+        error: formatLogError(err),
+      });
+    });
   return syncChain;
 }
 

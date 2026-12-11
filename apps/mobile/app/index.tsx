@@ -34,9 +34,9 @@ import {
   DEFAULT_LIST_ID,
   activeGroups,
   activeLists,
-  activeTasks,
   displayListName,
   isSmartViewVisible,
+  listCounts,
   listSections,
   moveGroupId,
   profileDisplay,
@@ -122,11 +122,8 @@ export default function ListsHomeScreen() {
   const counts = useMemo(() => smartCounts(db), [db]);
 
   const listTaskCounts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const t of activeTasks(db)) {
-      if (!t.completed) map.set(t.listId, (map.get(t.listId) ?? 0) + 1);
-    }
-    return map;
+    const counts = listCounts(db);
+    return new Map<string, number>(Object.entries(counts));
   }, [db]);
 
   const defaultList = useMemo(

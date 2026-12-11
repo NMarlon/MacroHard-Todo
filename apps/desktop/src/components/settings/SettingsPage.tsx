@@ -725,7 +725,6 @@ export function SettingsPage() {
                 />
                 <SettingRow
                   label={t("settings.myDayRollover")}
-                  description={t("settings.myDayRolloverHint")}
                   htmlFor="myday-rollover-select"
                 >
                   <select
@@ -758,7 +757,6 @@ export function SettingsPage() {
               <SettingGroup>
                 <SettingToggleRow
                   label={t("settings.desktopWidget")}
-                  description={t("settings.desktopWidgetHint")}
                   checked={widgetPrefs.enabled}
                   onChange={(checked) => updateWidgetPrefs({ enabled: checked })}
                 />
