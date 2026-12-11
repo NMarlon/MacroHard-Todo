@@ -100,6 +100,7 @@ export const zhCN = {
   "calendar.showCompleted": "显示已完成",
   "calendar.moreCount": "+{count} 更多",
   "calendar.noTasksOnDay": "这一天暂无排期任务",
+  "calendar.noEventsOnDay": "当天暂无日程",
   "calendar.addForDay": "为这一天添加任务",
   "calendar.addTaskForDate": "添加任务至 {date}",
   "calendar.addTodoForDate": "添加待办至 {date}",
@@ -597,6 +598,7 @@ export const zhCN = {
   "empty.allHint": "所有未完成的任务都会显示在此处。",
   "empty.listTitle": "这个列表还是空的",
   "empty.listHint": "在下方输入框里输入内容，按 Enter 即可添加",
+  "empty.mobileListHint": "点击下方「添加任务」创建第一条待办",
   "quickAdd.noList": "请先创建一个列表",
   "quickAdd.enterHint": "Enter 添加",
 

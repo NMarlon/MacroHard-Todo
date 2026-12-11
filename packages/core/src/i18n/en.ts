@@ -102,6 +102,7 @@ export const en: MessageDictionary = {
   "calendar.showCompleted": "Show completed",
   "calendar.moreCount": "+{count} more",
   "calendar.noTasksOnDay": "No scheduled tasks for this day",
+  "calendar.noEventsOnDay": "No events for this day",
   "calendar.addForDay": "Add task for this day",
   "calendar.addTaskForDate": "Add task for {date}",
   "calendar.addTodoForDate": "Add to-do for {date}",
@@ -599,6 +600,7 @@ export const en: MessageDictionary = {
   "empty.allHint": "All your incomplete tasks appear here.",
   "empty.listTitle": "This list is empty",
   "empty.listHint": "Type below and press Enter to add a task.",
+  "empty.mobileListHint": "Tap \"Add a task\" below to get started.",
   "quickAdd.noList": "Create a list first",
   "quickAdd.enterHint": "Enter to add",
 

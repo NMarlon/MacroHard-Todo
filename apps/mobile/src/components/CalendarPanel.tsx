@@ -53,6 +53,7 @@ import {
 import { useI18n } from "../hooks/useI18n";
 import { useMobileStore } from "../store/useMobileStore";
 import { usePalette, type MobilePalette } from "../theme/colors";
+import { EmptyStateView } from "./EmptyStateView";
 
 const EN_MONTH_SHORT = [
   "Jan",
@@ -641,31 +642,25 @@ export function CalendarPanel({
 
         <ScrollView
           style={styles.agendaScroll}
-          contentContainerStyle={styles.agendaContent}
+          contentContainerStyle={[
+            styles.agendaContent,
+            selectedDayItems.length === 0 && styles.agendaContentEmpty,
+          ]}
           showsVerticalScrollIndicator={false}
         >
           {selectedDayItems.length === 0 ? (
-            <View style={styles.agendaEmpty}>
-              <Text
-                style={[styles.agendaEmptyText, { color: palette.textMuted }]}
-              >
-                {t("calendar.noTasksOnDay")}
-              </Text>
-              <Pressable
-                style={[
-                  styles.agendaAddBtn,
-                  { backgroundColor: alpha(palette.accent, "16") },
-                ]}
-                onPress={onAdd}
-              >
-                <Plus size={15} color={palette.accent} />
-                <Text
-                  style={[styles.agendaAddBtnText, { color: palette.accent }]}
-                >
-                  {t("task.addEventPlaceholder")}
-                </Text>
-              </Pressable>
-            </View>
+            <EmptyStateView
+              kind="calendar"
+              variant="inline"
+              compact={mode === "month"}
+              accentColor={palette.accent}
+              title={t(
+                showTodos ? "calendar.noTasksOnDay" : "calendar.noEventsOnDay",
+              )}
+              actionLabel={t("task.addEventPlaceholder")}
+              actionIcon={<Plus size={15} color={palette.accent} />}
+              onAction={onAdd}
+            />
           ) : (
             selectedDayItems.map((task) => (
               <AgendaCard
@@ -1395,26 +1390,9 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     gap: 8,
   },
-  agendaEmpty: {
-    alignItems: "center",
+  agendaContentEmpty: {
+    flexGrow: 1,
     justifyContent: "center",
-    paddingVertical: 32,
-    gap: 12,
-  },
-  agendaEmptyText: {
-    fontSize: 13.5,
-  },
-  agendaAddBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  agendaAddBtnText: {
-    fontSize: 13.5,
-    fontWeight: "600",
   },
   agendaCard: {
     position: "relative",

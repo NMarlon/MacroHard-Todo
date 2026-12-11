@@ -72,6 +72,10 @@ import { mobileAdapter } from "../../src/adapter/mobileAdapter";
 import { CalendarPanel } from "../../src/components/CalendarPanel";
 import { DatePickerSheet } from "../../src/components/DatePickerSheet";
 import { DraggableTaskList } from "../../src/components/DraggableTaskList";
+import {
+  EmptyStateView,
+  type EmptyIllustrationKind,
+} from "../../src/components/EmptyStateView";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import {
   QuickAddBar,
@@ -844,6 +848,64 @@ export default function TaskListScreen() {
     ],
   );
 
+  const emptySpec = useMemo<{
+    kind: EmptyIllustrationKind;
+    title: string;
+    description: string;
+  }>(() => {
+    if (view.type === "smart") {
+      switch (view.id) {
+        case "myday":
+          return {
+            kind: "myday",
+            title: t("task.emptyMyDayTitle"),
+            description: t("task.emptyMyDayDesc"),
+          };
+        case "tomorrow":
+          return {
+            kind: "tomorrow",
+            title: t("task.emptyTomorrowTitle"),
+            description: t("task.emptyTomorrowDesc"),
+          };
+        case "important":
+          return {
+            kind: "important",
+            title: t("empty.importantTitle"),
+            description: t("task.emptyImportant"),
+          };
+        case "planned":
+          return {
+            kind: "planned",
+            title: t("empty.plannedTitle"),
+            description: t("task.emptyPlanned"),
+          };
+        case "completed":
+          return {
+            kind: "completed",
+            title: t("empty.completedTitle"),
+            description: t("empty.completedHint"),
+          };
+        case "all":
+          return {
+            kind: "all",
+            title: t("empty.allTitle"),
+            description: t("empty.allHint"),
+          };
+        default:
+          return {
+            kind: "list",
+            title: t("empty.listTitle"),
+            description: t("empty.mobileListHint"),
+          };
+      }
+    }
+    return {
+      kind: "list",
+      title: t("empty.listTitle"),
+      description: t("empty.mobileListHint"),
+    };
+  }, [view, t]);
+
   const keyExtractor = useCallback((item: ListRowItem) => item.key, []);
 
   const content = (
@@ -1104,6 +1166,30 @@ export default function TaskListScreen() {
           data={listRows}
           keyExtractor={keyExtractor}
           renderItem={renderRow}
+          ListEmptyComponent={
+            <EmptyStateView
+              kind={emptySpec.kind}
+              variant="card"
+              frosted={!visual.darkFlat}
+              lightSurface={visual.light}
+              accentColor={visual.accent}
+              title={emptySpec.title}
+              description={emptySpec.description}
+              actionLabel={
+                (isMyDay || isTomorrow) && !quickOpen
+                  ? t("task.suggestions")
+                  : undefined
+              }
+              actionIcon={
+                isMyDay || isTomorrow ? (
+                  <Lightbulb size={16} color={visual.accent} />
+                ) : undefined
+              }
+              onAction={
+                isMyDay || isTomorrow ? () => setSuggestOpen(true) : undefined
+              }
+            />
+          }
           style={styles.scroll}
           contentContainerStyle={[styles.scrollContent, { flexGrow: 1 }]}
           scrollEnabled={!isDraggingTask}
@@ -1132,26 +1218,6 @@ export default function TaskListScreen() {
             onPress={closeQuickAdd}
             accessibilityLabel={t("task.dismissQuickAddAria")}
           />
-        ) : null}
-        {isMyDay && !quickOpen && tasks.length === 0 ? (
-          <View style={styles.suggestFabWrap} pointerEvents="box-none">
-            <Pressable
-              style={[
-                styles.suggestFab,
-                {
-                  backgroundColor: palette.card,
-                  shadowColor: "#000000",
-                },
-              ]}
-              onPress={() => setSuggestOpen(true)}
-              accessibilityLabel={t("task.suggestions")}
-            >
-              <Lightbulb size={18} color={visual.accent} />
-              <Text style={[styles.suggestFabText, { color: visual.accent }]}>
-                {t("task.suggestions")}
-              </Text>
-            </Pressable>
-          </View>
         ) : null}
       </View>
 
