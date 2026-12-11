@@ -877,3 +877,39 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 准备 `v0.3.0` 发版收口（`npm run bump 0.3.0`、`cargo check`、`CHANGELOG.md`、`npm run check:release` 与 `npm run verify -- --coverage`）
+
+
+## Session 31: 移动端全量功能对齐（PC 除微软迁移外全齐平）与日程/提醒 Fluent 2 体验精修
+
+**Date**: 2026-12-11
+**Task**: 移动端全量功能对齐与日期/时间/提醒交互精修
+**Branch**: `master`
+
+### Summary
+
+对照 PC 端完成全量功能审查（排除微软待办迁移），一次性补齐移动端所有 P0 缺失与 P1 数据隐患/交互缺口，并按微软 Fluent 2 / Outlook Mobile 规范拆清「日期与时间」全屏编辑器与「提醒」独立抽屉。
+
+### Main Changes
+
+- P0 补齐：任务详情新增标签卡片（`#tag` 胶囊 + `×` 删除 + 回车/逗号新增 + 高频已有标签一键点选）；设置页接入本地 JSON/CSV 导出导入与「复制版本信息」；`ViewMenuSheet` 新增自定义背景图片上传与删除并保留列表 `theme.emoji`
+- P1 数据安全与交互：`RepeatPickerSheet` 新增可选结束日期并保留 `endDate`/`anchorDay`/`anchorMonth`/`totalOccurrences`；`DraggableStepList` 支持步骤行内直接改名；`DraggableTaskList` 区分长按拖动与原地松手触发 `TaskActionSheet`；`TaskActionSheet` 新增删除截止日期、搜索页补齐添加到明天；`SwipeableTaskCard` 修复已完成过期标红并补齐今日高亮/无日期重复/多附件计数/纯备注标签；首页展示副标题与 `loadWarning` 恢复横幅；日历周条补齐农历/节假日角标、Agenda 重要星标与逾期重复底条、筛选菜单直达更改主题
+- 日期/时间与提醒精修：`SchedulePickerSheet` 升级为全屏 Fluent 2 表单（月历与年月滚轮同高 `292dp` 零抖动、新增「今天」快捷按钮、全宽细线固定 `50dp` 行高、`全天 → 开始/结束 → 时间滚轮`、`4px`/`6px` 圆角）；`WheelPicker` 开启 `nestedScrollEnabled` 修复 Android 嵌套滚轮无法滑动；`ReminderPickerSheet` 独立承接有日期任务/日程的预设多选与自定义时间钻取，`BottomSheetOverlay` 修复底部悬空
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b6b8b5f` | feat(mobile): achieve desktop feature parity and Fluent schedule/reminder UX |
+
+### Testing
+
+- [OK] `npm run verify` 全量通过（exit 0）：core / desktop / agent-bridge / mobile typecheck，Vitest 40 文件 399 测试，desktop & agent-bridge build，Rust check & 23 单测
+- [OK] MuMu Android 模拟器实机截屏验证：标签胶囊与快捷点选、设置页导出导入与白色 Switch、自定义壁纸与日历周条农历、全屏日期与时间（`今天 < >`、0px 切换抖动、全天/开始/结束等高、时间滚轮实测滑动）、独立提醒抽屉均正常生效
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 准备 `v0.3.0` 发版收口（`npm run bump 0.3.0`、`cargo check`、`CHANGELOG.md`、`npm run check:release` 与 `npm run verify -- --coverage`）

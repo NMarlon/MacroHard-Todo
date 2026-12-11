@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 30
+- **Total Sessions**: 31
 - **Last Active**: 2026-12-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~882 | Active |
+| `journal-1.md` | ~922 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 31 | 2026-12-11 | 移动端全量功能对齐（PC 除微软迁移外全齐平）与日程/提醒 Fluent 2 体验精修 | `b6b8b5f` | `master` |
 | 30 | 2026-12-11 | 桌面设置页 Fluent 重构 + 移动端模型审计与 Outlook 风格日历重做 | `54b2f53`, `2d79092` | `master` |
 | 29 | 2026-12-10 | 微软风格视图分家、Outlook 化日历重整与 Fluent 详情规范统一 | `6a49f6c` | `master` |
 | 28 | 2026-12-10 | 待办仅日期 / 日程时间段：调度形态绑定类型 | `5f4beac` | `master` |
