@@ -252,6 +252,9 @@ export function SchedulePickerSheet({
             )}
           </Pressable>
           <View style={styles.monthNavGroup}>
+            <Pressable onPress={() => stepMonth(-1)} hitSlop={10} style={styles.navBtn}>
+              <ChevronLeft size={18} color={palette.textSecondary} />
+            </Pressable>
             <Pressable
               onPress={jumpToToday}
               hitSlop={8}
@@ -262,9 +265,6 @@ export function SchedulePickerSheet({
               <Text style={[styles.todayBtnText, { color: palette.accent }]}>
                 {t("calendar.today")}
               </Text>
-            </Pressable>
-            <Pressable onPress={() => stepMonth(-1)} hitSlop={10} style={styles.navBtn}>
-              <ChevronLeft size={18} color={palette.textSecondary} />
             </Pressable>
             <Pressable onPress={() => stepMonth(1)} hitSlop={10} style={styles.navBtn}>
               <ChevronRight size={18} color={palette.textSecondary} />
