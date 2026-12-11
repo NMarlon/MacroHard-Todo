@@ -839,3 +839,41 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 准备 `v0.3.0` 发版收口（更新版本号、CHANGELOG 与 release-check）
+
+
+## Session 30: 桌面设置页 Fluent 重构 + 移动端模型审计与 Outlook 风格日历重做
+
+**Date**: 2026-12-11
+**Task**: 桌面设置页 Fluent 重构 + 移动端模型审计与 Outlook 风格日历重做
+**Branch**: `master`
+
+### Summary
+
+先按 Windows 11 / Fluent 2 规范重构桌面端设置页为双栏卡片布局，随后全面审查并修复移动端与 Core 的数据/同步边界问题，并按 Outlook Mobile / iOS Calendar 规范彻底重做移动端日历与就近锚定交互，同步沉淀至 `.trellis/spec/frontend/component-guidelines.md`。
+
+### Main Changes
+
+- desktop: `SettingsPage.tsx` 与 `styles.css` 重构为左侧 6 分类导航 + 右侧统一 `4px` `.settings-card-list` 双栏布局，修复小组件层级标签文案，清理自明开关下方的冗余小字说明，还原俏皮 Star 提示文案
+- core: `computeAppBadgeCount` 与 `buildMyDayWidgetSnapshot` 彻底排除日程防止过去日程泄漏为逾期或待办，补充回归单测；`store.ts` 保护 `toggleImportance` / `setMyDay` 拒绝日程写入
+- mobile: 首页清单计数统一走 `listCounts(db)`；「我的一天 / 明天」顶部拆分可折叠「今日日程 / 明日日程」；详情页日程全天改为 Switch、过去日程降噪、重复逾期跳至当前同步修正提醒；右滑/QuickAdd/SchedulePickerSheet 全链路对齐待办与日程边界；消除静默 `.catch(() => {})` 并修复 Android `expo-notifications` 自定义铃声报错
+- mobile calendar: 废弃硬缩桌面 7 列网格与双 `<` 冲突，重做为可展开/收起的紧凑月历 + 周条 + 下方选中日完整日程卡；月/周切换统一收口为日历底部居中 `⌃ / ⌄` 手柄（支持点击与上下滑动）；筛选与年月选择改为顶栏就近锚定悬浮 Popover，零布局跳动、零跨屏移动
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `54b2f53` | feat(settings): redesign desktop settings with Fluent 2-column card layout |
+| `2d79092` | feat(mobile): align mobile todo/event model and redesign Outlook-style calendar |
+
+### Testing
+
+- [OK] `npm run verify` 全量通过（exit 0）：core / desktop / agent-bridge / mobile typecheck，Vitest 40 文件 399 测试，desktop & agent-bridge build，Rust check & 23 单测
+- [OK] MuMu Android 模拟器（`127.0.0.1:16384`）实机截屏验证：首页计数、月/周底部手柄展开收起、顶栏就近锚定筛选与年月浮层、Fluent 实底日程卡与圆角选中态均正常且零报错
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 准备 `v0.3.0` 发版收口（`npm run bump 0.3.0`、`cargo check`、`CHANGELOG.md`、`npm run check:release` 与 `npm run verify -- --coverage`）
