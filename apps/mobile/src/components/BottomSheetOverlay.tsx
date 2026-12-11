@@ -3,6 +3,7 @@ import {
   Animated,
   BackHandler,
   Easing,
+  Keyboard,
   Pressable,
   StyleSheet,
   View,
@@ -39,6 +40,7 @@ export function BottomSheetOverlay({
 
   useEffect(() => {
     if (visible) {
+      Keyboard.dismiss();
       if (!mountedRef.current) {
         mountedRef.current = true;
         setMounted(true);
@@ -56,6 +58,7 @@ export function BottomSheetOverlay({
     }
 
     if (!mountedRef.current) return;
+    Keyboard.dismiss();
     progress.stopAnimation();
     Animated.timing(progress, {
       toValue: 0,

@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -291,6 +292,7 @@ export default function TaskDetailScreen() {
     );
 
   const closeTagPicker = () => {
+    Keyboard.dismiss();
     setTagPickerOpen(false);
     setTagSearch("");
   };
@@ -671,7 +673,10 @@ export default function TaskDetailScreen() {
           return (
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={() => setDueSheetOpen(true)}
+          onPress={() => {
+            Keyboard.dismiss();
+            setDueSheetOpen(true);
+          }}
         >
           <Calendar size={20} color={scheduleColor} />
           <Text
@@ -836,7 +841,10 @@ export default function TaskDetailScreen() {
         {/* 所属清单（点击可移动到其他清单） */}
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={() => setMoveSheetOpen(true)}
+          onPress={() => {
+            Keyboard.dismiss();
+            setMoveSheetOpen(true);
+          }}
         >
           <FolderInput size={20} color={palette.textSecondary} />
           <Text style={[styles.attrText, { color: palette.textSecondary }]}>
@@ -968,7 +976,10 @@ export default function TaskDetailScreen() {
             {allDbTags.length > 0 ? (
               <Pressable
                 style={styles.tagPickerBtn}
-                onPress={() => setTagPickerOpen(true)}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setTagPickerOpen(true);
+                }}
                 hitSlop={10}
                 accessibilityRole="button"
                 accessibilityLabel={t("task.tags")}
@@ -1200,7 +1211,7 @@ export default function TaskDetailScreen() {
           ) : null}
         </View>
         <ScrollView
-          style={styles.tagSheetScroll}
+          style={{ maxHeight: Math.min(340, Math.round(windowHeight * 0.48)) }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -1538,9 +1549,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14.5,
     padding: 0,
-  },
-  tagSheetScroll: {
-    maxHeight: 340,
   },
   tagSheetRow: {
     height: 48,
