@@ -51,7 +51,7 @@ export default function AddTaskScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <KeyboardAvoidingView
         style={[styles.root, { backgroundColor: palette.bg }]}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
       >
         <View
           style={[

@@ -4,6 +4,7 @@ import {
   BackHandler,
   Easing,
   Keyboard,
+  KeyboardAvoidingView,
   Pressable,
   StyleSheet,
   View,
@@ -101,18 +102,24 @@ export function BottomSheetOverlay({
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
-      <Animated.View
-        style={[
-          styles.sheetWrap,
-          !allowFullHeight && { maxHeight: Math.round(windowHeight * 0.85) },
-          { transform: [{ translateY }] },
-        ]}
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={styles.sheetKbd}
         pointerEvents="box-none"
       >
-        <Pressable style={sheetStyle} onPress={(e) => e.stopPropagation()}>
-          {children}
-        </Pressable>
-      </Animated.View>
+        <Animated.View
+          style={[
+            styles.sheetWrap,
+            !allowFullHeight && { maxHeight: Math.round(windowHeight * 0.85) },
+            { transform: [{ translateY }] },
+          ]}
+          pointerEvents="box-none"
+        >
+          <Pressable style={sheetStyle} onPress={(e) => e.stopPropagation()}>
+            {children}
+          </Pressable>
+        </Animated.View>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -125,6 +132,10 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     backgroundColor: "rgba(0,0,0,0.42)",
+  },
+  sheetKbd: {
+    width: "100%",
+    justifyContent: "flex-end",
   },
   sheetWrap: {
     width: "100%",

@@ -118,10 +118,32 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
     const [quickReminderPickerOpen, setQuickReminderPickerOpen] =
       useState(false);
     const [quickRepeatPickerOpen, setQuickRepeatPickerOpen] = useState(false);
+    const anyPickerOpen =
+      quickDuePickerOpen || quickReminderPickerOpen || quickRepeatPickerOpen;
 
     useEffect(() => {
       quickOpenRef.current = open;
     }, [open]);
+
+    const wasOpenRef = useRef(false);
+    const wasPickerOpenRef = useRef(false);
+    useEffect(() => {
+      const opening = open && !wasOpenRef.current;
+      const pickerJustClosed =
+        open && wasPickerOpenRef.current && !anyPickerOpen;
+      wasOpenRef.current = open;
+      wasPickerOpenRef.current = anyPickerOpen;
+      if ((!opening && !pickerJustClosed) || anyPickerOpen) return;
+      const timer = setTimeout(
+        () => {
+          if (quickOpenRef.current && !anyQuickPickerOpenRef.current) {
+            quickInputRef.current?.focus();
+          }
+        },
+        pickerJustClosed ? 180 : 30,
+      );
+      return () => clearTimeout(timer);
+    }, [open, anyPickerOpen]);
 
     // 切换视图或日历选中日期时重置快速添加默认属性
     useEffect(() => {
@@ -191,8 +213,11 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
         clearTimeout(suppressTimerRef.current);
         suppressTimerRef.current = null;
       }
+      quickInputRef.current?.blur();
       Keyboard.dismiss();
-      openFn();
+      requestAnimationFrame(() => {
+        openFn();
+      });
     };
 
     const closeQuickPickerAndRefocus = (closeFn: () => void) => {
@@ -205,11 +230,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
         suppressAutoCloseRef.current = false;
         suppressTimerRef.current = null;
       }, 500);
-      requestAnimationFrame(() => {
-        if (quickOpenRef.current) {
-          quickInputRef.current?.focus();
-        }
-      });
     };
 
     const handleQuickAdd = () => {
@@ -271,7 +291,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                 backgroundColor: palette.card,
                 borderTopColor: palette.border,
                 paddingBottom: keyboardVisible
-                  ? 20
+                  ? 12
                   : Math.max(insets.bottom, 18),
               },
             ]}
@@ -293,7 +313,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               )}
               <TextInput
                 ref={quickInputRef}
-                autoFocus
+                editable={!anyPickerOpen}
                 value={quickTitle}
                 onChangeText={setQuickTitle}
                 placeholder={

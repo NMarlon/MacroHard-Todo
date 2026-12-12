@@ -482,7 +482,7 @@ export default function TaskDetailScreen() {
     <View style={[styles.container, { backgroundColor: palette.bg }]}>
       <KeyboardAvoidingView
         style={styles.container}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
       >
       {/* 顶部返回 */}
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
@@ -1153,10 +1153,7 @@ export default function TaskDetailScreen() {
           },
         ]}
       >
-        <KeyboardAvoidingView
-          style={styles.tagSheetBody}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
+        <View style={styles.tagSheetBody}>
         <View style={[styles.tagSheetHandle, { backgroundColor: palette.border }]} />
         <View style={styles.tagSheetHeader}>
           {taskTags.length > 0 ? (
@@ -1276,7 +1273,7 @@ export default function TaskDetailScreen() {
             );
           })}
         </ScrollView>
-        </KeyboardAvoidingView>
+        </View>
       </BottomSheetOverlay>
       <NotesSheetModal
         visible={notesSheetOpen}

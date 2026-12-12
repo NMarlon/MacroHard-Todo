@@ -339,8 +339,10 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
         overshootLeft={false}
         overshootRight={false}
         friction={2}
-        leftThreshold={40}
-        rightThreshold={40}
+        dragOffsetFromLeft={28}
+        dragOffsetFromRight={-28}
+        leftThreshold={52}
+        rightThreshold={52}
         renderLeftActions={renderLeftActions}
         renderRightActions={renderRightActions}
       >

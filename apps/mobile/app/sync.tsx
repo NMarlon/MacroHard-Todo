@@ -256,7 +256,7 @@ export default function SyncScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: palette.bgGrouped }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
     >
       <View
         style={[

@@ -9,7 +9,6 @@ import {
   Alert,
   Animated,
   Easing,
-  FlatList,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
@@ -22,6 +21,7 @@ import {
   type ImageSourcePropType,
   type ListRenderItemInfo,
 } from "react-native";
+import { FlatList } from "react-native-gesture-handler";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -91,7 +91,7 @@ import { PRESET_BACKGROUNDS } from "../../src/theme/backgrounds";
 import { usePalette } from "../../src/theme/colors";
 
 /** 超过该阈值时切换为逐行虚拟化渲染，避免大列表全量挂载拖慢帧率 */
-const DRAG_REORDER_LIMIT = 40;
+const DRAG_REORDER_LIMIT = 24;
 
 const SMART_TITLE_KEYS: Record<SmartViewId, MessageKey> = {
   myday: "view.myday",
@@ -912,7 +912,7 @@ export default function TaskListScreen() {
     <View style={{ flex: 1 }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
       >
       {/* 顶部导航 */}
       {!isCalendar ? (
@@ -1201,7 +1201,7 @@ export default function TaskListScreen() {
           maxToRenderPerBatch={12}
           windowSize={7}
           updateCellsBatchingPeriod={30}
-          removeClippedSubviews={Platform.OS === "android" && !isDraggingTask}
+          removeClippedSubviews={false}
           refreshControl={
             <RefreshControl
               refreshing={sync.running}

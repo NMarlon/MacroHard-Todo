@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   Alert,
-  FlatList,
   Platform,
   Pressable,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
   View,
   type ListRenderItemInfo,
 } from "react-native";
+import { FlatList } from "react-native-gesture-handler";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeft, Search, X } from "lucide-react-native";

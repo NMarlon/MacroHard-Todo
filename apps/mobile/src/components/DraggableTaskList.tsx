@@ -291,7 +291,10 @@ const DraggableTaskRow = memo(function DraggableTaskRow({
   const pan = useMemo(
     () =>
       Gesture.Pan()
-        .activateAfterLongPress(240)
+        .activateAfterLongPress(380)
+        .maxPointers(1)
+        .failOffsetX([-10, 10])
+        .failOffsetY([-10, 10])
         .onStart(() => {
           activeIdx.value = index;
           hoverIdx.value = index;

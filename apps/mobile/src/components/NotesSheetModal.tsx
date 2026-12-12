@@ -83,7 +83,7 @@ export function NotesSheetModal({
     >
       <KeyboardAvoidingView
         style={[styles.container, { backgroundColor: palette.card }]}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
       >
         {/* 顶部栏：左「编辑」· 中「备注 + 任务标题」· 右「完成」 */}
         <View
