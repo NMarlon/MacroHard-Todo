@@ -134,21 +134,32 @@ export function SchedulePickerSheet({
   };
 
   const handleSelectDay = (iso: string) => {
+    setEditingTime(null);
     if (mode === "date") {
       updateDraft({ dueDate: iso });
       return;
     }
+    // Outlook / Apple 日历显式字段规则：点哪行改哪行，绝不自动在开始/结束之间来回跳焦点
     if (activeField === "start") {
       updateDraft({ startDate: iso }, "start");
-      setActiveField("end");
+    } else if (draft.startDate && iso < draft.startDate) {
+      updateDraft({ startDate: iso, dueDate: iso }, "end");
     } else {
-      if (draft.startDate && iso < draft.startDate) {
-        updateDraft({ startDate: iso, dueDate: draft.startDate }, "start");
-      } else {
-        updateDraft({ dueDate: iso }, "end");
-      }
-      setActiveField("start");
+      updateDraft({ dueDate: iso }, "end");
     }
+  };
+
+  const focusDateField = (field: "start" | "end") => {
+    setActiveField(field);
+    setEditingTime(null);
+    setYearMonthOpen(false);
+    const targetIso =
+      field === "start"
+        ? (draft.startDate ?? today)
+        : (draft.dueDate ?? draft.startDate ?? today);
+    const d = isoToDate(targetIso);
+    setCursorYear(d.getFullYear());
+    setCursorMonth(d.getMonth());
   };
 
   const timeBeingEdited =
@@ -173,10 +184,16 @@ export function SchedulePickerSheet({
 
   const jumpToToday = () => {
     const d = isoToDate(today);
+    const alreadyInTodayMonth =
+      cursorYear === d.getFullYear() &&
+      cursorMonth === d.getMonth() &&
+      !yearMonthOpen;
     setCursorYear(d.getFullYear());
     setCursorMonth(d.getMonth());
     setYearMonthOpen(false);
-    handleSelectDay(today);
+    if (alreadyInTodayMonth) {
+      handleSelectDay(today);
+    }
   };
 
   return (
@@ -315,10 +332,16 @@ export function SchedulePickerSheet({
                   const lunar = isZh ? getLunarDayLabel(isoToDate(cell.iso)) : "";
                   const jumpToToday = () => {
     const d = isoToDate(today);
+    const alreadyInTodayMonth =
+      cursorYear === d.getFullYear() &&
+      cursorMonth === d.getMonth() &&
+      !yearMonthOpen;
     setCursorYear(d.getFullYear());
     setCursorMonth(d.getMonth());
     setYearMonthOpen(false);
-    handleSelectDay(today);
+    if (alreadyInTodayMonth) {
+      handleSelectDay(today);
+    }
   };
 
   return (
@@ -410,11 +433,16 @@ export function SchedulePickerSheet({
                       backgroundColor: palette.dark ? "#1c3144" : "#f0f6fc",
                     },
                 ]}
-                onPress={() => {
-                  setActiveField("start");
-                  setEditingTime(null);
-                }}
+                onPress={() => focusDateField("start")}
               >
+                {activeField === "start" && !editingTime ? (
+                  <View
+                    style={[
+                      styles.activeBar,
+                      { backgroundColor: palette.accent },
+                    ]}
+                  />
+                ) : null}
                 <Text
                   style={[
                     styles.rowLabel,
@@ -423,13 +451,25 @@ export function SchedulePickerSheet({
                         activeField === "start" && !editingTime
                           ? palette.accent
                           : palette.textSecondary,
+                      fontWeight:
+                        activeField === "start" && !editingTime ? "600" : "400",
                     },
                   ]}
                 >
                   {t("schedule.start")}
                 </Text>
                 <View style={styles.rowRightGroup}>
-                  <Text style={[styles.rowVal, { color: palette.text }]}>
+                  <Text
+                    style={[
+                      styles.rowVal,
+                      {
+                        color:
+                          activeField === "start" && !editingTime
+                            ? palette.accent
+                            : palette.text,
+                      },
+                    ]}
+                  >
                     {draft.startDate ?? today}
                   </Text>
                   {!allDay ? (
@@ -477,11 +517,16 @@ export function SchedulePickerSheet({
                       backgroundColor: palette.dark ? "#1c3144" : "#f0f6fc",
                     },
                 ]}
-                onPress={() => {
-                  setActiveField("end");
-                  setEditingTime(null);
-                }}
+                onPress={() => focusDateField("end")}
               >
+                {activeField === "end" && !editingTime ? (
+                  <View
+                    style={[
+                      styles.activeBar,
+                      { backgroundColor: palette.accent },
+                    ]}
+                  />
+                ) : null}
                 <Text
                   style={[
                     styles.rowLabel,
@@ -490,13 +535,25 @@ export function SchedulePickerSheet({
                         activeField === "end" && !editingTime
                           ? palette.accent
                           : palette.textSecondary,
+                      fontWeight:
+                        activeField === "end" && !editingTime ? "600" : "400",
                     },
                   ]}
                 >
                   {t("schedule.end")}
                 </Text>
                 <View style={styles.rowRightGroup}>
-                  <Text style={[styles.rowVal, { color: palette.text }]}>
+                  <Text
+                    style={[
+                      styles.rowVal,
+                      {
+                        color:
+                          activeField === "end" && !editingTime
+                            ? palette.accent
+                            : palette.text,
+                      },
+                    ]}
+                  >
                     {draft.dueDate ?? draft.startDate ?? today}
                   </Text>
                   {!allDay ? (
@@ -724,12 +781,22 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   row: {
+    position: "relative",
     height: 50,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 18,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  activeBar: {
+    position: "absolute",
+    left: 0,
+    top: 8,
+    bottom: 8,
+    width: 3,
+    borderTopRightRadius: 2,
+    borderBottomRightRadius: 2,
   },
   rowIconLabel: {
     flexDirection: "row",
