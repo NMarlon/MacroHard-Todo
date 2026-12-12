@@ -139,13 +139,34 @@ export function SchedulePickerSheet({
       updateDraft({ dueDate: iso });
       return;
     }
-    // Outlook / Apple 日历显式字段规则：点哪行改哪行，绝不自动在开始/结束之间来回跳焦点
     if (activeField === "start") {
-      updateDraft({ startDate: iso }, "start");
+      // 第一下：直接定新开始日期为单日（不平移旧跨度），焦点切到结束等待第二下
+      setDraft((prev) =>
+        normalizeTaskSchedule(
+          { ...prev, startDate: iso, dueDate: iso },
+          undefined,
+          { kind },
+        ),
+      );
+      setActiveField("end");
     } else if (draft.startDate && iso < draft.startDate) {
-      updateDraft({ startDate: iso, dueDate: iso }, "end");
+      // 第二下点了更早的日期：直接作为新单日起点，继续等待选结束日期
+      setDraft((prev) =>
+        normalizeTaskSchedule(
+          { ...prev, startDate: iso, dueDate: iso },
+          undefined,
+          { kind },
+        ),
+      );
     } else {
-      updateDraft({ dueDate: iso }, "end");
+      // 第二下：定结束日期，形成 start..end 区间，焦点回开始方便下次重选
+      setDraft((prev) =>
+        normalizeTaskSchedule({ ...prev, dueDate: iso }, undefined, {
+          edited: "end",
+          kind,
+        }),
+      );
+      setActiveField("start");
     }
   };
 
