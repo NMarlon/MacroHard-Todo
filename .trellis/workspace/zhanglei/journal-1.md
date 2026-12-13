@@ -960,3 +960,80 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 
 - 桌面 ↔ 移动端 WebDAV 双向同步联调与 iOS 冒烟验证
 - 准备 `v0.3.0` 发版收口（`npm run bump 0.3.0`、`cargo check`、`CHANGELOG.md`、`npm run check:release` 与 `npm run verify -- --coverage`）
+
+
+## Session 33: 移动端空态插画、Issue #24 修复、日程两步选区间与双端 Fluent 2 完成音效/分级震动
+
+**Date**: 2026-12-13
+**Task**: 移动端空态规范化 + GitHub #24 Android 键盘与滑动修复 + 日程两步日期选择 + Fluent 2 完成音效与分级触觉反馈
+**Branch**: `master`
+
+### Summary
+
+补齐移动端微软 Fluent 2 两级空态矢量插画，彻底修复 GitHub Issue #24 反馈的 Android 15+ 键盘遮挡与列表斜滑误触问题，重构日程日期选取为直观的无平移两步区间选法，并完成双端高保真钢片琴完成音效（桌面 Web Audio + 移动端 `expo-audio`）与移动端分级触觉震动。
+
+### Main Changes
+
+- 移动端空态规范（[EmptyStateView.tsx](apps/mobile/src/components/EmptyStateView.tsx)）：新增 7 套 Fluent 2 扁平双色漂浮 Spot 矢量插画（去圆形底盘），覆盖所有空列表页（彩底/壁纸套半透明磨砂卡）与日历局部日程区（月视图 50dp 紧凑 / 周视图 66dp 居中）
+- GitHub Issue #24 全量修复：全端 `KeyboardAvoidingView` 统一 `behavior="padding"` 兼容 Android 15+ Edge-to-Edge；`QuickAddBar` 打开选择器前主动 `blur()` + `Keyboard.dismiss()` 并锁定 `editable` 杜绝国产输入法置顶遮挡；`SwipeableTaskCard` 提高横向激活门槛至 `28px` / `52px`，切换 RNGH `FlatList`、关闭 Android `removeClippedSubviews`、上调 `DraggableTaskList` 长按门槛至 `380ms` + `failOffsetX/Y`
+- 日程日期选择体验（`SchedulePickerSheet`）：去除首次点击自动平移旧跨度的反直觉行为，改为纯粹两步选法（第一下定单日起点、第二下定结束形成区间，更早日期自动重设起点），并加装 3px Fluent 蓝条明确指示当前编辑行
+- 双端完成音效与分级震动（归档任务 `12-13-sound-and-haptics`）：`packages/core` 扩展 `playStepCompletionSound`、`onFeedback` 与 `Settings.hapticsEnabled`；桌面 `sound.ts` 升级为钢片琴物理建模主任务/子步骤双音并支持连点叠加；`scripts/generate-sounds.mjs` 离线生成同配方 `complete.wav` / `step-complete.wav`，移动端接入 `expo-audio`（尊重静音键 + `mixWithOthers` + 旧包优雅降级）与 `Success`/`Selection`/`Light` 分级 `Haptics`，双端设置页补齐开启试听与独立震动开关
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ced4bf2` | feat(mobile): add Fluent 2 SVG spot empty states for calendar and task lists |
+| `f565e77` | style(mobile): remove circular backdrop bubble behind empty-state spot illustrations |
+| `5e85437` | fix(mobile): resolve Android IME overlap and swipe-vs-scroll gesture conflicts (#24) |
+| `605ceb8` | fix(mobile): use explicit Start/End row focus without ping-pong jumping in SchedulePickerSheet |
+| `d2d2f80` | fix(mobile): make event date picking pure two-tap range without auto-shifting old span |
+| `927aed4` | feat: add Fluent 2 completion chimes and mobile tiered haptic feedback |
+
+### Testing
+
+- [OK] `npm run verify -- --coverage` 全量通过（exit 0）：release consistency、4 个 TypeScript 检查、Vitest 42 文件 405 测试（行覆盖率 87.7%）、desktop & agent-bridge build、Rust check & 23 单测
+- [OK] 重新 `expo prebuild` + Gradle 编译带 `expo-audio` 的新版 Android 调试包并实装 MuMu 验证（含设置页开关、空态插画、#24 斜滑防误触、两步日程选区）；同步拉起 Tauri 桌面端联测音效
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 桌面 ↔ 移动端 WebDAV 双向同步联调与 iOS 冒烟验证
+- 推进 `v0.3.0` 发版流程（`npm run bump 0.3.0`、`cargo check`、`CHANGELOG.md`、`npm run check:release -- --tag v0.3.0`、归档 `12-07-v030-milestone` 并打 tag）
+
+
+## Session 34: 补齐 Codex 的 Trellis 项目配置
+<!-- trellis-session: v=2 fp=5b40e848157e7965 -->
+
+**Date**: 2026-12-13
+**Task**: 补齐 Codex 的 Trellis 项目配置
+**Branch**: `master`
+
+### Summary
+
+新增 12 个技能、3 个子代理和 Hooks，保留 Claude Code 与 Antigravity 平台配置。
+
+### Main Changes
+
+- 合并 Codex 模板清单，保留原有项目规范。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fb11661` | chore(trellis): add Codex skills, agents and hooks alongside existing platforms |
+
+### Testing
+
+- [OK] 三平台识别、54 个模板校验值、TOML 与 JSON 解析、Python 脚本编译、任务上下文校验通过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 在 Codex /hooks 中核对授权并验证新会话自动注入。
