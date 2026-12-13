@@ -556,6 +556,8 @@ export interface Settings {
   moveStarredToTop: boolean;
   /** 完成任务时播放提示音 */
   playCompletionSound: boolean;
+  /** 移动端交互分级触觉震动反馈（仅本地保存） */
+  hapticsEnabled: boolean;
   /** 删除任务/列表/空分组前弹窗确认 */
   confirmBeforeDelete: boolean;
   /** 一周的开始：系统默认 或 0 = 周日 … 6 = 周六 */
@@ -700,6 +702,7 @@ export const DEFAULT_SETTINGS: Settings = {
   addTasksOnTop: true,
   moveStarredToTop: true,
   playCompletionSound: true,
+  hapticsEnabled: true,
   confirmBeforeDelete: true,
   weekStartsOn: 1,
   smartListVisibility: {

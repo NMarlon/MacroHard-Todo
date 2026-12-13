@@ -1,5 +1,4 @@
 import * as FileSystem from "expo-file-system/legacy";
-import * as Haptics from "expo-haptics";
 import * as SecureStore from "expo-secure-store";
 import * as Sharing from "expo-sharing";
 import { NativeModules, Platform } from "react-native";
@@ -16,6 +15,11 @@ import {
 } from "@macrohard-todo/core";
 import { mobileCryptoDecrypt, mobileCryptoEncrypt } from "./mobileCrypto";
 import { scheduleNotificationSync } from "../notifications/scheduler";
+import {
+  playMobileCompletionSound,
+  playMobileStepSound,
+  triggerMobileFeedback,
+} from "../utils/feedback";
 import {
   mobileWebdavDownload,
   mobileWebdavDownloadBinary,
@@ -305,11 +309,9 @@ export const mobileAdapter: PlatformAdapter = {
     await FileSystem.writeAsStringAsync(KV_PATH, JSON.stringify(kv));
   },
 
-  playCompletionSound: () => {
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
-      () => {},
-    );
-  },
+  playCompletionSound: () => playMobileCompletionSound(),
+  playStepCompletionSound: () => playMobileStepSound(),
+  onFeedback: (event, settings) => triggerMobileFeedback(event, settings),
 
   onDbSaved: async (db) => {
     scheduleNotificationSync(db);

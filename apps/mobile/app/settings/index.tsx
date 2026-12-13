@@ -71,6 +71,10 @@ import { useAvatar } from "../../src/hooks/useAvatar";
 import { APP_LOGO } from "../../src/theme/backgrounds";
 import { usePalette } from "../../src/theme/colors";
 import {
+  playMobileCompletionSound,
+  previewMobileHaptic,
+} from "../../src/utils/feedback";
+import {
   checkForMobileUpdate,
   showMobileUpdateAlert,
 } from "../../src/utils/updater";
@@ -447,7 +451,18 @@ export default function SettingsScreen() {
           <SwitchRow
             label={t("settings.playCompletionSound")}
             value={settings.playCompletionSound}
-            onValueChange={(v) => updateSettings({ playCompletionSound: v })}
+            onValueChange={(v) => {
+              updateSettings({ playCompletionSound: v });
+              if (v) playMobileCompletionSound();
+            }}
+          />
+          <SwitchRow
+            label={t("settings.haptics")}
+            value={settings.hapticsEnabled ?? true}
+            onValueChange={(v) => {
+              updateSettings({ hapticsEnabled: v });
+              if (v) previewMobileHaptic();
+            }}
           />
           <SwitchRow
             label={t("settings.confirmBeforeDelete")}

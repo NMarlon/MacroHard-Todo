@@ -133,7 +133,6 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   );
 
   const handleSwipeMyDay = useCallback(() => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     swipeRef.current?.close();
     onToggleMyDay(task);
   }, [onToggleMyDay, task]);

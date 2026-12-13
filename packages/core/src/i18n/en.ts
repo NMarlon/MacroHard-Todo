@@ -340,6 +340,7 @@ export const en: MessageDictionary = {
   "settings.addTasksOnTop": "Add new tasks on top",
   "settings.moveStarredToTop": "Move starred tasks to top",
   "settings.playCompletionSound": "Play completion sound",
+  "settings.haptics": "Haptic feedback",
   "settings.confirmBeforeDelete": "Confirm before deleting",
   "settings.showDueTodayInMyDay": "Auto-add tasks due today to My Day",
   "settings.showOverdueInMyDay": "Auto-add overdue tasks to My Day",

@@ -218,6 +218,10 @@ export function normalizeDb(raw: Partial<DB>): DB {
       typeof raw.settings?.sidebarCollapsed === "boolean"
         ? raw.settings.sidebarCollapsed
         : DEFAULT_SETTINGS.sidebarCollapsed,
+    hapticsEnabled:
+      typeof raw.settings?.hapticsEnabled === "boolean"
+        ? raw.settings.hapticsEnabled
+        : DEFAULT_SETTINGS.hapticsEnabled,
     smartListVisibility: {
       ...DEFAULT_SETTINGS.smartListVisibility,
       ...(raw.settings?.smartListVisibility ?? {}),
@@ -850,6 +854,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
               ...(nextTask ? [nextTask] : []),
             ],
           }));
+          adapter.onFeedback?.("task-complete", db.settings);
           if (db.settings.playCompletionSound) {
             adapter.playCompletionSound?.();
           }
@@ -867,6 +872,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
                 : t,
             ),
           }));
+          adapter.onFeedback?.("task-uncomplete", db.settings);
         }
       },
 
@@ -969,10 +975,13 @@ export function createTodoStore(adapter: PlatformAdapter) {
       },
 
       toggleImportance: (id) => {
+        const beforeDb = get().db;
+        const before = beforeDb.tasks.find((t) => t.id === id && !t.deletedAt);
+        if (!before || isEventTask(before)) return;
+        const nextImportance = before.importance === "high" ? "normal" : "high";
         commit((db) => {
           const target = db.tasks.find((t) => t.id === id && !t.deletedAt);
           if (!target || isEventTask(target)) return db;
-          const nextImportance = target.importance === "high" ? "normal" : "high";
           let nextOrder = target.order;
           if (nextImportance === "high" && db.settings.moveStarredToTop) {
             const siblingOrders = activeTasks(db)
@@ -997,9 +1006,17 @@ export function createTodoStore(adapter: PlatformAdapter) {
             ),
           };
         });
+        adapter.onFeedback?.(
+          nextImportance === "high" ? "task-star" : "task-unstar",
+          beforeDb.settings,
+        );
       },
 
       setMyDay: (id, date) => {
+        const beforeDb = get().db;
+        const before = beforeDb.tasks.find((t) => t.id === id && !t.deletedAt);
+        if (!before || isEventTask(before)) return;
+        const changed = (before.myDay ?? null) !== date;
         updateTaskWith(id, (t, deviceId) =>
           isEventTask(t)
             ? t
@@ -1009,6 +1026,12 @@ export function createTodoStore(adapter: PlatformAdapter) {
                 ...touch(deviceId),
               },
         );
+        if (changed) {
+          adapter.onFeedback?.(
+            date ? "task-myday-add" : "task-myday-remove",
+            beforeDb.settings,
+          );
+        }
       },
 
       addStep: (taskId, title) => {
@@ -1037,15 +1060,27 @@ export function createTodoStore(adapter: PlatformAdapter) {
       },
 
       toggleStep: (taskId, stepId) => {
+        const beforeDb = get().db;
+        const task = beforeDb.tasks.find((t) => t.id === taskId && !t.deletedAt);
+        const step = task?.steps.find((s) => s.id === stepId && !s.deletedAt);
+        if (!task || !step) return;
+        const completing = !step.completed;
         updateTaskWith(taskId, (t, deviceId) => ({
           ...t,
           steps: t.steps.map((s) =>
             s.id === stepId
-              ? { ...s, completed: !s.completed, ...touch(deviceId) }
+              ? { ...s, completed: completing, ...touch(deviceId) }
               : s,
           ),
           ...touch(deviceId),
         }));
+        adapter.onFeedback?.(
+          completing ? "step-complete" : "step-uncomplete",
+          beforeDb.settings,
+        );
+        if (completing && beforeDb.settings.playCompletionSound) {
+          adapter.playStepCompletionSound?.();
+        }
       },
 
       deleteStep: (taskId, stepId) => {

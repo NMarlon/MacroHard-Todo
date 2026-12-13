@@ -31,6 +31,7 @@ import {
   checkForDesktopUpdate,
   type DesktopUpdateCheckResult,
 } from "../../utils/updater";
+import { playCompletionChime } from "../../utils/sound";
 import {
   AllIcon,
   BackIcon,
@@ -655,9 +656,10 @@ export function SettingsPage() {
                 <SettingToggleRow
                   label={t("settings.playCompletionSound")}
                   checked={settings.playCompletionSound}
-                  onChange={(checked) =>
-                    updateSettings({ playCompletionSound: checked })
-                  }
+                  onChange={(checked) => {
+                    updateSettings({ playCompletionSound: checked });
+                    if (checked) playCompletionChime();
+                  }}
                 />
                 <SettingToggleRow
                   label={t("settings.confirmBeforeDelete")}

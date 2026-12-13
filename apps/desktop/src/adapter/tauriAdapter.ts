@@ -1,6 +1,6 @@
 import type { PlatformAdapter } from "@macrohard-todo/core";
 import { api } from "./api";
-import { playCompletionChime } from "../utils/sound";
+import { playCompletionChime, playStepCompletionChime } from "../utils/sound";
 
 export const tauriAdapter: PlatformAdapter = {
   loadDb: () => api.loadDb(),
@@ -41,4 +41,5 @@ export const tauriAdapter: PlatformAdapter = {
     typeof localStorage !== "undefined" ? localStorage.getItem(key) : null,
 
   playCompletionSound: () => playCompletionChime(),
+  playStepCompletionSound: () => playStepCompletionChime(),
 };

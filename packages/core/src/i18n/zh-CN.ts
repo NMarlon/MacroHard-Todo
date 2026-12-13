@@ -338,6 +338,7 @@ export const zhCN = {
   "settings.addTasksOnTop": "在顶部添加新任务",
   "settings.moveStarredToTop": "将加星标的任务移至顶部",
   "settings.playCompletionSound": "播放完成提示音",
+  "settings.haptics": "触觉震动反馈",
   "settings.confirmBeforeDelete": "删除前确认",
   "settings.showDueTodayInMyDay": "今天到期自动显示在「我的一天」",
   "settings.showOverdueInMyDay": "逾期任务自动显示在「我的一天」",

@@ -56,6 +56,15 @@ const config: ExpoConfig = {
     ],
     "expo-document-picker",
     "expo-background-task",
+    [
+      "expo-audio",
+      {
+        microphonePermission: false,
+        recordAudioAndroid: false,
+        enableBackgroundPlayback: false,
+        enableBackgroundRecording: false,
+      },
+    ],
     "./plugins/withAndroidProguardRules",
     "./plugins/withAndroidTodoWidget",
     "./plugins/withAndroidCmakeVersion",

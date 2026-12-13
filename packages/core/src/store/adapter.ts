@@ -1,4 +1,15 @@
-import type { Attachment, DB } from "../domain/model";
+import type { Attachment, DB, Settings } from "../domain/model";
+
+/** 统一的用户交互反馈事件（供各平台触发分级触觉震动或扩展动效） */
+export type FeedbackEvent =
+  | "task-complete"
+  | "task-uncomplete"
+  | "step-complete"
+  | "step-uncomplete"
+  | "task-star"
+  | "task-unstar"
+  | "task-myday-add"
+  | "task-myday-remove";
 
 export interface LoadResult {
   db: DB | null;
@@ -76,8 +87,14 @@ export interface PlatformAdapter extends SyncTransport {
   /** 可选同步读取初始设备 ID，避免首帧渲染生成临时 ID */
   kvGetSync?(key: string): string | null;
 
-  /** 完成任务反馈（桌面播放 WebAudio 提示音，移动端可触发触觉反馈/音效） */
+  /** 完成主任务提示音（仅在 settings.playCompletionSound 开启且未完成→已完成时触发） */
   playCompletionSound?(): void;
+
+  /** 完成子步骤轻提示音（仅在 settings.playCompletionSound 开启且未完成→已完成时触发） */
+  playStepCompletionSound?(): void;
+
+  /** 交互反馈钩子（与提示音解耦，移动端用于分级 Haptics 触觉反馈） */
+  onFeedback?(event: FeedbackEvent, settings: Settings): void;
 
   /** DB 落盘后的扩展钩子（例如移动端刷新桌面小组件快照与本地通知调度） */
   onDbSaved?(db: DB): Promise<void> | void;
