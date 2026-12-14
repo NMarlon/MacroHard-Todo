@@ -7918,6 +7918,13 @@ html[data-window="widget"] #root {
   flex-shrink: 0;
 }
 
+.cal-agenda-progress-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+}
+
 .cal-agenda-star {
   color: var(--accent);
   flex-shrink: 0;

@@ -9,6 +9,7 @@ import {
   Bell,
   Calendar,
   Check,
+  Clock,
   FileText,
   FolderInput,
   Paperclip,
@@ -277,9 +278,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
       node: (
         <View style={styles.metaChip}>
           <Calendar size={12} color={dueColor} />
-          <Text style={[styles.metaText, { color: dueColor }]}>
-            {spanProgress ? `${dueText} · ${spanProgress}` : dueText}
-          </Text>
+          <Text style={[styles.metaText, { color: dueColor }]}>{dueText}</Text>
           {task.recurrence ? <Repeat size={11.5} color={dueColor} /> : null}
         </View>
       ),
@@ -288,6 +287,20 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     metaItems.push({
       key: "repeat",
       node: <Repeat size={12} color={palette.textSecondary} />,
+    });
+  }
+
+  if (spanProgress) {
+    metaItems.push({
+      key: "spanProgress",
+      node: (
+        <View style={styles.metaChip}>
+          <Clock size={12} color={palette.textSecondary} />
+          <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+            {spanProgress}
+          </Text>
+        </View>
+      ),
     });
   }
 

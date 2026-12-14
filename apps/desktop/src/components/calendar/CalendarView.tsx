@@ -66,6 +66,7 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClockIcon,
   FilterIcon,
   NoteIcon,
   RepeatIcon,
@@ -1533,17 +1534,14 @@ function DesktopAgendaSection({
                   {scheduleLabel ? (
                     <>
                       {listName ? <span className="cal-agenda-dot">·</span> : null}
-                      <span>
-                        {spanProgress
-                          ? `${scheduleLabel} · ${spanProgress}`
-                          : scheduleLabel}
-                      </span>
+                      <span>{scheduleLabel}</span>
                     </>
-                  ) : spanProgress ? (
-                    <>
-                      {listName ? <span className="cal-agenda-dot">·</span> : null}
+                  ) : null}
+                  {spanProgress ? (
+                    <span className="cal-agenda-progress-meta">
+                      <ClockIcon size={12} className="cal-agenda-meta-icon" />
                       <span>{spanProgress}</span>
-                    </>
+                    </span>
                   ) : null}
                   {task.recurrence ? (
                     <RepeatIcon size={12} className="cal-agenda-meta-icon" />

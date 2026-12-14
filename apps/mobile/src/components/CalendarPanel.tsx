@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Clock,
   List as ListIcon,
   ListFilter,
   Palette,
@@ -1266,9 +1267,12 @@ function AgendaCard({
             </Text>
           ) : null}
           {spanProgress ? (
-            <Text style={[styles.agendaMeta, { color: subColor }]}>
-              · {spanProgress}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 3, marginLeft: 4 }}>
+              <Clock size={11.5} color={subColor} strokeWidth={1.8} />
+              <Text style={[styles.agendaMeta, { color: subColor }]}>
+                {spanProgress}
+              </Text>
+            </View>
           ) : null}
           {listName ? (
             <Text

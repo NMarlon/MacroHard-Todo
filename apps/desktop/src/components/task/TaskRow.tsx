@@ -23,6 +23,7 @@ import {
   BellIcon,
   CalendarIcon,
   CheckIcon,
+  ClockIcon,
   NoteIcon,
   RepeatIcon,
   StarFilledIcon,
@@ -120,9 +121,7 @@ export function TaskRow({
           className={`meta ${overdue ? "overdue" : dueToday ? "due-today" : ""}`}
         >
           <CalendarIcon strokeWidth={1.6} />
-          <span>
-            {spanProgress ? `${scheduleLabel} · ${spanProgress}` : scheduleLabel}
-          </span>
+          <span>{scheduleLabel}</span>
           {task.recurrence && !isEvent ? (
             <RepeatIcon
               className="meta-repeat"
@@ -139,6 +138,17 @@ export function TaskRow({
       node: (
         <span className="meta" title={t("task.repeating")}>
           <RepeatIcon strokeWidth={1.6} />
+        </span>
+      ),
+    });
+  }
+  if (spanProgress) {
+    meta.push({
+      key: "spanProgress",
+      node: (
+        <span className="meta">
+          <ClockIcon strokeWidth={1.6} />
+          <span>{spanProgress}</span>
         </span>
       ),
     });
