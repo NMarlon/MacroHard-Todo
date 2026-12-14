@@ -8475,54 +8475,59 @@ html[data-window="widget"] #root {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 10px 12px 10px 15px;
   border-radius: 6px;
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
+  background: var(--cal-todo-bg, var(--task-card-bg));
+  border: 1px solid var(--cal-todo-border, var(--border));
+  box-shadow: inset 3px 0 0 0 var(--cal-item-accent, var(--accent));
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
 .cal-agenda-row:hover {
-  background: var(--bg-hover, rgba(0, 0, 0, 0.03));
+  background: var(--cal-todo-bg-hover, var(--hover));
+}
+
+.cal-agenda-row.is-event {
+  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-accent, #0f6cbd)) 11%, var(--task-card-bg, #ffffff));
+  border-color: transparent;
+  box-shadow: inset 3px 0 0 0 var(--cal-item-accent, var(--cal-event-accent, #0f6cbd));
+}
+
+.cal-agenda-row.is-event:hover {
+  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-accent, #0f6cbd)) 17%, var(--task-card-bg, #ffffff));
+}
+
+.cal-agenda-row.event-past {
+  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 5%, var(--task-card-bg, #ffffff));
+  border-color: transparent;
+  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 45%, transparent);
+}
+
+.cal-agenda-row.event-past:hover {
+  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 10%, var(--task-card-bg, #ffffff));
+}
+
+.cal-agenda-row.done {
+  background: var(--cal-todo-bg, var(--task-card-bg));
+  border-color: color-mix(in srgb, var(--cal-todo-border, var(--border)) 58%, transparent);
+  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 40%, transparent);
+}
+
+.cal-agenda-row.done:hover {
+  background: var(--cal-todo-bg-hover, var(--hover));
+  border-color: var(--cal-todo-border, var(--border));
+}
+
+.cal-agenda-row.overdue {
+  background: var(--cal-overdue-bg, #fde7e9);
+  border-color: transparent;
+  box-shadow: inset 3px 0 0 0 var(--cal-overdue-fg, var(--danger));
 }
 
 .cal-agenda-row.selected {
-  border-color: var(--accent);
-  background: var(--cal-selected-bg, rgba(37, 100, 207, 0.08));
-}
-
-:root[data-theme="dark"] .cal-agenda-row {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-:root[data-theme="dark"] .cal-agenda-row:hover {
-  background: rgba(255, 255, 255, 0.07);
-}
-
-:root[data-theme="dark"] .cal-agenda-row.selected {
-  border-color: var(--accent);
-  background: rgba(71, 158, 245, 0.14);
-}
-
-.cal-agenda-accent-bar {
-  width: 3px;
-  align-self: stretch;
-  min-height: 28px;
-  border-radius: 2px;
-  background: var(--cal-event-accent, #0f6cbd);
-  flex-shrink: 0;
-}
-
-:root[data-theme="dark"] .cal-agenda-accent-bar {
-  background: #479ef5;
-}
-
-.cal-agenda-group.past .cal-agenda-accent-bar,
-.cal-agenda-row.done .cal-agenda-accent-bar,
-.cal-agenda-row.event-past .cal-agenda-accent-bar {
-  opacity: 0.45;
+  outline: 1.5px solid var(--cal-event-accent, var(--accent));
+  outline-offset: -1px;
 }
 
 .cal-agenda-time-col {
@@ -8543,27 +8548,28 @@ html[data-window="widget"] #root {
   justify-content: center;
 }
 
+.cal-agenda-row.done .cal-pill-check.checked {
+  opacity: 0.65;
+}
+
 .cal-agenda-event-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-secondary);
+  color: var(--cal-item-accent, var(--cal-event-accent, #0f6cbd));
 }
 
 .cal-agenda-event-icon.past {
   color: var(--text-tertiary);
 }
 
-.cal-agenda-row.is-event .cal-agenda-time-col {
-  color: var(--cal-event-accent, #0f6cbd);
-}
-
-:root[data-theme="dark"] .cal-agenda-row.is-event .cal-agenda-time-col {
-  color: #77b7f7;
+.cal-agenda-row.done .cal-agenda-time-col,
+.cal-agenda-row.event-past .cal-agenda-time-col {
+  color: var(--text-tertiary);
 }
 
 .cal-agenda-row.overdue .cal-agenda-time-col {
-  color: var(--danger, #c42b1c);
+  color: var(--cal-overdue-fg, var(--danger));
 }
 
 .cal-agenda-body {
@@ -8586,7 +8592,7 @@ html[data-window="widget"] #root {
 .cal-agenda-row.done .cal-agenda-title,
 .cal-agenda-row.event-past .cal-agenda-title {
   text-decoration: line-through;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 
 .cal-agenda-meta {

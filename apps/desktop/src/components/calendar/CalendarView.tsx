@@ -1160,13 +1160,13 @@ function DesktopAgendaSection({
           const allDay = isTaskAllDay(task);
           const eventPast =
             isEvent && Boolean((task.dueDate ?? task.startDate) && (task.dueDate ?? task.startDate)! < today);
+          const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
           const overdue =
-            !isEvent && !task.completed && isTaskOverdueOnDate(task, today);
+            !isEvent && !tb && !task.completed && isTaskOverdueOnDate(task, today);
           const spanProgress =
             isEvent || !task.completed
               ? formatSpanProgressLabel(task, today, locale)
               : null;
-          const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
           const rawScheduleLabel = formatTaskScheduleLabel(task, locale);
           // 单日日程时间与日期已在分组标题+左侧时间列完整展示，仅跨天日程或带不同截止日的待办显示副时间标签
           const scheduleLabel = isEvent
@@ -1203,20 +1203,17 @@ function DesktopAgendaSection({
               } ${eventPast ? "event-past" : ""} ${overdue ? "overdue" : ""} ${
                 selectedTaskId === task.id ? "selected" : ""
               }`}
+              style={
+                listAccent
+                  ? ({ ["--cal-item-accent" as string]: listAccent } as CSSProperties)
+                  : undefined
+              }
               onClick={() => {
                 onSelectDate(section.date);
                 onSelectTask(task.id);
               }}
               onContextMenu={(ev) => onContextMenuTask(task, ev)}
             >
-              <span
-                className="cal-agenda-accent-bar"
-                style={
-                  listAccent ? { backgroundColor: listAccent } : undefined
-                }
-                aria-hidden="true"
-              />
-
               <div className="cal-agenda-lead">
                 {isEvent ? (
                   <span
