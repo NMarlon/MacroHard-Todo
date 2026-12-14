@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_ID,
+  buildDayTimeBlocks,
+  buildWeekSpanLanes,
   calendarMonthGrid,
   calendarWeekDays,
   createDB,
@@ -10,6 +12,7 @@ import {
   groupTasksByCalendarDate,
   headerInfo,
   normalizeDb,
+  partitionWeekCalendarTasks,
   setActiveLocale,
   smartCounts,
   taskCalendarDate,
@@ -220,5 +223,61 @@ describe("Calendar domain helpers & view integration (#9)", () => {
         "en",
       ),
     ).toBe("Dec 28, 2026 – Jan 3, 2027");
+  });
+
+  it("partitions multi-day timed events into week banner only without duplicating into hourly grid", () => {
+    const multiDayTimed = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Hangzhou Summit",
+      startDate: "2026-12-14",
+      startTime: "09:00",
+      dueDate: "2026-12-26",
+      dueTime: "18:00",
+      isAllDay: false,
+      order: 0,
+    });
+    const singleDayTimed = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Architecture Sync",
+      startDate: "2026-12-14",
+      startTime: "14:00",
+      dueDate: "2026-12-14",
+      dueTime: "15:30",
+      isAllDay: false,
+      order: 1,
+    });
+    const allDayEvent = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Release Day",
+      startDate: "2026-12-15",
+      dueDate: "2026-12-15",
+      isAllDay: true,
+      order: 2,
+    });
+
+    const { allDayOrMulti, singleDayTimed: timed } = partitionWeekCalendarTasks([
+      multiDayTimed,
+      singleDayTimed,
+      allDayEvent,
+    ]);
+
+    expect(allDayOrMulti.map((t) => t.id)).toEqual([
+      multiDayTimed.id,
+      allDayEvent.id,
+    ]);
+    expect(timed.map((t) => t.id)).toEqual([singleDayTimed.id]);
+
+    const weekDates = calendarWeekDays("2026-12-14", 1).map((c) => c.iso);
+    const lanes = buildWeekSpanLanes(allDayOrMulti, weekDates);
+    expect(lanes.some((seg) => seg.task.id === multiDayTimed.id)).toBe(true);
+
+    // Multi-day timed event must NOT flood hourly grid columns
+    expect(buildDayTimeBlocks(timed, "2026-12-15")).toEqual([]);
+    expect(buildDayTimeBlocks(timed, "2026-12-14").map((b) => b.task.id)).toEqual([
+      singleDayTimed.id,
+    ]);
   });
 });

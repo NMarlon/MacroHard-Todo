@@ -24,6 +24,7 @@ import {
   buildWeekSpanLanes,
   calendarMonthGrid,
   calendarWeekDays,
+  partitionWeekCalendarTasks,
   dateToISO,
   diffDateTimeMinutes,
   formatCalendarWeekRange,
@@ -279,13 +280,13 @@ export function CalendarView({
     [visibleTasks],
   );
 
+  const { allDayOrMulti: weekBannerTasks, singleDayTimed: weekTimedTasks } =
+    useMemo(() => partitionWeekCalendarTasks(visibleTasks), [visibleTasks]);
+
   const weekAllDayLanes = useMemo(() => {
     const weekDates = weekCells.map((c) => c.iso);
-    const allDayOrMulti = visibleTasks.filter(
-      (task) => isTaskAllDay(task) || isMultiDaySpan(task),
-    );
-    return buildWeekSpanLanes(allDayOrMulti, weekDates);
-  }, [visibleTasks, weekCells]);
+    return buildWeekSpanLanes(weekBannerTasks, weekDates);
+  }, [weekBannerTasks, weekCells]);
 
   const weekAllDayLaneCount = useMemo(
     () =>
@@ -776,7 +777,7 @@ export function CalendarView({
                 </div>
                 <div className="cal-week-time-cols">
                   {weekCells.map((cell, idx) => {
-                    const blocks = buildDayTimeBlocks(visibleTasks, cell.iso);
+                    const blocks = buildDayTimeBlocks(weekTimedTasks, cell.iso);
                     const isWeekend = weekdayEntries[idx]?.isWeekend ?? false;
                     const isToday = cell.iso === today;
                     return (

@@ -255,6 +255,30 @@ export interface CalendarTimeBlock {
   totalColumns: number;
 }
 
+/**
+ * 将周视图可见任务互斥拆分为：
+ * - `allDayOrMulti`：全天项与跨天日程（展示在顶部「全天 / 跨天」横幅区）
+ * - `singleDayTimed`：单日非全天项（展示在下方小时时间轴）
+ * 避免跨天带时间日程同时在顶部横幅和小时网格中重复渲染、铺满整周背景。
+ */
+export function partitionWeekCalendarTasks(tasks: readonly Task[]): {
+  allDayOrMulti: Task[];
+  singleDayTimed: Task[];
+} {
+  const allDayOrMulti: Task[] = [];
+  const singleDayTimed: Task[] = [];
+  for (const task of tasks) {
+    const isMultiDay =
+      isSpanTask(task) && Boolean(task.dueDate && task.dueDate > task.startDate!);
+    if (isTaskAllDay(task) || isMultiDay) {
+      allDayOrMulti.push(task);
+    } else {
+      singleDayTimed.push(task);
+    }
+  }
+  return { allDayOrMulti, singleDayTimed };
+}
+
 /** 为单日非全天任务计算小时时间块坐标与并排重叠列排布 */
 export function buildDayTimeBlocks(
   tasks: readonly Task[],
