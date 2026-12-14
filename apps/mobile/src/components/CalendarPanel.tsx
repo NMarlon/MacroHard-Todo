@@ -52,8 +52,10 @@ import {
   isTaskAllDay,
   isTaskOverdueOnDate,
   isoToDate,
+  listAccentColor,
   resolveTaskReminderTimestamps,
   resolveWeekStartsOn,
+  sanitizeTaskTimeblock,
   todayISO,
   type CalendarAgendaSection,
   type CalendarDayCell,
@@ -105,6 +107,7 @@ function resolveAgendaColors(
   task: Task,
   today: string,
   palette: MobilePalette,
+  listAccent?: string,
 ): {
   titleColor: string;
   subColor: string;
@@ -115,6 +118,7 @@ function resolveAgendaColors(
   if (isEventTask(task)) {
     const endDate = task.dueDate ?? task.startDate;
     const past = Boolean(endDate && endDate < today);
+    const barColor = listAccent ?? (palette.dark ? "#479ef5" : "#0f6cbd");
     if (palette.dark) {
       return past
         ? {
@@ -122,14 +126,14 @@ function resolveAgendaColors(
             subColor: palette.textMuted,
             bgColor: "#232c35",
             borderColor: "transparent",
-            leftBarColor: "#3a6082",
+            leftBarColor: `${barColor}88`,
           }
         : {
             titleColor: palette.text,
             subColor: palette.textSecondary,
             bgColor: "#1c3144",
             borderColor: "transparent",
-            leftBarColor: "#479ef5",
+            leftBarColor: barColor,
           };
     }
     return past
@@ -138,25 +142,27 @@ function resolveAgendaColors(
           subColor: palette.textMuted,
           bgColor: "#f0f6fc",
           borderColor: "transparent",
-          leftBarColor: "#8abce6",
+          leftBarColor: `${barColor}88`,
         }
       : {
           titleColor: palette.text,
           subColor: palette.textSecondary,
           bgColor: "#e1effa",
           borderColor: "transparent",
-          leftBarColor: "#0f6cbd",
+          leftBarColor: barColor,
         };
   }
+  const hasTb = Boolean(sanitizeTaskTimeblock(task.timeblock));
   if (task.completed) {
     return {
       titleColor: palette.textMuted,
       subColor: palette.textMuted,
       bgColor: palette.dark ? "#282726" : "#f3f2f1",
       borderColor: "transparent",
+      leftBarColor: hasTb ? (listAccent ?? palette.accent) : undefined,
     };
   }
-  if (isTaskOverdueOnDate(task, today)) {
+  if (!hasTb && isTaskOverdueOnDate(task, today)) {
     return {
       titleColor: palette.dark ? "#f1707b" : "#a4262c",
       subColor: palette.dark ? "#f1707b" : "#a4262c",
@@ -169,6 +175,7 @@ function resolveAgendaColors(
     subColor: palette.textSecondary,
     bgColor: palette.card,
     borderColor: palette.border,
+    leftBarColor: hasTb ? (listAccent ?? palette.accent) : undefined,
   };
 }
 
@@ -229,8 +236,9 @@ export function CalendarPanel({
   const [pickerYear, setPickerYear] = useState(() =>
     isoToDate(selectedDate || today).getFullYear(),
   );
-  const [showTodos, setShowTodos] = useState(false);
+  const [showTodos, setShowTodos] = useState(true);
   const [showCompleted, setShowCompleted] = useState(true);
+  const [hiddenListIds, setHiddenListIds] = useState<Set<string>>(() => new Set());
   const [filterOpen, setFilterOpen] = useState(false);
 
   const weekStartsOn = useMemo(
@@ -246,13 +254,37 @@ export function CalendarPanel({
     [weekStartsOn, t],
   );
 
+  const allLists = useMemo(() => activeLists(db), [db]);
+
   const listNameById = useMemo(() => {
     const map = new Map<string, string>();
-    for (const list of activeLists(db)) {
+    for (const list of allLists) {
       map.set(list.id, displayListName(list, locale));
     }
     return map;
-  }, [db, locale]);
+  }, [allLists, locale]);
+
+  const listColorById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const list of allLists) {
+      map.set(list.id, listAccentColor(list.theme, palette.dark));
+    }
+    return map;
+  }, [allLists, palette.dark]);
+
+  const visibleListIds = useMemo(() => {
+    if (hiddenListIds.size === 0) return undefined;
+    return allLists.filter((l) => !hiddenListIds.has(l.id)).map((l) => l.id);
+  }, [allLists, hiddenListIds]);
+
+  const toggleListFilter = useCallback((listId: string) => {
+    setHiddenListIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(listId)) next.delete(listId);
+      else next.add(listId);
+      return next;
+    });
+  }, []);
 
   const cursorDate = useMemo(() => isoToDate(cursorISO), [cursorISO]);
 
@@ -276,8 +308,9 @@ export function CalendarPanel({
       groupTasksByCalendarDate(db, {
         includeTodos: showTodos,
         includeCompleted: showCompleted,
+        listIds: visibleListIds,
       }),
-    [db, showTodos, showCompleted],
+    [db, showTodos, showCompleted, visibleListIds],
   );
 
   const selectedDayItems = useMemo(
@@ -287,12 +320,13 @@ export function CalendarPanel({
 
   const agendaData = useMemo(() => {
     const visible = activeTasks(db).filter((item) => {
+      if (hiddenListIds.size > 0 && hiddenListIds.has(item.listId)) return false;
       if (!showTodos && !isEventTask(item)) return false;
       if (!showCompleted && !isEventTask(item) && item.completed) return false;
       return true;
     });
     return buildCalendarAgendaSections(visible, today);
-  }, [db, showTodos, showCompleted, today]);
+  }, [db, hiddenListIds, showTodos, showCompleted, today]);
 
   const periodTitle = useMemo(
     () =>
@@ -544,6 +578,7 @@ export function CalendarPanel({
                       locale={locale}
                       palette={palette}
                       listNameById={listNameById}
+                      listColorById={listColorById}
                       onOpenTask={onOpenTask}
                       onLongPressTask={onLongPressTask}
                       onToggleComplete={onToggleComplete}
@@ -601,6 +636,7 @@ export function CalendarPanel({
                               locale={locale}
                               palette={palette}
                               listNameById={listNameById}
+                              listColorById={listColorById}
                               onOpenTask={onOpenTask}
                               onLongPressTask={onLongPressTask}
                               onToggleComplete={onToggleComplete}
@@ -864,6 +900,7 @@ export function CalendarPanel({
                 task={task}
                 today={today}
                 listName={listNameById.get(task.listId)}
+                listAccent={listColorById.get(task.listId)}
                 onOpen={() => onOpenTask(task)}
                 onLongPress={() => onLongPressTask(task)}
                 onToggleComplete={() => onToggleComplete(task.id)}
@@ -950,6 +987,62 @@ export function CalendarPanel({
                 thumbColor="#ffffff"
               />
             </Pressable>
+
+            <View
+              style={[
+                styles.popoverSectionHead,
+                { borderTopColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.popoverSectionLabel, { color: palette.textMuted }]}>
+                {t("calendar.filterLists")}
+              </Text>
+              <Pressable
+                hitSlop={6}
+                onPress={() =>
+                  setHiddenListIds(
+                    hiddenListIds.size === 0
+                      ? new Set(allLists.map((l) => l.id))
+                      : new Set(),
+                  )
+                }
+              >
+                <Text style={[styles.popoverAllBtn, { color: palette.accent }]}>
+                  {t("calendar.filterAllLists")}
+                </Text>
+              </Pressable>
+            </View>
+            <ScrollView style={styles.popoverListScroll} nestedScrollEnabled>
+              {allLists.map((list) => {
+                const checked = !hiddenListIds.has(list.id);
+                const swatch = listColorById.get(list.id) ?? palette.accent;
+                return (
+                  <Pressable
+                    key={list.id}
+                    style={[
+                      styles.popoverListRow,
+                      { borderBottomColor: palette.border },
+                    ]}
+                    onPress={() => toggleListFilter(list.id)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked }}
+                  >
+                    <View
+                      style={[styles.popoverSwatch, { backgroundColor: swatch }]}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.popoverListText, { color: palette.text }]}
+                    >
+                      {displayListName(list, locale)}
+                    </Text>
+                    {checked ? (
+                      <Check size={15} color={swatch} strokeWidth={2.5} />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
             {onOpenTheme ? (
               <Pressable
@@ -1175,6 +1268,7 @@ function AgendaCard({
   task,
   today,
   listName,
+  listAccent,
   onOpen,
   onLongPress,
   onToggleComplete,
@@ -1182,6 +1276,7 @@ function AgendaCard({
   task: Task;
   today: string;
   listName?: string;
+  listAccent?: string;
   onOpen: () => void;
   onLongPress: () => void;
   onToggleComplete: () => void;
@@ -1191,9 +1286,10 @@ function AgendaCard({
   const isEvent = isEventTask(task);
   const eventEnd = task.dueDate ?? task.startDate;
   const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
+  const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
   const recurringOverdue = !isEvent && isRecurringOverdueOnDate(task, today);
   const { titleColor, subColor, bgColor, borderColor, leftBarColor } =
-    resolveAgendaColors(task, today, palette);
+    resolveAgendaColors(task, today, palette, listAccent);
   const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
   const spanProgress =
     isEvent || !task.completed
@@ -1205,7 +1301,9 @@ function AgendaCard({
       : task.startTime && task.dueTime
         ? `${task.startTime}–${task.dueTime}`
         : (task.startTime ?? scheduleLabel)
-    : (task.dueTime ?? scheduleLabel);
+    : tb
+      ? `${tb.startTime}–${tb.endTime}`
+      : (task.dueTime ?? scheduleLabel);
   const reminderCount = resolveTaskReminderTimestamps(task).length;
   const attachmentCount = (task.attachments ?? []).filter(
     (a) => !a.deletedAt,
@@ -1762,6 +1860,43 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "600",
   },
+  popoverSectionHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  popoverSectionLabel: {
+    fontSize: 11.5,
+    fontWeight: "600",
+  },
+  popoverAllBtn: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  popoverListScroll: {
+    maxHeight: 190,
+  },
+  popoverListRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  popoverSwatch: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+  },
+  popoverListText: {
+    flex: 1,
+    fontSize: 13.5,
+  },
 });
 
 const MobileAgendaGroup = memo(function MobileAgendaGroup({
@@ -1771,6 +1906,7 @@ const MobileAgendaGroup = memo(function MobileAgendaGroup({
   locale,
   palette,
   listNameById,
+  listColorById,
   onOpenTask,
   onLongPressTask,
   onToggleComplete,
@@ -1781,6 +1917,7 @@ const MobileAgendaGroup = memo(function MobileAgendaGroup({
   locale: "zh-CN" | "en";
   palette: MobilePalette;
   listNameById: Map<string, string>;
+  listColorById: Map<string, string>;
   onOpenTask: (task: Task) => void;
   onLongPressTask: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
@@ -1874,6 +2011,7 @@ const MobileAgendaGroup = memo(function MobileAgendaGroup({
           task={task}
           today={today}
           listName={listNameById.get(task.listId)}
+          listAccent={listColorById.get(task.listId)}
           onOpen={() => onOpenTask(task)}
           onLongPress={() => onLongPressTask(task)}
           onToggleComplete={() => onToggleComplete(task.id)}

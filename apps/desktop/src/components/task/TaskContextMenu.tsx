@@ -5,6 +5,7 @@ import {
   activeGroups,
   activeLists,
   displayListName,
+  hasTaskTimeblock,
   isEventTask,
   shiftEventStartDate,
   type Task,
@@ -22,6 +23,7 @@ import {
   CheckSmallIcon,
   ChevronRightIcon,
   CircleIcon,
+  ClockIcon,
   CompletedIcon,
   HomeIcon,
   ListLinesIcon,
@@ -52,6 +54,7 @@ export function TaskContextMenu({
   const toggleImportance = useStore((s) => s.toggleImportance);
   const toggleComplete = useStore((s) => s.toggleComplete);
   const updateTask = useStore((s) => s.updateTask);
+  const setTaskTimeblock = useStore((s) => s.setTaskTimeblock);
   const moveTask = useStore((s) => s.moveTask);
   const deleteTask = useStore((s) => s.deleteTask);
   const confirmDelete = useStore((s) => s.confirmDelete);
@@ -280,6 +283,19 @@ export function TaskContextMenu({
             >
               <CalendarDaysIcon size={18} strokeWidth={1.4} />
               <span>{t("task.removeDueDate")}</span>
+            </button>
+          ) : null}
+
+          {hasTaskTimeblock(task) ? (
+            <button
+              role="menuitem"
+              onClick={() => {
+                setTaskTimeblock(task.id, null);
+                onClose();
+              }}
+            >
+              <ClockIcon size={18} strokeWidth={1.4} />
+              <span>{t("calendar.timeblockClear")}</span>
             </button>
           ) : null}
 

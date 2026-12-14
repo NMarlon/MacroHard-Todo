@@ -265,4 +265,49 @@ describe("completion sound and tiered feedback adapter contract", () => {
     expect(afterUpdate.completed).toBe(false);
     expect(afterUpdate.completedAt).toBeUndefined();
   });
+
+  it("supports setTaskTimeblock on todos, ignores events, and clears timeblock on duplicateTask", async () => {
+    const db = createDB("dev_tb");
+    const todo = createTask(db.deviceId, {
+      listId: DEFAULT_LIST_ID,
+      title: "Draft RFC",
+      dueDate: "2026-12-20",
+      order: 0,
+    });
+    const ev = createTask(db.deviceId, {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Weekly Sync",
+      startDate: "2026-12-16",
+      dueDate: "2026-12-16",
+      order: 1,
+    });
+    db.tasks.push(todo, ev);
+
+    const { adapter } = createFeedbackTestAdapter(db);
+    const store = createTodoStore(adapter);
+    await store.getState().init();
+
+    const tb = { date: "2026-12-16", startTime: "10:00", endTime: "11:00" };
+    store.getState().setTaskTimeblock(todo.id, tb);
+    store.getState().setTaskTimeblock(ev.id, tb);
+
+    const updatedTodo = store.getState().db.tasks.find((t) => t.id === todo.id)!;
+    const updatedEv = store.getState().db.tasks.find((t) => t.id === ev.id)!;
+    expect(updatedTodo.timeblock).toEqual(tb);
+    expect(updatedTodo.dueDate).toBe("2026-12-20");
+    expect(updatedEv.timeblock).toBeUndefined();
+
+    // Duplicate clears timeblock so copy does not collide on timeline
+    store.getState().duplicateTask(todo.id);
+    const copies = store.getState().db.tasks.filter((t) => t.title === "Draft RFC" && t.id !== todo.id);
+    expect(copies).toHaveLength(1);
+    expect(copies[0].timeblock).toBeUndefined();
+
+    // Clear timeblock preserves todo and dueDate
+    store.getState().setTaskTimeblock(todo.id, null);
+    const cleared = store.getState().db.tasks.find((t) => t.id === todo.id)!;
+    expect(cleared.timeblock).toBeUndefined();
+    expect(cleared.dueDate).toBe("2026-12-20");
+  });
 });

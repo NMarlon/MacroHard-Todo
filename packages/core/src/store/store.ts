@@ -39,6 +39,7 @@ import {
   type Task,
   type TaskKind,
   type TaskReminder,
+  type TaskTimeblock,
 } from "../domain/model";
 import { buildNextTask, nextDateForTask } from "../domain/recurrence";
 import {
@@ -48,6 +49,7 @@ import {
   normalizeTaskSchedule,
   resolveTaskKind,
   sanitizeTaskReminders,
+  sanitizeTaskTimeblock,
 } from "../domain/schedule";
 import { mergeDB } from "../sync/merge";
 import { doSyncWith, resolveDataUrl, type SyncConfig } from "../sync/syncClient";
@@ -147,6 +149,7 @@ export interface StoreState {
   duplicateTask: (id: string) => void;
   toggleImportance: (id: string) => void;
   setMyDay: (id: string, date: string | null) => void;
+  setTaskTimeblock: (id: string, timeblock: TaskTimeblock | null) => void;
 
   addStep: (taskId: string, title: string) => void;
   updateStep: (taskId: string, stepId: string, patch: Partial<Step>) => void;
@@ -248,6 +251,7 @@ export function normalizeDb(raw: Partial<DB>): DB {
                 ? t.startTime
                 : undefined,
             isAllDay: typeof t.isAllDay === "boolean" ? t.isAllDay : undefined,
+            timeblock: isEvent ? undefined : sanitizeTaskTimeblock(t.timeblock),
             reminders: sanitizeTaskReminders(t.reminders),
             recurrence: isEvent ? undefined : t.recurrence,
             steps: Array.isArray(t.steps) ? t.steps : [],
@@ -802,12 +806,27 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
       updateTask: (id, patch) => {
         updateTaskWith(id, (t, deviceId) => {
-          // 类型创建后不可变：调度形态始终由任务现有 kind 决定；日程永不标记完成
+          // 类型创建后不可变：调度形态始终由任务现有 kind 决定；日程永不标记完成且不带时间块
           const kind: TaskKind = isEventTask(t) ? "event" : "todo";
           const merged =
             kind === "event"
-              ? { ...t, ...patch, kind, completed: false, completedAt: undefined }
-              : { ...t, ...patch, kind };
+              ? {
+                  ...t,
+                  ...patch,
+                  kind,
+                  completed: false,
+                  completedAt: undefined,
+                  timeblock: undefined,
+                }
+              : {
+                  ...t,
+                  ...patch,
+                  kind,
+                  timeblock:
+                    "timeblock" in patch
+                      ? sanitizeTaskTimeblock(patch.timeblock)
+                      : sanitizeTaskTimeblock(t.timeblock),
+                };
           const touchesSchedule = (
             [
               "startDate",
@@ -960,6 +979,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
           updatedAt: now,
           updatedBy: db.deviceId,
           myDay: null,
+          timeblock: undefined,
           steps: src.steps
             .filter((s) => !s.deletedAt)
             .map((s, i) => ({
@@ -1038,6 +1058,20 @@ export function createTodoStore(adapter: PlatformAdapter) {
             beforeDb.settings,
           );
         }
+      },
+
+      setTaskTimeblock: (id, timeblock) => {
+        updateTaskWith(id, (t, deviceId) =>
+          isEventTask(t)
+            ? t
+            : {
+                ...t,
+                timeblock: timeblock
+                  ? sanitizeTaskTimeblock(timeblock)
+                  : undefined,
+                ...touch(deviceId),
+              },
+        );
       },
 
       addStep: (taskId, title) => {

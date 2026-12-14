@@ -4,6 +4,7 @@ import {
   addMinutesToDateTime,
   buildDayTimeBlocks,
   buildNextTask,
+  buildTaskTimeblock,
   buildWeekSpanLanes,
   clearTaskDueDate,
   clearTaskSchedule,
@@ -18,6 +19,7 @@ import {
   getSpanDayProgress,
   getTaskScheduleMode,
   groupTasksByCalendarDate,
+  hasTaskTimeblock,
   isTaskActiveOnDate,
   isTaskAllDay,
   isTaskInMyDay,
@@ -29,10 +31,13 @@ import {
   normalizeTaskSchedule,
   plannedBucketKey,
   primaryReminderAt,
+  resizeTaskTimeblock,
   resolveTaskReminderTimestamps,
+  sanitizeTaskTimeblock,
   selectPendingReminders,
   shiftEventStartDate,
   switchScheduleMode,
+  timeblockDurationMinutes,
   toRRule,
   toggleScheduleAllDay,
   type Task,
@@ -701,5 +706,58 @@ describe("recurring overdue marker", () => {
       startDate: "2026-12-14",
       dueDate: "2026-12-14",
     });
+  });
+
+  it("sanitizes, snaps, and resizes todo timeblocks within 24h bounds", () => {
+    expect(
+      sanitizeTaskTimeblock({
+        date: "2026-12-16",
+        startTime: "14:00",
+        endTime: "15:00",
+      }),
+    ).toEqual({ date: "2026-12-16", startTime: "14:00", endTime: "15:00" });
+    expect(
+      sanitizeTaskTimeblock({
+        date: "2026-12-16",
+        startTime: "15:00",
+        endTime: "14:00",
+      }),
+    ).toBeUndefined();
+    expect(sanitizeTaskTimeblock({ date: "bad", startTime: "09:00", endTime: "10:00" })).toBeUndefined();
+
+    // Snaps to 15-min slots with 60-min default
+    const tb = buildTaskTimeblock("2026-12-16", 14 * 60 + 8);
+    expect(tb).toEqual({
+      date: "2026-12-16",
+      startTime: "14:15",
+      endTime: "15:15",
+    });
+    expect(timeblockDurationMinutes(tb)).toBe(60);
+
+    // Clamps near end of day without exceeding 23:59
+    expect(buildTaskTimeblock("2026-12-16", 23 * 60 + 30, 60)).toEqual({
+      date: "2026-12-16",
+      startTime: "23:00",
+      endTime: "23:59",
+    });
+
+    // Resizes in 15-min increments with 15-min minimum
+    expect(resizeTaskTimeblock(tb, 15 * 60 + 44)).toEqual({
+      date: "2026-12-16",
+      startTime: "14:15",
+      endTime: "15:45",
+    });
+    expect(resizeTaskTimeblock(tb, 14 * 60 + 10)).toEqual({
+      date: "2026-12-16",
+      startTime: "14:15",
+      endTime: "14:30",
+    });
+
+    expect(
+      hasTaskTimeblock({ kind: "todo", timeblock: tb }),
+    ).toBe(true);
+    expect(
+      hasTaskTimeblock({ kind: "event", timeblock: tb }),
+    ).toBe(false);
   });
 });

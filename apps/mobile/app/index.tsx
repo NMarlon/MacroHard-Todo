@@ -374,7 +374,7 @@ export default function ListsHomeScreen() {
                   {t(item.labelKey)}
                 </Text>
               </View>
-              {count > 0 ? (
+              {item.id !== "completed" && item.id !== "calendar" && count > 0 ? (
                 <Text style={[styles.countText, { color: palette.textMuted }]}>
                   {count}
                 </Text>

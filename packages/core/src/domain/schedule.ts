@@ -9,7 +9,7 @@ import {
   reminderLabel,
   todayISO,
 } from "./dates";
-import type { RecurrenceRule, Task, TaskKind, TaskReminder } from "./model";
+import type { RecurrenceRule, Task, TaskKind, TaskReminder, TaskTimeblock } from "./model";
 import { getActiveLocale, type Locale } from "../i18n";
 
 export type ScheduleMode = "date" | "span";
@@ -892,6 +892,89 @@ export function shiftEventStartDate(
     dueDate:
       spanDays > 0 ? addDaysISO(targetStartDate, spanDays) : targetStartDate,
   };
+}
+
+export const DEFAULT_TIMEBLOCK_MINUTES = 60;
+export const MIN_TIMEBLOCK_MINUTES = 15;
+
+/** 校验并归一化待办时间块；非法值返回 undefined */
+export function sanitizeTaskTimeblock(
+  raw: unknown,
+): TaskTimeblock | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const candidate = raw as Partial<TaskTimeblock>;
+  if (
+    !isValidISODate(candidate.date) ||
+    !isValidHHmm(candidate.startTime) ||
+    !isValidHHmm(candidate.endTime)
+  ) {
+    return undefined;
+  }
+  const startMin = hhmmToMinutes(candidate.startTime);
+  const endMin = hhmmToMinutes(candidate.endTime);
+  if (endMin <= startMin) return undefined;
+  return {
+    date: candidate.date,
+    startTime: candidate.startTime,
+    endTime: candidate.endTime,
+  };
+}
+
+/** 是否为带有有效计划时间块的待办（日程永不携带 timeblock） */
+export function hasTaskTimeblock(
+  task: Pick<Task, "kind" | "timeblock">,
+): boolean {
+  return !isEventTask(task) && Boolean(sanitizeTaskTimeblock(task.timeblock));
+}
+
+/** 按 15 分钟刻度对齐并构造合法的时间块（默认 60 分钟，不越过当日 23:59） */
+export function buildTaskTimeblock(
+  date: string,
+  startMinutesRaw: number,
+  durationMinutes: number = DEFAULT_TIMEBLOCK_MINUTES,
+): TaskTimeblock {
+  const safeDuration = Math.max(
+    MIN_TIMEBLOCK_MINUTES,
+    Math.min(1439, Math.round(durationMinutes / 15) * 15 || DEFAULT_TIMEBLOCK_MINUTES),
+  );
+  const snappedStart = Math.round(startMinutesRaw / 15) * 15;
+  const maxStart = Math.max(0, 1440 - safeDuration);
+  const startMin = Math.max(0, Math.min(maxStart, snappedStart));
+  const endMin = Math.min(1439, Math.max(startMin + MIN_TIMEBLOCK_MINUTES, startMin + safeDuration));
+  return {
+    date,
+    startTime: minutesToHHmm(startMin),
+    endTime: minutesToHHmm(endMin),
+  };
+}
+
+/** 计算时间块时长（分钟） */
+export function timeblockDurationMinutes(tb: TaskTimeblock): number {
+  const diff = hhmmToMinutes(tb.endTime) - hhmmToMinutes(tb.startTime);
+  return Math.max(MIN_TIMEBLOCK_MINUTES, diff);
+}
+
+/** 调整时间块结束时刻（按 15 分钟步进，最短 15 分钟，最晚 23:59） */
+export function resizeTaskTimeblock(
+  tb: TaskTimeblock,
+  nextEndMinutesRaw: number,
+): TaskTimeblock {
+  const startMin = hhmmToMinutes(tb.startTime);
+  const snappedEnd = Math.round(nextEndMinutesRaw / 15) * 15;
+  const clampedEnd = Math.max(
+    startMin + MIN_TIMEBLOCK_MINUTES,
+    Math.min(1439, snappedEnd),
+  );
+  return {
+    date: tb.date,
+    startTime: tb.startTime,
+    endTime: minutesToHHmm(clampedEnd),
+  };
+}
+
+/** 格式化时间块区间（如 "14:00–15:00"） */
+export function formatTimeblockTimeRange(tb: TaskTimeblock): string {
+  return `${tb.startTime}–${tb.endTime}`;
 }
 
 /** 计算给定日期所在本地日期的 ISO（用于将 completedAt 转成按完成日期重复的基准日） */

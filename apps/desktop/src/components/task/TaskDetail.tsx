@@ -35,6 +35,7 @@ import {
   ALL_DAY_REMINDER_PRESETS,
   TIMED_REMINDER_PRESETS,
   addDaysISO,
+  buildTaskTimeblock,
   clearTaskDueDate,
   dateToISO,
   dayLabel,
@@ -43,16 +44,19 @@ import {
   formatScheduleDurationLabel,
   formatSpanProgressLabel,
   getTaskSpanDays,
+  hhmmToMinutes,
   isSpanTask,
   isTaskAllDay,
   isTaskInMyDay,
   isTaskInTomorrow,
   isEventTask,
   isTaskOverdueOnDate,
+  minutesToHHmm,
   myDayOptionsFromSettings,
   normalizeTaskSchedule,
   primaryReminderAt,
   reminderKey,
+  sanitizeTaskTimeblock,
   taskToScheduleFields,
   todayISO,
   toggleScheduleAllDay,
@@ -157,6 +161,7 @@ export function TaskDetail() {
   const addTask = useStore((s) => s.addTask);
   const toggleImportance = useStore((s) => s.toggleImportance);
   const setMyDay = useStore((s) => s.setMyDay);
+  const setTaskTimeblock = useStore((s) => s.setTaskTimeblock);
   const addStep = useStore((s) => s.addStep);
   const updateStep = useStore((s) => s.updateStep);
   const toggleStep = useStore((s) => s.toggleStep);
@@ -170,8 +175,11 @@ export function TaskDetail() {
 
   const [menu, setMenu] = useState<"due" | "reminder" | "repeat" | null>(null);
   const [picker, setPicker] = useState<
-    "due" | "dueTime" | "start" | "end" | "reminder" | null
+    "due" | "dueTime" | "start" | "end" | "reminder" | "timeblock" | null
   >(null);
+  const [tbDate, setTbDate] = useState("");
+  const [tbStart, setTbStart] = useState("09:00");
+  const [tbEnd, setTbEnd] = useState("10:00");
   const [repeatDialogOpen, setRepeatDialogOpen] = useState(false);
   const [stepTitle, setStepTitle] = useState("");
   const [stepInputFocused, setStepInputFocused] = useState(false);
@@ -1214,6 +1222,158 @@ export function TaskDetail() {
                   />
                 ) : null}
               </div>
+
+              {(() => {
+                const activeTb = sanitizeTaskTimeblock(task.timeblock);
+                const openTbEditor = () => {
+                  setMenu(null);
+                  if (picker === "timeblock") {
+                    setPicker(null);
+                    return;
+                  }
+                  if (activeTb) {
+                    setTbDate(activeTb.date);
+                    setTbStart(activeTb.startTime);
+                    setTbEnd(activeTb.endTime);
+                  } else {
+                    const now = new Date();
+                    const nextHour = Math.min(22, now.getHours() + 1);
+                    const def = buildTaskTimeblock(
+                      task.dueDate && task.dueDate >= today ? task.dueDate : today,
+                      nextHour * 60,
+                      60,
+                    );
+                    setTbDate(def.date);
+                    setTbStart(def.startTime);
+                    setTbEnd(def.endTime);
+                  }
+                  setPicker("timeblock");
+                };
+                return (
+                  <div className="detail-row-wrap">
+                    <button
+                      type="button"
+                      className="detail-row"
+                      onClick={openTbEditor}
+                    >
+                      <span className={`row-icon ${activeTb ? "accent" : ""}`}>
+                        <ClockIcon />
+                      </span>
+                      <span
+                        className={`row-value ${activeTb ? "stacked" : "muted"}`}
+                      >
+                        {activeTb ? (
+                          <>
+                            <span className="row-main accent">
+                              {dayLabel(activeTb.date, locale)} ·{" "}
+                              {activeTb.startTime}–{activeTb.endTime}
+                            </span>
+                            <span className="row-sub">
+                              {t("calendar.timeblockLabel")}
+                            </span>
+                          </>
+                        ) : (
+                          t("calendar.timeblockAdd")
+                        )}
+                      </span>
+                      {activeTb ? (
+                        <span
+                          className="clear-btn"
+                          role="button"
+                          aria-label={t("calendar.timeblockClear")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setTaskTimeblock(task.id, null);
+                            if (picker === "timeblock") setPicker(null);
+                          }}
+                        >
+                          <CloseIcon />
+                        </span>
+                      ) : null}
+                    </button>
+                    {picker === "timeblock" ? (
+                      <div className="detail-timeblock-editor">
+                        <div className="detail-tb-fields">
+                          <input
+                            type="date"
+                            className="detail-tb-input"
+                            value={tbDate}
+                            onChange={(e) => setTbDate(e.target.value)}
+                          />
+                          <div className="detail-tb-time-row">
+                            <input
+                              type="time"
+                              className="detail-tb-input"
+                              value={tbStart}
+                              onChange={(e) => {
+                                const nextStart = e.target.value;
+                                setTbStart(nextStart);
+                                if (nextStart && tbEnd && nextStart >= tbEnd) {
+                                  const nextEnd = Math.min(
+                                    1439,
+                                    hhmmToMinutes(nextStart) + 60,
+                                  );
+                                  setTbEnd(minutesToHHmm(nextEnd));
+                                }
+                              }}
+                            />
+                            <span className="detail-tb-dash">–</span>
+                            <input
+                              type="time"
+                              className="detail-tb-input"
+                              value={tbEnd}
+                              onChange={(e) => setTbEnd(e.target.value)}
+                            />
+                          </div>
+                        </div>
+                        <div className="detail-tb-presets">
+                          {[30, 60, 90, 120].map((mins) => (
+                            <button
+                              key={mins}
+                              type="button"
+                              className="detail-tb-preset"
+                              onClick={() => {
+                                const startMin = hhmmToMinutes(tbStart || "09:00");
+                                setTbEnd(
+                                  minutesToHHmm(
+                                    Math.min(1439, startMin + mins),
+                                  ),
+                                );
+                              }}
+                            >
+                              {t("calendar.timeblockDuration", { minutes: mins })}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="detail-tb-actions">
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            onClick={() => setPicker(null)}
+                          >
+                            {t("common.cancel")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            disabled={!tbDate || !tbStart || !tbEnd || tbEnd <= tbStart}
+                            onClick={() => {
+                              setTaskTimeblock(task.id, {
+                                date: tbDate,
+                                startTime: tbStart,
+                                endTime: tbEnd,
+                              });
+                              setPicker(null);
+                            }}
+                          >
+                            {t("common.save")}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })()}
 
               <div className="detail-row-wrap">
                 <button

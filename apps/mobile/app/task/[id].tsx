@@ -48,6 +48,7 @@ import {
 import {
   activeTasks,
   addDaysISO,
+  buildTaskTimeblock,
   clearTaskDueDate,
   clearTaskSchedule,
   dateToISO,
@@ -55,15 +56,19 @@ import {
   describeRecurrence,
   describeTaskReminder,
   displayListName,
+  dueDateLabel,
   formatShortMonthDayWeekday,
   formatSpanProgressLabel,
   formatTaskScheduleLabel,
   getTaskSpanDays,
+  hhmmToMinutes,
   isSpanTask,
   isTaskAllDay,
   isTaskInMyDay,
   isTaskInTomorrow,
   isTaskOverdueOnDate,
+  minutesToHHmm,
+  sanitizeTaskTimeblock,
   isEventTask,
   listById,
   myDayOptionsFromSettings,
@@ -119,6 +124,7 @@ export default function TaskDetailScreen() {
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
   const updateTask = useMobileStore((s) => s.updateTask);
   const setMyDay = useMobileStore((s) => s.setMyDay);
+  const setTaskTimeblock = useMobileStore((s) => s.setTaskTimeblock);
   const deleteTask = useMobileStore((s) => s.deleteTask);
   const addTask = useMobileStore((s) => s.addTask);
   const addStep = useMobileStore((s) => s.addStep);
@@ -134,6 +140,10 @@ export default function TaskDetailScreen() {
   const [tagDraft, setTagDraft] = useState("");
   const [isDraggingStep, setIsDraggingStep] = useState(false);
   const [dueSheetOpen, setDueSheetOpen] = useState(false);
+  const [tbSheetOpen, setTbSheetOpen] = useState(false);
+  const [tbDate, setTbDate] = useState("");
+  const [tbStartMin, setTbStartMin] = useState(9 * 60);
+  const [tbDuration, setTbDuration] = useState(60);
   const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
   const [repeatSheetOpen, setRepeatSheetOpen] = useState(false);
   const [moveSheetOpen, setMoveSheetOpen] = useState(false);
@@ -735,6 +745,57 @@ export default function TaskDetailScreen() {
           );
         })()}
 
+        {/* 安排专注时段（仅待办，不改变截止日期） */}
+        {!isEvent ? (() => {
+          const activeTb = sanitizeTaskTimeblock(task.timeblock);
+          const openTbSheet = () => {
+            Keyboard.dismiss();
+            if (activeTb) {
+              setTbDate(activeTb.date);
+              const s = hhmmToMinutes(activeTb.startTime);
+              const e = hhmmToMinutes(activeTb.endTime);
+              setTbStartMin(s);
+              setTbDuration(Math.max(15, e - s));
+            } else {
+              const now = new Date();
+              const nextHour = Math.min(22, now.getHours() + 1);
+              setTbDate(task.dueDate && task.dueDate >= today ? task.dueDate : today);
+              setTbStartMin(nextHour * 60);
+              setTbDuration(60);
+            }
+            setTbSheetOpen(true);
+          };
+          return (
+            <Pressable
+              style={[styles.attrRow, { borderBottomColor: palette.border }]}
+              onPress={openTbSheet}
+            >
+              <Clock
+                size={20}
+                color={activeTb ? palette.accent : palette.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.attrText,
+                  { color: activeTb ? palette.accent : palette.textSecondary },
+                ]}
+              >
+                {activeTb
+                  ? `${dueDateLabel(activeTb.date, locale)} · ${activeTb.startTime}–${activeTb.endTime}`
+                  : t("calendar.timeblockAdd")}
+              </Text>
+              {activeTb ? (
+                <Pressable
+                  onPress={() => setTaskTimeblock(task.id, null)}
+                  hitSlop={10}
+                >
+                  <X size={17} color={palette.textMuted} />
+                </Pressable>
+              ) : null}
+            </Pressable>
+          );
+        })() : null}
+
         {/* 提醒：始终打开独立的提醒面板（有日期时支持预设多选 + 自定义日期时间钻取） */}
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
@@ -1063,6 +1124,214 @@ export default function TaskDetailScreen() {
       </View>
 
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={tbSheetOpen}
+        transparent
+        statusBarTranslucent
+        animationType="slide"
+        onRequestClose={() => setTbSheetOpen(false)}
+      >
+        <Pressable
+          style={styles.tbOverlay}
+          onPress={() => setTbSheetOpen(false)}
+        >
+          <Pressable
+            style={[
+              styles.tbSheet,
+              {
+                backgroundColor: palette.card,
+                paddingBottom: Math.max(insets.bottom, 16),
+              },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={[styles.tbHandle, { backgroundColor: palette.border }]} />
+            <View style={styles.tbHeader}>
+              <Pressable onPress={() => setTbSheetOpen(false)} hitSlop={8}>
+                <Text style={[styles.tbActionText, { color: palette.textSecondary }]}>
+                  {t("common.cancel")}
+                </Text>
+              </Pressable>
+              <Text style={[styles.tbTitle, { color: palette.text }]}>
+                {t("calendar.timeblockLabel")}
+              </Text>
+              <Pressable
+                hitSlop={8}
+                onPress={() => {
+                  const nextTb = buildTaskTimeblock(
+                    tbDate || today,
+                    tbStartMin,
+                    tbDuration,
+                  );
+                  setTaskTimeblock(task.id, nextTb);
+                  setTbSheetOpen(false);
+                }}
+              >
+                <Text style={[styles.tbActionText, { color: palette.accent, fontWeight: "600" }]}>
+                  {t("common.done")}
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.tbBody}>
+              {/* 日期快捷与微调 */}
+              <View style={styles.tbRow}>
+                <Pressable
+                  style={[styles.tbStepBtn, { borderColor: palette.border }]}
+                  onPress={() => setTbDate(addDaysISO(tbDate || today, -1))}
+                >
+                  <Text style={[styles.tbStepText, { color: palette.text }]}>−1d</Text>
+                </Pressable>
+                <Text style={[styles.tbDateValue, { color: palette.text }]}>
+                  {dueDateLabel(tbDate || today, locale)} ({tbDate || today})
+                </Text>
+                <Pressable
+                  style={[styles.tbStepBtn, { borderColor: palette.border }]}
+                  onPress={() => setTbDate(addDaysISO(tbDate || today, 1))}
+                >
+                  <Text style={[styles.tbStepText, { color: palette.text }]}>+1d</Text>
+                </Pressable>
+              </View>
+              <View style={styles.tbChipRow}>
+                {[
+                  { label: t("date.today"), iso: today },
+                  { label: t("date.tomorrow"), iso: tomorrow },
+                  { label: "+2d", iso: addDaysISO(today, 2) },
+                ].map((opt) => {
+                  const active = (tbDate || today) === opt.iso;
+                  return (
+                    <Pressable
+                      key={opt.iso}
+                      style={[
+                        styles.tbChip,
+                        {
+                          borderColor: active ? palette.accent : palette.border,
+                          backgroundColor: active
+                            ? palette.dark
+                              ? "rgba(88,166,255,0.16)"
+                              : "rgba(37,100,207,0.1)"
+                            : "transparent",
+                        },
+                      ]}
+                      onPress={() => setTbDate(opt.iso)}
+                    >
+                      <Text
+                        style={[
+                          styles.tbChipText,
+                          { color: active ? palette.accent : palette.textSecondary },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* 开始时间步进 */}
+              <View style={styles.tbRow}>
+                <Pressable
+                  style={[styles.tbStepBtn, { borderColor: palette.border }]}
+                  onPress={() => setTbStartMin((m) => Math.max(0, m - 15))}
+                >
+                  <Text style={[styles.tbStepText, { color: palette.text }]}>−15m</Text>
+                </Pressable>
+                <Text style={[styles.tbTimePreview, { color: palette.accent }]}>
+                  {minutesToHHmm(tbStartMin)} –{" "}
+                  {minutesToHHmm(Math.min(1439, tbStartMin + tbDuration))}
+                </Text>
+                <Pressable
+                  style={[styles.tbStepBtn, { borderColor: palette.border }]}
+                  onPress={() => setTbStartMin((m) => Math.min(23 * 60 + 30, m + 15))}
+                >
+                  <Text style={[styles.tbStepText, { color: palette.text }]}>+15m</Text>
+                </Pressable>
+              </View>
+
+              {/* 常用开始时刻 */}
+              <View style={styles.tbChipRow}>
+                {[9 * 60, 10 * 60, 14 * 60, 16 * 60, 19 * 60].map((m) => {
+                  const active = tbStartMin === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      style={[
+                        styles.tbChip,
+                        {
+                          borderColor: active ? palette.accent : palette.border,
+                          backgroundColor: active
+                            ? palette.dark
+                              ? "rgba(88,166,255,0.16)"
+                              : "rgba(37,100,207,0.1)"
+                            : "transparent",
+                        },
+                      ]}
+                      onPress={() => setTbStartMin(m)}
+                    >
+                      <Text
+                        style={[
+                          styles.tbChipText,
+                          { color: active ? palette.accent : palette.textSecondary },
+                        ]}
+                      >
+                        {minutesToHHmm(m)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* 时长快捷选项 */}
+              <View style={styles.tbChipRow}>
+                {[30, 60, 90, 120].map((mins) => {
+                  const active = tbDuration === mins;
+                  return (
+                    <Pressable
+                      key={mins}
+                      style={[
+                        styles.tbChip,
+                        {
+                          borderColor: active ? palette.accent : palette.border,
+                          backgroundColor: active
+                            ? palette.dark
+                              ? "rgba(88,166,255,0.16)"
+                              : "rgba(37,100,207,0.1)"
+                            : "transparent",
+                        },
+                      ]}
+                      onPress={() => setTbDuration(mins)}
+                    >
+                      <Text
+                        style={[
+                          styles.tbChipText,
+                          { color: active ? palette.accent : palette.textSecondary },
+                        ]}
+                      >
+                        {t("calendar.timeblockDuration", { minutes: mins })}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {sanitizeTaskTimeblock(task.timeblock) ? (
+                <Pressable
+                  style={[styles.tbClearBtn, { borderColor: palette.border }]}
+                  onPress={() => {
+                    setTaskTimeblock(task.id, null);
+                    setTbSheetOpen(false);
+                  }}
+                >
+                  <Text style={[styles.tbClearText, { color: palette.danger }]}>
+                    {t("calendar.timeblockClear")}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <SchedulePickerSheet
         visible={dueSheetOpen}
@@ -1694,5 +1963,90 @@ const styles = StyleSheet.create({
   previewImage: {
     flex: 1,
     width: "100%",
+  },
+  tbOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.42)",
+    justifyContent: "flex-end",
+  },
+  tbSheet: {
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+  },
+  tbHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 10,
+  },
+  tbHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  tbTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  tbActionText: {
+    fontSize: 15,
+  },
+  tbBody: {
+    gap: 12,
+    paddingBottom: 8,
+  },
+  tbRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  tbStepBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  tbStepText: {
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  tbDateValue: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  tbTimePreview: {
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  tbChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  tbChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  tbChipText: {
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  tbClearBtn: {
+    marginTop: 4,
+    paddingVertical: 11,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+  },
+  tbClearText: {
+    fontSize: 14,
+    fontWeight: "600",
   },
 });

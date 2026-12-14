@@ -117,6 +117,16 @@ export function themeAccent(
   };
 }
 
+/** 清单在日历看板等视图中的强调色（无主题时回退至默认蓝） */
+export function listAccentColor(
+  theme: ListTheme | undefined,
+  dark = false,
+): string {
+  const accent = themeAccent(theme);
+  if (accent) return dark ? accent.darkBase : accent.base;
+  return dark ? "#58a6ff" : "#0f6cbd";
+}
+
 /** 解析颜色主题的起止色标（供移动端 LinearGradient 直接渲染） */
 export function parseGradientStops(color: string | undefined): [string, string, ...string[]] | undefined {
   if (!color) return undefined;

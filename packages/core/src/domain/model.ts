@@ -83,6 +83,16 @@ export interface RecurrenceRule {
 
 export type TaskKind = "todo" | "event";
 
+/** 待办在日历时间轴上的计划专注时段（Timeblock），与截止日期 dueDate 互相独立 */
+export interface TaskTimeblock {
+  /** 计划执行日期 YYYY-MM-DD */
+  date: string;
+  /** 开始时间 HH:mm */
+  startTime: string;
+  /** 结束时间 HH:mm（严格晚于 startTime） */
+  endTime: string;
+}
+
 export interface Task {
   id: string;
   listId: string;
@@ -106,6 +116,8 @@ export interface Task {
   dueTime?: string;
   /** 是否全天；缺省时按 !startTime && !dueTime 推导 */
   isAllDay?: boolean;
+  /** 待办的计划执行时段（仅 kind="todo" 生效，不改变截止日期 dueDate） */
+  timeblock?: TaskTimeblock;
   /** 多提醒规则；同步维护最早触发时间戳到 reminderAt 保证旧客户端兼容 */
   reminders?: TaskReminder[];
   reminderAt?: number;

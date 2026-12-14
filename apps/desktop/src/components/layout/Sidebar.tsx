@@ -441,7 +441,7 @@ export function Sidebar({
                 aria-current={active ? "page" : undefined}
               >
                 <Icon size={16} strokeWidth={1.5} style={{ color }} />
-                {id !== "completed" && count > 0 ? (
+                {id !== "completed" && id !== "calendar" && count > 0 ? (
                   <span className="sidebar-rail-badge">
                     {count > 99 ? "99+" : count}
                   </span>
@@ -616,7 +616,7 @@ export function Sidebar({
                 <Icon size={16} strokeWidth={1.5} />
               </span>
               <span className="nav-label">{t(labelKey)}</span>
-              {id !== "completed" && count > 0 ? (
+              {id !== "completed" && id !== "calendar" && count > 0 ? (
                 <span className="nav-count">{count}</span>
               ) : null}
             </div>

@@ -2,12 +2,14 @@ import { addDaysISO, dateToISO, daysBetweenISO, isoToDate, todayISO } from "./da
 import { activeTasks, type DB, type Task, type WeekStartDay } from "./model";
 import { getActiveLocale, type Locale } from "../i18n";
 import {
+  hasTaskTimeblock,
   hhmmToMinutes,
   isEventTask,
   isSpanTask,
   isTaskAllDay,
   isValidHHmm,
   isValidISODate,
+  sanitizeTaskTimeblock,
 } from "./schedule";
 
 const EN_MONTHS_SHORT = [
@@ -33,9 +35,13 @@ export interface CalendarDayCell {
   inMonth: boolean;
 }
 
-/** 日历中任务的生效起始日期：开始日期优先，其次截止日期，否则取提醒时间的本地日期 */
+/** 日历中任务的生效起始日期：日程取开始日期，有时间块的待办取计划日期，否则取截止/提醒日期 */
 export function taskCalendarDate(task: Task): string | undefined {
   if (isValidISODate(task.startDate)) return task.startDate;
+  if (!isEventTask(task)) {
+    const tb = sanitizeTaskTimeblock(task.timeblock);
+    if (tb) return tb.date;
+  }
   if (isValidISODate(task.dueDate)) return task.dueDate;
   if (task.reminderAt != null) return dateToISO(new Date(task.reminderAt));
   return undefined;
@@ -51,6 +57,10 @@ export function taskCalendarRange(
         ? task.dueDate
         : task.startDate;
     return { start: task.startDate, end };
+  }
+  if (!isEventTask(task)) {
+    const tb = sanitizeTaskTimeblock(task.timeblock);
+    if (tb) return { start: tb.date, end: tb.date };
   }
   if (isValidISODate(task.dueDate)) {
     return { start: task.dueDate, end: task.dueDate };
@@ -111,14 +121,26 @@ export function calendarWeekDays(
 }
 
 function compareCalendarTasks(a: Task, b: Task): number {
-  if (a.completed !== b.completed) return a.completed ? 1 : -1;
-  const aAllDay = isTaskAllDay(a);
-  const bAllDay = isTaskAllDay(b);
+  const aDone = !isEventTask(a) && a.completed;
+  const bDone = !isEventTask(b) && b.completed;
+  if (aDone !== bDone) return aDone ? 1 : -1;
+  const aTb = !isEventTask(a) ? sanitizeTaskTimeblock(a.timeblock) : undefined;
+  const bTb = !isEventTask(b) ? sanitizeTaskTimeblock(b.timeblock) : undefined;
+  const aAllDay = !aTb && isTaskAllDay(a);
+  const bAllDay = !bTb && isTaskAllDay(b);
   const aSpan = isSpanTask(a) && (a.dueDate ?? a.startDate) !== a.startDate;
   const bSpan = isSpanTask(b) && (b.dueDate ?? b.startDate) !== b.startDate;
   if (aSpan !== bSpan) return aSpan ? -1 : 1;
-  const aTime = aAllDay ? undefined : (a.startTime ?? a.dueTime);
-  const bTime = bAllDay ? undefined : (b.startTime ?? b.dueTime);
+  const aTime = aTb
+    ? aTb.startTime
+    : aAllDay
+      ? undefined
+      : (a.startTime ?? a.dueTime);
+  const bTime = bTb
+    ? bTb.startTime
+    : bAllDay
+      ? undefined
+      : (b.startTime ?? b.dueTime);
   if (aTime && bTime && aTime !== bTime) {
     return aTime.localeCompare(bTime);
   }
@@ -132,15 +154,26 @@ function compareCalendarTasks(a: Task, b: Task): number {
 
 const MAX_CALENDAR_SPAN_DAYS = 366;
 
-/** 按日期聚合有排期任务（跨天段状任务会出现在覆盖的每一天） */
+/** 按日期聚合有排期任务（跨天段状任务会出现在覆盖的每一天；支持按清单 ID 集合过滤） */
 export function groupTasksByCalendarDate(
   db: DB,
-  options?: { includeCompleted?: boolean; includeTodos?: boolean },
+  options?: {
+    includeCompleted?: boolean;
+    includeTodos?: boolean;
+    listIds?: readonly string[] | ReadonlySet<string>;
+  },
 ): Map<string, Task[]> {
   const includeCompleted = options?.includeCompleted ?? true;
   const includeTodos = options?.includeTodos ?? true;
+  const listFilter =
+    options?.listIds === undefined
+      ? null
+      : options.listIds instanceof Set
+        ? options.listIds
+        : new Set(options.listIds);
   const map = new Map<string, Task[]>();
   for (const task of activeTasks(db)) {
+    if (listFilter && !listFilter.has(task.listId)) continue;
     if (!includeTodos && !isEventTask(task)) continue;
     if (!includeCompleted && !isEventTask(task) && task.completed) continue;
     const range = taskCalendarRange(task);
@@ -253,12 +286,14 @@ export interface CalendarTimeBlock {
   endMinutes: number;   // > startMinutes, <= 1440
   column: number;       // 0..totalColumns-1
   totalColumns: number;
+  /** 是否来源于待办的独立时间块（Timeblock） */
+  isTimeblock: boolean;
 }
 
 /**
  * 将周视图可见任务互斥拆分为：
  * - `allDayOrMulti`：全天项与跨天日程（展示在顶部「全天 / 跨天」横幅区）
- * - `singleDayTimed`：单日非全天项（展示在下方小时时间轴）
+ * - `singleDayTimed`：单日非全天项与已排时间块的待办（展示在下方小时时间轴）
  * 避免跨天带时间日程同时在顶部横幅和小时网格中重复渲染、铺满整周背景。
  */
 export function partitionWeekCalendarTasks(tasks: readonly Task[]): {
@@ -268,6 +303,10 @@ export function partitionWeekCalendarTasks(tasks: readonly Task[]): {
   const allDayOrMulti: Task[] = [];
   const singleDayTimed: Task[] = [];
   for (const task of tasks) {
+    if (hasTaskTimeblock(task)) {
+      singleDayTimed.push(task);
+      continue;
+    }
     const isMultiDay =
       isSpanTask(task) && Boolean(task.dueDate && task.dueDate > task.startDate!);
     if (isTaskAllDay(task) || isMultiDay) {
@@ -279,7 +318,7 @@ export function partitionWeekCalendarTasks(tasks: readonly Task[]): {
   return { allDayOrMulti, singleDayTimed };
 }
 
-/** 为单日非全天任务计算小时时间块坐标与并排重叠列排布 */
+/** 为单日非全天任务（含待办 Timeblock）计算小时时间块坐标与并排重叠列排布 */
 export function buildDayTimeBlocks(
   tasks: readonly Task[],
   dateISO: string,
@@ -288,10 +327,26 @@ export function buildDayTimeBlocks(
     task: Task;
     startMinutes: number;
     endMinutes: number;
+    isTimeblock: boolean;
   }
 
   const raw: RawBlock[] = [];
   for (const task of tasks) {
+    if (!isEventTask(task)) {
+      const tb = sanitizeTaskTimeblock(task.timeblock);
+      if (tb) {
+        if (tb.date !== dateISO) continue;
+        const startMin = hhmmToMinutes(tb.startTime);
+        const endMin = Math.max(startMin + 15, hhmmToMinutes(tb.endTime));
+        raw.push({
+          task,
+          startMinutes: startMin,
+          endMinutes: Math.min(1440, endMin),
+          isTimeblock: true,
+        });
+        continue;
+      }
+    }
     if (isTaskAllDay(task)) continue;
     const range = taskCalendarRange(task);
     if (!range || dateISO < range.start || dateISO > range.end) continue;
@@ -309,7 +364,12 @@ export function buildDayTimeBlocks(
       startMin = hhmmToMinutes(task.dueTime);
       endMin = Math.min(1440, startMin + 30);
     }
-    raw.push({ task, startMinutes: startMin, endMinutes: Math.max(startMin + 15, endMin) });
+    raw.push({
+      task,
+      startMinutes: startMin,
+      endMinutes: Math.max(startMin + 15, endMin),
+      isTimeblock: false,
+    });
   }
 
   if (raw.length === 0) return [];
@@ -347,6 +407,7 @@ export function buildDayTimeBlocks(
         endMinutes: p.raw.endMinutes,
         column: p.col,
         totalColumns,
+        isTimeblock: p.raw.isTimeblock,
       });
     }
     cluster = [];

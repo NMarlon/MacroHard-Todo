@@ -13,6 +13,7 @@ import {
   getChineseDayBadge,
   groupTasksByCalendarDate,
   headerInfo,
+  listAccentColor,
   normalizeDb,
   partitionWeekCalendarTasks,
   setActiveLocale,
@@ -427,5 +428,83 @@ describe("Calendar domain helpers & view integration (#9)", () => {
     expect((grouped.get("2026-12-08") ?? []).map((t) => t.id)).toEqual([
       staleEvent.id,
     ]);
+  });
+
+  it("places timeblocked todos on timeblock.date in hourly grid while preserving original dueDate and supports listIds filter", () => {
+    const db = createDB("dev_1");
+    const meeting = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Design Review",
+      startDate: "2026-12-16",
+      startTime: "14:00",
+      dueDate: "2026-12-16",
+      dueTime: "15:00",
+      isAllDay: false,
+      order: 0,
+    });
+    const focusTodo = createTask("dev_1", {
+      listId: "list_work",
+      kind: "todo",
+      title: "Write Architecture RFC",
+      dueDate: "2026-12-18",
+      isAllDay: true,
+      order: 1,
+    });
+    focusTodo.timeblock = {
+      date: "2026-12-16",
+      startTime: "14:30",
+      endTime: "15:30",
+    };
+    db.tasks.push(meeting, focusTodo);
+
+    // Appears on timeblock.date (Dec 16), not Dec 18, while dueDate stays Dec 18
+    expect(focusTodo.dueDate).toBe("2026-12-18");
+    expect(taskCalendarDate(focusTodo)).toBe("2026-12-16");
+
+    const groupedAll = groupTasksByCalendarDate(db);
+    expect((groupedAll.get("2026-12-16") ?? []).map((t) => t.id)).toEqual([
+      meeting.id,
+      focusTodo.id,
+    ]);
+    expect(groupedAll.get("2026-12-18")).toBeUndefined();
+
+    // Respects listIds filter
+    const groupedWork = groupTasksByCalendarDate(db, { listIds: ["list_work"] });
+    expect((groupedWork.get("2026-12-16") ?? []).map((t) => t.id)).toEqual([
+      focusTodo.id,
+    ]);
+
+    // Partition places timeblocked all-day todo in hourly singleDayTimed
+    const { allDayOrMulti, singleDayTimed } = partitionWeekCalendarTasks([
+      meeting,
+      focusTodo,
+    ]);
+    expect(allDayOrMulti).toEqual([]);
+    expect(singleDayTimed.map((t) => t.id)).toEqual([meeting.id, focusTodo.id]);
+
+    // Overlaps side-by-side with event in buildDayTimeBlocks
+    const blocks = buildDayTimeBlocks(singleDayTimed, "2026-12-16");
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0]).toMatchObject({
+      task: meeting,
+      startMinutes: 14 * 60,
+      endMinutes: 15 * 60,
+      totalColumns: 2,
+      isTimeblock: false,
+    });
+    expect(blocks[1]).toMatchObject({
+      task: focusTodo,
+      startMinutes: 14 * 60 + 30,
+      endMinutes: 15 * 60 + 30,
+      totalColumns: 2,
+      isTimeblock: true,
+    });
+
+    // List accent color resolves theme color or default blue
+    expect(listAccentColor(undefined, false)).toBe("#0f6cbd");
+    expect(
+      listAccentColor({ color: "linear-gradient(135deg,#e46b67,#d14545)" }, false),
+    ).toBe("#d14545");
   });
 });
