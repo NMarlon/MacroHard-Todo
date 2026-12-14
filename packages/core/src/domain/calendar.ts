@@ -154,17 +154,30 @@ function compareCalendarTasks(a: Task, b: Task): number {
 
 const MAX_CALENDAR_SPAN_DAYS = 366;
 
+/** 判断日历项是否已结束：待办为已完成，日程为结束日期早于今天 */
+export function isCalendarItemEnded(task: Task, today = todayISO()): boolean {
+  if (isEventTask(task)) {
+    const endDate = task.dueDate ?? task.startDate;
+    return Boolean(endDate && endDate < today);
+  }
+  return Boolean(task.completed);
+}
+
 /** 按日期聚合有排期任务（跨天段状任务会出现在覆盖的每一天；支持按清单 ID 集合过滤） */
 export function groupTasksByCalendarDate(
   db: DB,
   options?: {
     includeCompleted?: boolean;
+    includePastEvents?: boolean;
     includeTodos?: boolean;
+    today?: string;
     listIds?: readonly string[] | ReadonlySet<string>;
   },
 ): Map<string, Task[]> {
   const includeCompleted = options?.includeCompleted ?? true;
+  const includePastEvents = options?.includePastEvents ?? true;
   const includeTodos = options?.includeTodos ?? true;
+  const today = options?.today ?? todayISO();
   const listFilter =
     options?.listIds === undefined
       ? null
@@ -176,6 +189,9 @@ export function groupTasksByCalendarDate(
     if (listFilter && !listFilter.has(task.listId)) continue;
     if (!includeTodos && !isEventTask(task)) continue;
     if (!includeCompleted && !isEventTask(task) && task.completed) continue;
+    if (!includePastEvents && isEventTask(task) && isCalendarItemEnded(task, today)) {
+      continue;
+    }
     const range = taskCalendarRange(task);
     if (!range) continue;
     const spanDays = Math.min(

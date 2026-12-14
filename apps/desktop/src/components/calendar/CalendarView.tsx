@@ -31,7 +31,6 @@ import {
   calendarWeekDays,
   dateToISO,
   diffDateTimeMinutes,
-  displayListName,
   formatCalendarWeekRange,
   formatShortMonthDayWeekday,
   formatSpanProgressLabel,
@@ -42,6 +41,7 @@ import {
   getTaskSpanDays,
   groupTasksByCalendarDate,
   hasTaskTimeblock,
+  isCalendarItemEnded,
   isEventTask,
   isRecurringOverdueOnDate,
   isSpanTask,
@@ -75,7 +75,7 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  FilterIcon,
+  CompletedIcon,
   HourglassIcon,
   NoteIcon,
   RepeatIcon,
@@ -139,16 +139,12 @@ export function CalendarView({
   const isZh = locale === "zh-CN";
   const [mode, setMode] = useState<CalendarMode>("month");
   const [cursorISO, setCursorISO] = useState<string>(today);
-  const [showTodos, setShowTodos] = useState(true);
-  const [showCompleted, setShowCompleted] = useState(true);
-  const [hiddenListIds, setHiddenListIds] = useState<Set<string>>(() => new Set());
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [showEnded, setShowEnded] = useState(true);
   const [draggingTask, setDraggingTask] = useState<Task | null>(null);
   const [dropPreview, setDropPreview] = useState<WeekDropPreview | null>(null);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => isoToDate(today).getFullYear());
   const [showPastAgenda, setShowPastAgenda] = useState(false);
-  const filterRef = useRef<HTMLDivElement>(null);
   const monthPickerRef = useRef<HTMLDivElement>(null);
   const monthGridRef = useRef<HTMLDivElement>(null);
   const agendaScrollRef = useRef<HTMLDivElement>(null);
@@ -168,22 +164,6 @@ export function CalendarView({
     }
     return map;
   }, [allLists, isDark]);
-
-  const visibleListIds = useMemo(() => {
-    if (hiddenListIds.size === 0) return undefined;
-    return allLists
-      .filter((l) => !hiddenListIds.has(l.id))
-      .map((l) => l.id);
-  }, [allLists, hiddenListIds]);
-
-  const toggleListFilter = (listId: string) => {
-    setHiddenListIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(listId)) next.delete(listId);
-      else next.add(listId);
-      return next;
-    });
-  };
 
   useEffect(() => {
     if (!monthPickerOpen) return;
@@ -205,24 +185,6 @@ export function CalendarView({
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [monthPickerOpen]);
-
-  useEffect(() => {
-    if (!filterOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
-        setFilterOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFilterOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [filterOpen]);
 
   const weekStartsOn = useMemo(
     () => resolveWeekStartsOn(db.settings.weekStartsOn),
@@ -287,22 +249,21 @@ export function CalendarView({
   const visibleTasks = useMemo(() => {
     const q = query.trim().toLowerCase();
     return activeTasks(db).filter((item) => {
-      if (hiddenListIds.size > 0 && hiddenListIds.has(item.listId)) return false;
-      if (!showTodos && !isEventTask(item)) return false;
-      if (!showCompleted && !isEventTask(item) && item.completed) return false;
+      if (!showEnded && isCalendarItemEnded(item, today)) return false;
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) ||
         (item.notes?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [db, hiddenListIds, showTodos, showCompleted, query]);
+  }, [db, showEnded, today, query]);
 
   const tasksByDate = useMemo(() => {
     const grouped = groupTasksByCalendarDate(db, {
-      includeCompleted: showCompleted,
-      includeTodos: showTodos,
-      listIds: visibleListIds,
+      includeCompleted: showEnded,
+      includePastEvents: showEnded,
+      includeTodos: true,
+      today,
     });
     const q = query.trim().toLowerCase();
     if (!q) return grouped;
@@ -316,7 +277,7 @@ export function CalendarView({
       if (hits.length > 0) filtered.set(iso, hits);
     }
     return filtered;
-  }, [db, showTodos, showCompleted, visibleListIds, query]);
+  }, [db, showEnded, today, query]);
 
   const multiDayTasks = useMemo(
     () => visibleTasks.filter(isMultiDaySpan),
@@ -498,7 +459,6 @@ export function CalendarView({
           task.id,
           buildTaskTimeblock(targetISO, startMinutes, duration),
         );
-        if (!showTodos) setShowTodos(true);
       }
       onSelectDate(targetISO);
     }
@@ -614,110 +574,20 @@ export function CalendarView({
         </div>
 
         <div className="calendar-controls">
-          <div className="cal-filter-wrap" ref={filterRef}>
-            <button
-              type="button"
-              className={`cal-tool-btn cal-filter-btn ${
-                hiddenListIds.size > 0 || !showTodos || !showCompleted
-                  ? "active"
-                  : ""
-              } ${filterOpen ? "open" : ""}`}
-              aria-expanded={filterOpen}
-              aria-haspopup="menu"
-              onClick={() => setFilterOpen((v) => !v)}
-            >
-              <FilterIcon size={14} strokeWidth={1.7} />
-              <span>{t("calendar.filter")}</span>
-              <ChevronDownIcon size={12} className="cal-period-chevron" />
-            </button>
-            {filterOpen ? (
-              <div className="cal-filter-menu" role="menu">
-                <button
-                  type="button"
-                  role="menuitemcheckbox"
-                  aria-checked={showTodos}
-                  className="cal-filter-item"
-                  onClick={() => setShowTodos((v) => !v)}
-                >
-                  <span className={`cal-toggle-box ${showTodos ? "checked" : ""}`}>
-                    {showTodos ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
-                  </span>
-                  <span>{t("calendar.showTodos")}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitemcheckbox"
-                  aria-checked={showTodos && showCompleted}
-                  disabled={!showTodos}
-                  className="cal-filter-item"
-                  onClick={() => setShowCompleted((v) => !v)}
-                >
-                  <span
-                    className={`cal-toggle-box ${showTodos && showCompleted ? "checked" : ""}`}
-                  >
-                    {showTodos && showCompleted ? (
-                      <CheckSmallIcon size={10} strokeWidth={3} />
-                    ) : null}
-                  </span>
-                  <span>{t("calendar.showCompleted")}</span>
-                </button>
-                <div className="cal-filter-sep" />
-                <div className="cal-filter-section-head">
-                  <span>{t("calendar.filterLists")}</span>
-                  <button
-                    type="button"
-                    className="cal-filter-all-btn"
-                    onClick={() =>
-                      setHiddenListIds(
-                        hiddenListIds.size === 0
-                          ? new Set(allLists.map((l) => l.id))
-                          : new Set(),
-                      )
-                    }
-                  >
-                    {t("calendar.filterAllLists")}
-                  </button>
-                </div>
-                <div className="cal-filter-lists">
-                  {allLists.map((list) => {
-                    const checked = !hiddenListIds.has(list.id);
-                    const accent = listColorMap.get(list.id);
-                    return (
-                      <button
-                        key={list.id}
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={checked}
-                        className="cal-filter-item"
-                        onClick={() => toggleListFilter(list.id)}
-                      >
-                        <span
-                          className={`cal-toggle-box ${checked ? "checked" : ""}`}
-                          style={
-                            checked && accent
-                              ? { backgroundColor: accent, borderColor: accent }
-                              : undefined
-                          }
-                        >
-                          {checked ? (
-                            <CheckSmallIcon size={10} strokeWidth={3} />
-                          ) : null}
-                        </span>
-                        <span
-                          className="cal-filter-swatch"
-                          style={{ backgroundColor: accent }}
-                          aria-hidden="true"
-                        />
-                        <span className="cal-filter-list-label">
-                          {displayListName(list, locale)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-          </div>
+          <button
+            type="button"
+            className={`cal-tool-btn cal-ended-btn ${showEnded ? "active" : ""}`}
+            aria-pressed={showEnded}
+            title={
+              showEnded
+                ? t("calendar.hideEndedTitle")
+                : t("calendar.showEndedTitle")
+            }
+            onClick={() => setShowEnded((v) => !v)}
+          >
+            <CompletedIcon size={14} strokeWidth={1.7} />
+            <span>{t("calendar.endedToggle")}</span>
+          </button>
           <div className="cal-mode-switch" role="tablist">
             <button
               type="button"
@@ -769,7 +639,7 @@ export function CalendarView({
               <div className="cal-agenda-empty">
                 <CalendarIcon size={36} strokeWidth={1.4} className="cal-agenda-empty-icon" />
                 <div className="cal-agenda-empty-title">
-                  {t(showTodos ? "calendar.noUpcomingTasks" : "calendar.noUpcomingEvents")}
+                  {t("calendar.noUpcomingTasks")}
                 </div>
               </div>
             ) : (

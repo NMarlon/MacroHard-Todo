@@ -13,6 +13,7 @@ import {
   getChineseDayBadge,
   groupTasksByCalendarDate,
   headerInfo,
+  isCalendarItemEnded,
   listAccentColor,
   normalizeDb,
   partitionWeekCalendarTasks,
@@ -506,5 +507,60 @@ describe("Calendar domain helpers & view integration (#9)", () => {
     expect(
       listAccentColor({ color: "linear-gradient(135deg,#e46b67,#d14545)" }, false),
     ).toBe("#d14545");
+  });
+
+  it("identifies ended calendar items (completed todos + past events) and filters them cleanly", () => {
+    const db = createDB("dev_1");
+    const today = "2026-12-14";
+    const pastEvent = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Past conference",
+      startDate: "2026-12-10",
+      dueDate: "2026-12-11",
+    });
+    const ongoingSpanEvent = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Ongoing sprint",
+      startDate: "2026-12-12",
+      dueDate: "2026-12-16",
+    });
+    const doneTodo = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Finished todo",
+      dueDate: "2026-12-14",
+      completed: true,
+      completedAt: Date.now(),
+    });
+    const openTodo = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      title: "Open todo",
+      dueDate: "2026-12-14",
+    });
+    db.tasks.push(pastEvent, ongoingSpanEvent, doneTodo, openTodo);
+
+    expect(isCalendarItemEnded(pastEvent, today)).toBe(true);
+    expect(isCalendarItemEnded(ongoingSpanEvent, today)).toBe(false);
+    expect(isCalendarItemEnded(doneTodo, today)).toBe(true);
+    expect(isCalendarItemEnded(openTodo, today)).toBe(false);
+
+    // Default includes both ended and active items for review
+    const allGrouped = groupTasksByCalendarDate(db, { today });
+    expect((allGrouped.get("2026-12-10") ?? []).map((t) => t.id)).toEqual([pastEvent.id]);
+    expect((allGrouped.get("2026-12-14") ?? []).map((t) => t.id)).toContain(doneTodo.id);
+    expect((allGrouped.get("2026-12-14") ?? []).map((t) => t.id)).toContain(openTodo.id);
+
+    // Hiding ended removes completed todos and past events while preserving ongoing span events & open todos
+    const activeOnly = groupTasksByCalendarDate(db, {
+      includeCompleted: false,
+      includePastEvents: false,
+      today,
+    });
+    expect(activeOnly.get("2026-12-10")).toBeUndefined();
+    expect((activeOnly.get("2026-12-14") ?? []).map((t) => t.id)).toEqual([
+      ongoingSpanEvent.id,
+      openTodo.id,
+    ]);
   });
 });

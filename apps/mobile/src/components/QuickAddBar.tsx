@@ -62,6 +62,8 @@ interface QuickAddBarProps {
   defaultDueDate?: string;
   defaultDueTime?: string;
   defaultKind?: TaskKind;
+  /** 允许在输入栏内原地切换日程 / 待办（用于日历视图） */
+  allowKindSwitch?: boolean;
   /** 沉浸式页面（如日历）不渲染底部收起态，仅由外部按钮打开 */
   hideClosedBar?: boolean;
   onOpenChange: (open: boolean) => void;
@@ -78,6 +80,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       defaultDueDate,
       defaultDueTime,
       defaultKind,
+      allowKindSwitch,
       hideClosedBar,
       onOpenChange,
     },
@@ -99,8 +102,19 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
 
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     const [quickTitle, setQuickTitle] = useState("");
-    const quickKind: TaskKind = defaultKind ?? "todo";
+    const [selectedKind, setSelectedKind] = useState<TaskKind>(
+      defaultKind ?? "todo",
+    );
+    const quickKind: TaskKind = allowKindSwitch
+      ? selectedKind
+      : (defaultKind ?? "todo");
     const [quickMyDay, setQuickMyDay] = useState(false);
+
+    useEffect(() => {
+      if (allowKindSwitch) {
+        setSelectedKind(defaultKind ?? "event");
+      }
+    }, [allowKindSwitch, defaultKind]);
     const [quickImportant, setQuickImportant] = useState(false);
     const [quickDueDate, setQuickDueDate] = useState<string | undefined>(
       undefined,
@@ -323,7 +337,11 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                           date: dueDateLabel(quickDueDate, locale),
                         })
                       : t("task.addEventPlaceholder")
-                    : t("task.addPlaceholder")
+                    : allowKindSwitch && quickDueDate
+                      ? t("calendar.addTodoForDate", {
+                          date: dueDateLabel(quickDueDate, locale),
+                        })
+                      : t("task.addPlaceholder")
                 }
                 placeholderTextColor={palette.textMuted}
                 returnKeyType="done"
@@ -348,6 +366,45 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               keyboardShouldPersistTaps="always"
               contentContainerStyle={styles.composerToolRow}
             >
+              {allowKindSwitch ? (
+                <View
+                  style={[
+                    styles.kindSwitchTrack,
+                    { backgroundColor: palette.bgGrouped },
+                  ]}
+                  accessibilityRole="tablist"
+                >
+                  {(["event", "todo"] as const).map((k) => {
+                    const active = quickKind === k;
+                    return (
+                      <Pressable
+                        key={k}
+                        style={[
+                          styles.kindSwitchTab,
+                          active && { backgroundColor: palette.card },
+                        ]}
+                        onPress={() => setSelectedKind(k)}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text
+                          style={[
+                            styles.kindSwitchText,
+                            {
+                              color: active
+                                ? accentColor
+                                : palette.textSecondary,
+                              fontWeight: active ? "600" : "400",
+                            },
+                          ]}
+                        >
+                          {t(k === "event" ? "task.kind.event" : "task.kind.todo")}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
               {quickKind === "todo" ? (
               <Pressable
                 style={[
@@ -638,5 +695,22 @@ const styles = StyleSheet.create({
   toolChipText: {
     fontSize: 14,
     fontWeight: "500",
+  },
+  kindSwitchTrack: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 8,
+    padding: 2,
+    gap: 2,
+  },
+  kindSwitchTab: {
+    paddingHorizontal: 10,
+    height: 30,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  kindSwitchText: {
+    fontSize: 13,
   },
 });

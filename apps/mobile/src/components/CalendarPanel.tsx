@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from "react-native";
@@ -16,6 +15,7 @@ import {
   Calendar as CalendarIcon,
   CalendarCheck,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -23,8 +23,7 @@ import {
   FileText,
   Hourglass,
   List as ListIcon,
-  ListFilter,
-  Palette,
+  MoreHorizontal,
   Paperclip,
   Plus,
   Repeat,
@@ -47,6 +46,7 @@ import {
   getChineseDayBadge,
   getChineseDaySubLabel,
   groupTasksByCalendarDate,
+  isCalendarItemEnded,
   isEventTask,
   isRecurringOverdueOnDate,
   isTaskAllDay,
@@ -236,10 +236,7 @@ export function CalendarPanel({
   const [pickerYear, setPickerYear] = useState(() =>
     isoToDate(selectedDate || today).getFullYear(),
   );
-  const [showTodos, setShowTodos] = useState(true);
-  const [showCompleted, setShowCompleted] = useState(true);
-  const [hiddenListIds, setHiddenListIds] = useState<Set<string>>(() => new Set());
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [showEnded, setShowEnded] = useState(true);
 
   const weekStartsOn = useMemo(
     () => resolveWeekStartsOn(db.settings.weekStartsOn),
@@ -272,20 +269,6 @@ export function CalendarPanel({
     return map;
   }, [allLists, palette.dark]);
 
-  const visibleListIds = useMemo(() => {
-    if (hiddenListIds.size === 0) return undefined;
-    return allLists.filter((l) => !hiddenListIds.has(l.id)).map((l) => l.id);
-  }, [allLists, hiddenListIds]);
-
-  const toggleListFilter = useCallback((listId: string) => {
-    setHiddenListIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(listId)) next.delete(listId);
-      else next.add(listId);
-      return next;
-    });
-  }, []);
-
   const cursorDate = useMemo(() => isoToDate(cursorISO), [cursorISO]);
 
   const monthCells = useMemo(
@@ -306,11 +289,12 @@ export function CalendarPanel({
   const tasksByDate = useMemo(
     () =>
       groupTasksByCalendarDate(db, {
-        includeTodos: showTodos,
-        includeCompleted: showCompleted,
-        listIds: visibleListIds,
+        includeTodos: true,
+        includeCompleted: showEnded,
+        includePastEvents: showEnded,
+        today,
       }),
-    [db, showTodos, showCompleted, visibleListIds],
+    [db, showEnded, today],
   );
 
   const selectedDayItems = useMemo(
@@ -320,13 +304,11 @@ export function CalendarPanel({
 
   const agendaData = useMemo(() => {
     const visible = activeTasks(db).filter((item) => {
-      if (hiddenListIds.size > 0 && hiddenListIds.has(item.listId)) return false;
-      if (!showTodos && !isEventTask(item)) return false;
-      if (!showCompleted && !isEventTask(item) && item.completed) return false;
+      if (!showEnded && isCalendarItemEnded(item, today)) return false;
       return true;
     });
     return buildCalendarAgendaSections(visible, today);
-  }, [db, hiddenListIds, showTodos, showCompleted, today]);
+  }, [db, showEnded, today]);
 
   const periodTitle = useMemo(
     () =>
@@ -427,7 +409,6 @@ export function CalendarPanel({
           <Pressable
             style={styles.periodBtn}
             onPress={() => {
-              setFilterOpen(false);
               if (!monthPickerOpen) setPickerYear(cursorDate.getFullYear());
               setMonthPickerOpen((v) => !v);
             }}
@@ -459,7 +440,6 @@ export function CalendarPanel({
               LayoutAnimation.Presets.easeInEaseOut,
             );
             setMonthPickerOpen(false);
-            setFilterOpen(false);
             setAgendaMode((v) => !v);
           }}
           hitSlop={6}
@@ -479,23 +459,27 @@ export function CalendarPanel({
         <Pressable
           style={[
             styles.headerBtn,
-            (showTodos || filterOpen) && {
+            showEnded && {
               backgroundColor: palette.card,
               borderRadius: 6,
             },
           ]}
           onPress={() => {
             setMonthPickerOpen(false);
-            setFilterOpen((v) => !v);
+            setShowEnded((v) => !v);
           }}
           hitSlop={6}
           accessibilityRole="button"
-          accessibilityState={{ expanded: filterOpen, selected: showTodos }}
-          accessibilityLabel={t("calendar.filter")}
+          accessibilityState={{ selected: showEnded }}
+          accessibilityLabel={
+            showEnded
+              ? t("calendar.hideEndedTitle")
+              : t("calendar.showEndedTitle")
+          }
         >
-          <ListFilter
+          <CheckCircle2
             size={16}
-            color={showTodos || filterOpen ? palette.accent : headerFg}
+            color={showEnded ? palette.accent : headerFg}
           />
         </Pressable>
 
@@ -510,6 +494,21 @@ export function CalendarPanel({
         >
           <Plus size={19} color={headerFg} />
         </Pressable>
+
+        {onOpenTheme ? (
+          <Pressable
+            style={styles.headerBtn}
+            onPress={() => {
+              setMonthPickerOpen(false);
+              onOpenTheme();
+            }}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={t("theme.change")}
+          >
+            <MoreHorizontal size={18} color={headerFg} />
+          </Pressable>
+        ) : null}
       </View>
 
       {/* 主卡片：日程列表模式 OR 可折叠月历/周条 + 选中日列表 */}
@@ -558,11 +557,7 @@ export function CalendarPanel({
                   variant="inline"
                   compact={false}
                   accentColor={palette.accent}
-                  title={t(
-                    showTodos
-                      ? "calendar.noUpcomingTasks"
-                      : "calendar.noUpcomingEvents",
-                  )}
+                  title={t("calendar.noUpcomingTasks")}
                   actionLabel={t("task.addEventPlaceholder")}
                   actionIcon={<Plus size={15} color={palette.accent} />}
                   onAction={onAdd}
@@ -886,9 +881,7 @@ export function CalendarPanel({
               variant="inline"
               compact={mode === "month"}
               accentColor={palette.accent}
-              title={t(
-                showTodos ? "calendar.noTasksOnDay" : "calendar.noEventsOnDay",
-              )}
+              title={t("calendar.noTasksOnDay")}
               actionLabel={t("task.addEventPlaceholder")}
               actionIcon={<Plus size={15} color={palette.accent} />}
               onAction={onAdd}
@@ -911,158 +904,6 @@ export function CalendarPanel({
           </>
         )}
       </View>
-
-      {/* 筛选轻量锚定浮层：贴近右上角按钮悬浮（iOS Menu / Material DropdownMenu 规范，不顶飞布局、零跨屏移动） */}
-      <Modal
-        visible={filterOpen}
-        transparent
-        statusBarTranslucent
-        animationType="fade"
-        onRequestClose={() => setFilterOpen(false)}
-      >
-        <Pressable
-          style={styles.popoverBackdrop}
-          onPress={() => setFilterOpen(false)}
-        >
-          <Pressable
-            style={[
-              styles.filterPopover,
-              {
-                top: topInset + 46,
-                backgroundColor: palette.card,
-                borderColor: palette.border,
-              },
-            ]}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <Pressable
-              style={[
-                styles.popoverSwitchRow,
-                { borderBottomColor: palette.border },
-              ]}
-              onPress={() => setShowTodos((v) => !v)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: showTodos }}
-            >
-              <Text style={[styles.popoverRowLabel, { color: palette.text }]}>
-                {t("calendar.showTodos")}
-              </Text>
-              <Switch
-                value={showTodos}
-                onValueChange={setShowTodos}
-                trackColor={{
-                  false: palette.dark ? "#48484c" : "#c7c7cc",
-                  true: palette.accent,
-                }}
-                thumbColor="#ffffff"
-              />
-            </Pressable>
-
-            <Pressable
-              style={[
-                styles.popoverSwitchRow,
-                !onOpenTheme && styles.popoverSwitchRowLast,
-                { borderBottomColor: palette.border },
-                !showTodos && { opacity: 0.45 },
-              ]}
-              disabled={!showTodos}
-              onPress={() => setShowCompleted((v) => !v)}
-              accessibilityRole="switch"
-              accessibilityState={{
-                checked: showTodos && showCompleted,
-                disabled: !showTodos,
-              }}
-            >
-              <Text style={[styles.popoverRowLabel, { color: palette.text }]}>
-                {t("calendar.showCompleted")}
-              </Text>
-              <Switch
-                value={showTodos && showCompleted}
-                disabled={!showTodos}
-                onValueChange={setShowCompleted}
-                trackColor={{
-                  false: palette.dark ? "#48484c" : "#c7c7cc",
-                  true: palette.accent,
-                }}
-                thumbColor="#ffffff"
-              />
-            </Pressable>
-
-            <View
-              style={[
-                styles.popoverSectionHead,
-                { borderTopColor: palette.border },
-              ]}
-            >
-              <Text style={[styles.popoverSectionLabel, { color: palette.textMuted }]}>
-                {t("calendar.filterLists")}
-              </Text>
-              <Pressable
-                hitSlop={6}
-                onPress={() =>
-                  setHiddenListIds(
-                    hiddenListIds.size === 0
-                      ? new Set(allLists.map((l) => l.id))
-                      : new Set(),
-                  )
-                }
-              >
-                <Text style={[styles.popoverAllBtn, { color: palette.accent }]}>
-                  {t("calendar.filterAllLists")}
-                </Text>
-              </Pressable>
-            </View>
-            <ScrollView style={styles.popoverListScroll} nestedScrollEnabled>
-              {allLists.map((list) => {
-                const checked = !hiddenListIds.has(list.id);
-                const swatch = listColorById.get(list.id) ?? palette.accent;
-                return (
-                  <Pressable
-                    key={list.id}
-                    style={[
-                      styles.popoverListRow,
-                      { borderBottomColor: palette.border },
-                    ]}
-                    onPress={() => toggleListFilter(list.id)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked }}
-                  >
-                    <View
-                      style={[styles.popoverSwatch, { backgroundColor: swatch }]}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.popoverListText, { color: palette.text }]}
-                    >
-                      {displayListName(list, locale)}
-                    </Text>
-                    {checked ? (
-                      <Check size={15} color={swatch} strokeWidth={2.5} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            {onOpenTheme ? (
-              <Pressable
-                style={[styles.popoverSwitchRow, styles.popoverSwitchRowLast]}
-                onPress={() => {
-                  setFilterOpen(false);
-                  onOpenTheme();
-                }}
-              >
-                <View style={styles.popoverActionLeft}>
-                  <Palette size={16} color={palette.textSecondary} />
-                  <Text style={[styles.popoverRowLabel, { color: palette.text }]}>
-                    {t("theme.change")}
-                  </Text>
-                </View>
-              </Pressable>
-            ) : null}
-          </Pressable>
-        </Pressable>
-      </Modal>
 
       {/* 年月快速选择锚定浮层：贴近顶部年月按钮悬浮，不挤压下方日历 */}
       <Modal

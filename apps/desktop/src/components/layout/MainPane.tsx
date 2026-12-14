@@ -166,6 +166,7 @@ export function MainPane({
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [calendarDate, setCalendarDate] = useState(() => todayISO());
+  const [calendarQuickKind, setCalendarQuickKind] = useState<TaskKind>("event");
   const [kindTab, setKindTab] = useState<TaskKind>("todo");
   const [showPastEvents, setShowPastEvents] = useState(false);
   const [weekPlannerOpen, setWeekPlannerOpen] = useState(false);
@@ -244,11 +245,7 @@ export function MainPane({
 
   const plannerTasks = useMemo(() => {
     if (!plannerVisible) return [];
-    return activeTasks(db).filter((item) => {
-      if (isEventTask(item)) return true;
-      if (item.completed) return false;
-      return taskCalendarRange(item) !== null;
-    });
+    return activeTasks(db).filter((item) => taskCalendarRange(item) !== null);
   }, [db, plannerVisible]);
 
   const weekStartsOn = useMemo(
@@ -1162,14 +1159,21 @@ export function MainPane({
       {isCalendar ? (
         <QuickAdd
           listId={targetListId}
-          kind="event"
+          kind={calendarQuickKind}
+          allowKindSwitch
+          onKindChange={setCalendarQuickKind}
           myDay={false}
           important={false}
           dueToday={false}
           defaultDueDate={calendarDate}
-          placeholder={t("calendar.addEventForDate", {
-            date: dueDateLabel(calendarDate, locale),
-          })}
+          placeholder={t(
+            calendarQuickKind === "event"
+              ? "calendar.addEventForDate"
+              : "calendar.addTodoForDate",
+            {
+              date: dueDateLabel(calendarDate, locale),
+            },
+          )}
         />
       ) : null}
     </main>

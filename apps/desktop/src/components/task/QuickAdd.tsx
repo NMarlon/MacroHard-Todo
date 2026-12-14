@@ -7,6 +7,8 @@ import { CalendarIcon, PlusIcon } from "../ui/icons";
 export function QuickAdd({
   listId,
   kind = "todo",
+  allowKindSwitch = false,
+  onKindChange,
   myDay,
   important,
   dueToday,
@@ -15,6 +17,8 @@ export function QuickAdd({
 }: {
   listId?: string;
   kind?: TaskKind;
+  allowKindSwitch?: boolean;
+  onKindChange?: (next: TaskKind) => void;
   myDay?: boolean | string;
   important?: boolean;
   dueToday?: boolean;
@@ -68,6 +72,36 @@ export function QuickAdd({
       (isEvent ? t("task.addEventPlaceholder") : t("task.addPlaceholder")))
     : t("quickAdd.noList");
 
+  const kindSwitcher =
+    allowKindSwitch && onKindChange ? (
+      <div
+        className="quick-add-kind-switch"
+        role="tablist"
+        aria-label={t("task.kind.event")}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isEvent}
+          className={`quick-add-kind-tab ${isEvent ? "active" : ""}`}
+          onClick={() => onKindChange("event")}
+        >
+          {t("task.kind.event")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isEvent}
+          className={`quick-add-kind-tab ${!isEvent ? "active" : ""}`}
+          onClick={() => onKindChange("todo")}
+        >
+          {t("task.kind.todo")}
+        </button>
+      </div>
+    ) : null;
+
   return (
     <div className={`quick-add ${editing ? "editing" : ""}`}>
       {editing ? (
@@ -106,20 +140,24 @@ export function QuickAdd({
               if (!value.trim()) setEditing(false);
             }}
           />
+          {kindSwitcher}
           <span className="hint">{t("quickAdd.enterHint")}</span>
         </div>
       ) : (
-        <button
-          type="button"
-          className="quick-add-trigger"
-          disabled={!listId}
-          onClick={() => setEditing(true)}
-        >
-          <span className="plus">
-            <PlusIcon />
-          </span>
-          <span className="quick-add-label">{labelText}</span>
-        </button>
+        <>
+          <button
+            type="button"
+            className="quick-add-trigger"
+            disabled={!listId}
+            onClick={() => setEditing(true)}
+          >
+            <span className="plus">
+              <PlusIcon />
+            </span>
+            <span className="quick-add-label">{labelText}</span>
+          </button>
+          {kindSwitcher}
+        </>
       )}
     </div>
   );
