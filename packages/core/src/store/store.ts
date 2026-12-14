@@ -1303,24 +1303,38 @@ export function createTodoStore(adapter: PlatformAdapter) {
         const db = get().db;
         const listById = new Map(db.lists.map((l) => [l.id, l]));
         const colList = t("csv.list");
+        const colKind = t("csv.kind");
         const colTitle = t("csv.title");
         const colNotes = t("csv.notes");
+        const colStartDate = t("csv.startDate");
+        const colStartTime = t("csv.startTime");
         const colDueDate = t("csv.dueDate");
         const colDueTime = t("csv.dueTime");
+        const colAllDay = t("csv.allDay");
+        const colTimeblock = t("csv.timeblock");
         const colImportant = t("csv.important");
         const colCompleted = t("csv.completed");
         const colSteps = t("csv.steps");
         const yesLabel = t("common.yes");
+        const eventLabel = t("task.kind.event");
+        const todoLabel = t("task.kind.todo");
         const rows = activeTasks(db).map((task) => {
           const list = listById.get(task.listId);
+          const isEvent = isEventTask(task);
+          const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
           return {
             [colList]: list ? displayListName(list) : "",
+            [colKind]: isEvent ? eventLabel : todoLabel,
             [colTitle]: task.title,
             [colNotes]: task.notes ?? "",
+            [colStartDate]: task.startDate ?? "",
+            [colStartTime]: task.startTime ?? "",
             [colDueDate]: task.dueDate ?? "",
             [colDueTime]: task.dueTime ?? "",
+            [colAllDay]: isEvent && task.isAllDay ? yesLabel : "",
+            [colTimeblock]: tb ? `${tb.date} ${tb.startTime}-${tb.endTime}` : "",
             [colImportant]: task.importance === "high" ? yesLabel : "",
-            [colCompleted]: task.completed ? yesLabel : "",
+            [colCompleted]: !isEvent && task.completed ? yesLabel : "",
             [colSteps]: task.steps
               .filter((s) => !s.deletedAt)
               .map((s) => `${s.completed ? "[x]" : "[ ]"} ${s.title}`)
@@ -1368,16 +1382,49 @@ export function createTodoStore(adapter: PlatformAdapter) {
           const title = (row["标题"] ?? row["Title"] ?? row["title"] ?? "").trim();
           if (!title) continue;
           const listId = findOrCreateList(row["列表"] ?? row["List"] ?? row["list"] ?? "");
+          const kindRaw = (row["类型"] ?? row["Kind"] ?? row["kind"] ?? "").trim().toLowerCase();
+          const startRaw = (row["开始日期"] ?? row["Start Date"] ?? row["startDate"] ?? "").trim();
+          const startDate = /^\d{4}-\d{2}-\d{2}$/.test(startRaw) ? startRaw : undefined;
+          const startTimeRaw = (row["开始时间"] ?? row["Start Time"] ?? row["startTime"] ?? "").trim();
+          const startTime = /^\d{2}:\d{2}$/.test(startTimeRaw) ? startTimeRaw : undefined;
           const dueRaw = (row["截止日期"] ?? row["Due Date"] ?? row["due"] ?? "").trim();
           const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : undefined;
           const dueTimeRaw = (row["截止时间"] ?? row["Due Time"] ?? row["dueTime"] ?? "").trim();
           const dueTime = /^\d{2}:\d{2}$/.test(dueTimeRaw) ? dueTimeRaw : undefined;
+          const isEvent =
+            kindRaw === "event" ||
+            kindRaw === "日程" ||
+            (kindRaw === "" && Boolean(startDate));
+          const allDayRaw = (row["全天"] ?? row["All Day"] ?? row["allDay"] ?? "").trim().toLowerCase();
+          const isAllDay = isEvent
+            ? allDayRaw
+              ? ["是", "true", "yes", "1"].includes(allDayRaw)
+              : !startTime && !dueTime
+            : undefined;
+          const tbRaw = (
+            row["专注时段"] ??
+            row["Focus Timeblock"] ??
+            row["timeblock"] ??
+            ""
+          ).trim();
+          const tbMatch = !isEvent
+            ? tbRaw.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})[-–](\d{2}:\d{2})$/)
+            : null;
+          const timeblock = tbMatch
+            ? sanitizeTaskTimeblock({
+                date: tbMatch[1],
+                startTime: tbMatch[2],
+                endTime: tbMatch[3],
+              })
+            : undefined;
           const important = ["是", "true", "yes", "1", "high"].includes(
             (row["重要"] ?? row["Important"] ?? row["important"] ?? "").trim().toLowerCase(),
           );
-          const completed = ["是", "true", "yes", "1"].includes(
-            (row["已完成"] ?? row["Completed"] ?? row["completed"] ?? "").trim().toLowerCase(),
-          );
+          const completed =
+            !isEvent &&
+            ["是", "true", "yes", "1"].includes(
+              (row["已完成"] ?? row["Completed"] ?? row["completed"] ?? "").trim().toLowerCase(),
+            );
           const steps = (row["步骤"] ?? row["Steps"] ?? row["steps"] ?? "")
             .split("|")
             .map((part) => part.trim())
@@ -1397,12 +1444,24 @@ export function createTodoStore(adapter: PlatformAdapter) {
               -1,
               ...tasks.filter((t) => t.listId === listId && !t.deletedAt).map((t) => t.order),
             ) + 1;
+          const schedule = normalizeTaskSchedule(
+            {
+              startDate: isEvent ? (startDate ?? dueDate) : undefined,
+              startTime: isEvent ? startTime : undefined,
+              dueDate: isEvent ? (dueDate ?? startDate) : dueDate,
+              dueTime,
+              isAllDay,
+            },
+            undefined,
+            { kind: isEvent ? "event" : "todo" },
+          );
           const task = createTask(db.deviceId, {
             listId,
+            kind: isEvent ? "event" : "todo",
             title,
             notes: (row["备注"] ?? row["Notes"] ?? row["notes"] ?? "").trim() || undefined,
-            dueDate,
-            dueTime,
+            ...schedule,
+            timeblock,
             importance: important ? "high" : "normal",
             completed,
             completedAt: completed ? now : undefined,

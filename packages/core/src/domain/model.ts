@@ -845,6 +845,7 @@ export function createTask(
     dueDate: input.dueDate,
     dueTime: input.dueTime,
     isAllDay: input.isAllDay,
+    timeblock: isEvent ? undefined : input.timeblock,
     reminders: input.reminders,
     reminderAt: input.reminderAt,
     importance: input.importance ?? "normal",

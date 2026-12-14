@@ -19,12 +19,13 @@ import {
   createLogger,
   DESKTOP_WIDGET_SIZE_PRESETS,
   displayListName,
-  dueLabel,
   formatLogError,
+  formatTaskScheduleLabel,
   isEventTask,
   isVersionSkipped,
   matchDesktopWidgetSizePreset,
   normalizeDesktopWidgetSettings,
+  resolveTaskReminderTimestamps,
   shouldAutoCheckUpdate,
   t as coreT,
   todayISO,
@@ -330,23 +331,32 @@ export default function App() {
       const st = useStore.getState();
       if (!st.db.settings.reminderEnabled) return;
       const now = Date.now();
-      for (const t of st.db.tasks) {
-        if (t.deletedAt || t.completed || !t.reminderAt) continue;
-        const key = `${t.id}@${t.reminderAt}`;
-        if (t.reminderAt <= now - 10 * 60 * 1000) {
-          notified.add(key);
-          continue;
-        }
-        if (t.reminderAt <= now && !notified.has(key)) {
-          notified.add(key);
-          const list = st.db.lists.find((l) => l.id === t.listId && !l.deletedAt);
-          const listName = displayListName(list ?? { id: t.listId, name: "" });
-          const due = t.dueDate ? dueLabel(t.dueDate, t.dueTime) : "";
-          const body = due ? `${listName} · ${due}` : listName;
-          try {
-            sendNotification({ title: t.title, body });
-          } catch {
-            /* ignore */
+      for (const task of st.db.tasks) {
+        if (task.deletedAt || (!isEventTask(task) && task.completed)) continue;
+        const stamps = resolveTaskReminderTimestamps(task);
+        if (stamps.length === 0) continue;
+        for (const stamp of stamps) {
+          const key = `${task.id}@${stamp}`;
+          if (stamp <= now - 10 * 60 * 1000) {
+            notified.add(key);
+            continue;
+          }
+          if (stamp <= now && !notified.has(key)) {
+            notified.add(key);
+            const list = st.db.lists.find(
+              (l) => l.id === task.listId && !l.deletedAt,
+            );
+            const listName = displayListName(
+              list ?? { id: task.listId, name: "" },
+              locale,
+            );
+            const schedule = formatTaskScheduleLabel(task, locale);
+            const body = schedule ? `${listName} · ${schedule}` : listName;
+            try {
+              sendNotification({ title: task.title, body });
+            } catch {
+              /* ignore */
+            }
           }
         }
       }
@@ -370,7 +380,7 @@ export default function App() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [ready]);
+  }, [ready, locale]);
 
   // 跨天或窗口恢复可见时检查「我的一天」未完成顺延（不依赖 db，避免写回循环）
   useEffect(() => {

@@ -6846,6 +6846,17 @@ html[data-window="widget"] #root {
   color: var(--accent);
 }
 
+.widget-event-icon {
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
 .widget-task-main {
   flex: 1;
   min-width: 0;

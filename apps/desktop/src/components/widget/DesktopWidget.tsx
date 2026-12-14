@@ -17,10 +17,13 @@ import {
   dateToISO,
   displayListName,
   dueDateLabel,
+  eventsForView,
+  formatTaskScheduleLabel,
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
   groupTasksByCalendarDate,
+  isEventTask,
   isoToDate,
   normalizeDb,
   normalizeDesktopWidgetSettings,
@@ -33,6 +36,7 @@ import {
   tasksForView,
   todayISO,
   tomorrowISO,
+  viewSupportsKindSwitch,
   widgetTaskSections,
   type DB,
   type DesktopWidgetDisplayMode,
@@ -221,10 +225,19 @@ export function DesktopWidget() {
 
   const sortKey = db?.settings.sortBy?.[effectiveViewKey] ?? "manual";
 
+  const today = todayISO();
+  const tomorrow = tomorrowISO();
+
   const listTasks = useMemo(() => {
     if (!db) return [];
-    return sortTasks(tasksForView(db, view), sortKey);
-  }, [db, view, sortKey]);
+    const todos = sortTasks(tasksForView(db, view), sortKey);
+    if (!viewSupportsKindSwitch(view)) return todos;
+    const upcomingEvents = eventsForView(db, view, today).filter((t) => {
+      const endDate = t.dueDate ?? t.startDate;
+      return Boolean(endDate && endDate >= today);
+    });
+    return [...upcomingEvents, ...todos];
+  }, [db, view, sortKey, today]);
 
   const sections = useMemo(() => {
     if (!db) return [];
@@ -281,9 +294,6 @@ export function DesktopWidget() {
     () => tasksByDate.get(selectedCalDate) ?? [],
     [tasksByDate, selectedCalDate],
   );
-
-  const today = todayISO();
-  const tomorrow = tomorrowISO();
 
   const shiftMonth = (delta: number) => {
     const next = new Date(
@@ -469,29 +479,41 @@ export function DesktopWidget() {
   };
 
   const renderTaskRow = (task: Task, showMeta = true) => {
-    const overdue = Boolean(task.dueDate && task.dueDate < today);
+    const isEvent = isEventTask(task);
+    const overdue = !isEvent && Boolean(task.dueDate && task.dueDate < today);
+    const metaLabel = isEvent
+      ? formatTaskScheduleLabel(task, locale)
+      : task.dueDate
+        ? dueDateLabel(task.dueDate, locale)
+        : null;
     return (
       <div
         key={task.id}
-        className="widget-task-row"
+        className={`widget-task-row ${isEvent ? "is-event" : ""}`}
         onClick={() => openTask(task.id)}
       >
-        <button
-          type="button"
-          className="widget-check-btn"
-          aria-label={t("task.complete", undefined, locale)}
-          onClick={(e) => {
-            e.stopPropagation();
-            sendAction({ type: "toggleComplete", id: task.id });
-          }}
-        >
-          <CheckIcon size={11} strokeWidth={2.5} />
-        </button>
+        {isEvent ? (
+          <span className="widget-event-icon" aria-hidden="true">
+            <CalendarDaysIcon size={14} strokeWidth={1.7} />
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="widget-check-btn"
+            aria-label={t("task.complete", undefined, locale)}
+            onClick={(e) => {
+              e.stopPropagation();
+              sendAction({ type: "toggleComplete", id: task.id });
+            }}
+          >
+            <CheckIcon size={11} strokeWidth={2.5} />
+          </button>
+        )}
         <div className="widget-task-main">
           <div className="widget-task-title">{task.title}</div>
-          {roomy && showMeta && task.dueDate ? (
+          {roomy && showMeta && metaLabel ? (
             <div className={`widget-task-due ${overdue ? "overdue" : ""}`}>
-              {dueDateLabel(task.dueDate, locale)}
+              {metaLabel}
             </div>
           ) : null}
         </div>
