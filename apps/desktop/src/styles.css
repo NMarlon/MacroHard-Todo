@@ -8326,17 +8326,39 @@ html[data-window="widget"] #root {
   background: #479ef5;
 }
 
-.cal-agenda-group.past .cal-agenda-accent-bar {
-  opacity: 0.5;
+.cal-agenda-group.past .cal-agenda-accent-bar,
+.cal-agenda-row.done .cal-agenda-accent-bar,
+.cal-agenda-row.event-past .cal-agenda-accent-bar {
+  opacity: 0.45;
 }
 
 .cal-agenda-time-col {
-  width: 92px;
+  width: 86px;
   flex-shrink: 0;
   font-size: 12px;
   font-weight: 400;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+.cal-agenda-lead {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-agenda-event-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+
+.cal-agenda-event-icon.past {
+  color: var(--text-tertiary);
 }
 
 .cal-agenda-row.is-event .cal-agenda-time-col {
@@ -8368,7 +8390,8 @@ html[data-window="widget"] #root {
   text-overflow: ellipsis;
 }
 
-.cal-agenda-row.done .cal-agenda-title {
+.cal-agenda-row.done .cal-agenda-title,
+.cal-agenda-row.event-past .cal-agenda-title {
   text-decoration: line-through;
   color: var(--text-secondary);
 }

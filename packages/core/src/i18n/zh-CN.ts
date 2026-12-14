@@ -93,7 +93,7 @@ export const zhCN = {
   "calendar.month": "月",
   "calendar.week": "周",
   "calendar.agenda": "列表",
-  "calendar.agendaTitle": "日程列表",
+  "calendar.agendaTitle": "排期列表",
   "calendar.today": "今天",
   "calendar.prev": "上一周期",
   "calendar.next": "下一周期",

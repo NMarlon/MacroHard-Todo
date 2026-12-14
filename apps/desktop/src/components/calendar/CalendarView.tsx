@@ -70,6 +70,7 @@ import { useStore } from "../../store/useStore";
 import {
   AttachIcon,
   BellIcon,
+  CalendarCheckIcon,
   CalendarIcon,
   CheckSmallIcon,
   ChevronDownIcon,
@@ -1152,16 +1153,28 @@ function DesktopAgendaSection({
         {section.tasks.map((task) => {
           const isEvent = isEventTask(task);
           const allDay = isTaskAllDay(task);
+          const eventPast =
+            isEvent && Boolean((task.dueDate ?? task.startDate) && (task.dueDate ?? task.startDate)! < today);
           const overdue =
             !isEvent && !task.completed && isTaskOverdueOnDate(task, today);
           const spanProgress =
             isEvent || !task.completed
               ? formatSpanProgressLabel(task, today, locale)
               : null;
-          const scheduleLabel = formatTaskScheduleLabel(task, locale);
+          const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
+          const rawScheduleLabel = formatTaskScheduleLabel(task, locale);
+          // 单日日程时间与日期已在分组标题+左侧时间列完整展示，仅跨天日程或带不同截止日的待办显示副时间标签
+          const scheduleLabel = isEvent
+            ? isMultiDaySpan(task)
+              ? rawScheduleLabel
+              : null
+            : tb
+              ? rawScheduleLabel
+              : task.dueDate && task.dueDate !== section.date
+                ? rawScheduleLabel
+                : null;
           const listName = listNames.get(task.listId);
           const listAccent = listColorMap.get(task.listId);
-          const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
           const timeSlot = isEvent
             ? allDay
               ? t("calendar.allDay")
@@ -1170,7 +1183,7 @@ function DesktopAgendaSection({
                 : task.startTime ?? task.dueTime ?? t("calendar.allDay")
             : tb
               ? `${tb.startTime}–${tb.endTime}`
-              : task.dueTime ?? t("task.kind.todo");
+              : task.dueTime ?? t("calendar.allDay");
           const reminderCount = resolveTaskReminderTimestamps(task).length;
           const attachments = (task.attachments ?? []).filter(
             (a) => !a.deletedAt,
@@ -1182,7 +1195,7 @@ function DesktopAgendaSection({
               key={task.id}
               className={`cal-agenda-row ${isEvent ? "is-event" : "is-todo"} ${
                 !isEvent && task.completed ? "done" : ""
-              } ${overdue ? "overdue" : ""} ${
+              } ${eventPast ? "event-past" : ""} ${overdue ? "overdue" : ""} ${
                 selectedTaskId === task.id ? "selected" : ""
               }`}
               onClick={() => {
@@ -1191,33 +1204,46 @@ function DesktopAgendaSection({
               }}
               onContextMenu={(ev) => onContextMenuTask(task, ev)}
             >
-              {isEvent ? (
-                <span
-                  className="cal-agenda-accent-bar"
-                  style={
-                    listAccent ? { backgroundColor: listAccent } : undefined
-                  }
-                  aria-hidden="true"
-                />
-              ) : (
-                <button
-                  type="button"
-                  className={`cal-pill-check ${task.completed ? "checked" : ""}`}
-                  aria-label={
-                    task.completed ? t("task.uncomplete") : t("task.complete")
-                  }
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleComplete(task.id);
-                  }}
-                >
-                  {task.completed ? (
-                    <CheckSmallIcon size={10} strokeWidth={3} />
-                  ) : null}
-                </button>
-              )}
+              <span
+                className="cal-agenda-accent-bar"
+                style={
+                  listAccent ? { backgroundColor: listAccent } : undefined
+                }
+                aria-hidden="true"
+              />
 
               <div className="cal-agenda-time-col">{timeSlot}</div>
+
+              <div className="cal-agenda-lead">
+                {isEvent ? (
+                  <span
+                    className={`cal-agenda-event-icon ${eventPast ? "past" : ""}`}
+                    aria-hidden="true"
+                  >
+                    {eventPast ? (
+                      <CalendarCheckIcon size={15} strokeWidth={1.6} />
+                    ) : (
+                      <CalendarIcon size={15} strokeWidth={1.6} />
+                    )}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className={`cal-pill-check ${task.completed ? "checked" : ""}`}
+                    aria-label={
+                      task.completed ? t("task.uncomplete") : t("task.complete")
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleComplete(task.id);
+                    }}
+                  >
+                    {task.completed ? (
+                      <CheckSmallIcon size={10} strokeWidth={3} />
+                    ) : null}
+                  </button>
+                )}
+              </div>
 
               <div className="cal-agenda-body">
                 <div className="cal-agenda-title">{task.title}</div>

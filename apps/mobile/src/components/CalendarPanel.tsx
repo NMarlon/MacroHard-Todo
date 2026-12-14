@@ -159,7 +159,7 @@ function resolveAgendaColors(
       subColor: palette.textMuted,
       bgColor: palette.dark ? "#282726" : "#f3f2f1",
       borderColor: "transparent",
-      leftBarColor: hasTb ? (listAccent ?? palette.accent) : undefined,
+      leftBarColor: `${listAccent ?? palette.accent}70`,
     };
   }
   if (!hasTb && isTaskOverdueOnDate(task, today)) {
@@ -168,6 +168,7 @@ function resolveAgendaColors(
       subColor: palette.dark ? "#f1707b" : "#a4262c",
       bgColor: palette.dark ? "#442726" : "#fde7e9",
       borderColor: "transparent",
+      leftBarColor: palette.danger,
     };
   }
   return {
@@ -175,7 +176,7 @@ function resolveAgendaColors(
     subColor: palette.textSecondary,
     bgColor: palette.card,
     borderColor: palette.border,
-    leftBarColor: hasTb ? (listAccent ?? palette.accent) : undefined,
+    leftBarColor: listAccent ?? palette.accent,
   };
 }
 
