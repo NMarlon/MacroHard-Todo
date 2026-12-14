@@ -540,8 +540,13 @@ export default function TaskDetailScreen() {
             multiline
             style={[
               styles.titleInput,
-              { color: !isEvent && task.completed ? palette.textMuted : palette.text },
-              !isEvent && task.completed && styles.titleDone,
+              {
+                color:
+                  (!isEvent && task.completed) || isPastEvent
+                    ? palette.textMuted
+                    : palette.text,
+              },
+              ((!isEvent && task.completed) || isPastEvent) && styles.titleDone,
             ]}
           />
 

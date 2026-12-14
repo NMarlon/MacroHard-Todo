@@ -46,7 +46,6 @@ interface SwipeableTaskCardProps {
   showMyDay?: boolean;
   includeDueToday?: boolean;
   includeOverdue?: boolean;
-  dimmed?: boolean;
   onPress: (task: Task) => void;
   onLongPress?: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
@@ -65,7 +64,6 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   showMyDay = true,
   includeDueToday = true,
   includeOverdue = false,
-  dimmed = false,
   onPress,
   onLongPress,
   onToggleComplete,
@@ -391,7 +389,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     });
   }
 
-  const isDone = !isEvent && task.completed;
+  const isDone = (!isEvent && task.completed) || isPastEvent;
 
   return (
     <View style={styles.wrapper}>
@@ -458,7 +456,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
               numberOfLines={2}
               style={[
                 styles.title,
-                { color: isDone || dimmed ? palette.textMuted : palette.text },
+                { color: isDone ? palette.textMuted : palette.text },
                 isDone && styles.titleDone,
               ]}
             >

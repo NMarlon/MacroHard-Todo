@@ -262,7 +262,11 @@ export function TaskRow({
         </button>
       )}
       <div className="task-main">
-        <div className={`task-title ${!isEvent && task.completed ? "completed" : ""}`}>
+        <div
+          className={`task-title ${
+            (!isEvent && task.completed) || isPastEvent ? "completed" : ""
+          }`}
+        >
           {task.title}
         </div>
         {meta.length > 0 ? (

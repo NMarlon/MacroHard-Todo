@@ -519,7 +519,9 @@ export function TaskDetail() {
             )}
             <textarea
               ref={titleRef}
-              className={`detail-title ${!isEvent && task.completed ? "completed" : ""}`}
+              className={`detail-title ${
+                (!isEvent && task.completed) || isPastEvent ? "completed" : ""
+              }`}
               rows={1}
               value={task.title}
               onChange={(e) => updateTask(task.id, { title: e.target.value })}

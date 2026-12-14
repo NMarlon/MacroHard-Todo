@@ -2165,9 +2165,6 @@ select {
 .section-block:first-child {
   margin-top: 4px;
 }
-.section-block-past .task-title {
-  color: var(--text-secondary);
-}
 .section-title {
   display: inline-flex;
   align-items: center;
@@ -7752,6 +7749,7 @@ html[data-window="widget"] #root {
 
 .cal-agenda-group.past .cal-agenda-title {
   color: var(--text-secondary);
+  text-decoration: line-through;
 }
 
 .cal-agenda-date-head {

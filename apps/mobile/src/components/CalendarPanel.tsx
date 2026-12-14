@@ -1272,7 +1272,8 @@ function AgendaCard({
           style={[
             styles.agendaCardTitle,
             { color: titleColor },
-            !isEvent && task.completed && styles.agendaCardTitleDone,
+            ((!isEvent && task.completed) || isPastEvent) &&
+              styles.agendaCardTitleDone,
           ]}
         >
           {task.title}
