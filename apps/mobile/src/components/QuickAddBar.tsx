@@ -360,51 +360,14 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               ) : null}
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="always"
-              contentContainerStyle={styles.composerToolRow}
-            >
-              {allowKindSwitch ? (
-                <View
-                  style={[
-                    styles.kindSwitchTrack,
-                    { backgroundColor: palette.bgGrouped },
-                  ]}
-                  accessibilityRole="tablist"
-                >
-                  {(["event", "todo"] as const).map((k) => {
-                    const active = quickKind === k;
-                    return (
-                      <Pressable
-                        key={k}
-                        style={[
-                          styles.kindSwitchTab,
-                          active && { backgroundColor: palette.card },
-                        ]}
-                        onPress={() => setSelectedKind(k)}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: active }}
-                      >
-                        <Text
-                          style={[
-                            styles.kindSwitchText,
-                            {
-                              color: active
-                                ? accentColor
-                                : palette.textSecondary,
-                              fontWeight: active ? "600" : "400",
-                            },
-                          ]}
-                        >
-                          {t(k === "event" ? "task.kind.event" : "task.kind.todo")}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
+            <View style={styles.composerFooterRow}>
+              <ScrollView
+                horizontal
+                style={styles.composerToolScroll}
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="always"
+                contentContainerStyle={styles.composerToolRow}
+              >
               {quickKind === "todo" ? (
               <Pressable
                 style={[
@@ -559,7 +522,47 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                   </Text>
                 ) : null}
               </Pressable>
-            </ScrollView>
+              </ScrollView>
+
+              {allowKindSwitch ? (
+                <View
+                  style={[
+                    styles.daySwitch,
+                    { backgroundColor: palette.bgGrouped },
+                  ]}
+                  accessibilityRole="tablist"
+                >
+                  {(["todo", "event"] as const).map((k) => {
+                    const active = quickKind === k;
+                    return (
+                      <Pressable
+                        key={k}
+                        style={[
+                          styles.dayTab,
+                          active && { backgroundColor: palette.card },
+                        ]}
+                        onPress={() => setSelectedKind(k)}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text
+                          style={[
+                            styles.dayTabText,
+                            {
+                              color: active
+                                ? palette.text
+                                : palette.textSecondary,
+                            },
+                          ]}
+                        >
+                          {t(k === "todo" ? "task.kind.todo" : "task.kind.event")}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </View>
           </View>
         ) : hideClosedBar ? null : (
           <View
@@ -677,6 +680,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  composerFooterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  composerToolScroll: {
+    flex: 1,
+  },
   composerToolRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -696,21 +707,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "500",
   },
-  kindSwitchTrack: {
+  daySwitch: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 8,
     padding: 2,
-    gap: 2,
+    borderRadius: 8,
   },
-  kindSwitchTab: {
-    paddingHorizontal: 10,
-    height: 30,
-    borderRadius: 6,
+  dayTab: {
+    minWidth: 50,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
-  kindSwitchText: {
+  dayTabText: {
     fontSize: 13,
+    fontWeight: "600",
   },
 });

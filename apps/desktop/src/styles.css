@@ -1773,39 +1773,25 @@ select {
   color: var(--text-tertiary);
 }
 
-.quick-add-kind-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.06);
+.quick-add .myday-day-switch,
+.main.on-image .quick-add .myday-day-switch {
   flex-shrink: 0;
+  background: var(--hover);
+  border-color: var(--border);
+  backdrop-filter: none;
 }
 
-:root[data-theme="dark"] .quick-add-kind-switch {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.quick-add-kind-tab {
-  height: 24px;
-  padding: 0 9px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 400;
+.main.on-image .quick-add .myday-day-tab {
   color: var(--text-secondary);
-  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 
-.quick-add-kind-tab:hover {
+.main.on-image .quick-add .myday-day-tab:hover {
   color: var(--text);
 }
 
-.quick-add-kind-tab.active {
-  background: var(--bg-input);
-  color: var(--accent);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+.main.on-image .quick-add .myday-day-tab.active {
+  background: var(--task-card-bg);
+  color: var(--text);
 }
 
 .cal-ended-btn {

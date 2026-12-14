@@ -75,29 +75,29 @@ export function QuickAdd({
   const kindSwitcher =
     allowKindSwitch && onKindChange ? (
       <div
-        className="quick-add-kind-switch"
+        className="myday-day-switch"
         role="tablist"
-        aria-label={t("task.kind.event")}
+        aria-label={t("task.kind.todo")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           role="tab"
-          aria-selected={isEvent}
-          className={`quick-add-kind-tab ${isEvent ? "active" : ""}`}
-          onClick={() => onKindChange("event")}
+          aria-selected={!isEvent}
+          className={`myday-day-tab ${!isEvent ? "active" : ""}`}
+          onClick={() => onKindChange("todo")}
         >
-          {t("task.kind.event")}
+          {t("task.kind.todo")}
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={!isEvent}
-          className={`quick-add-kind-tab ${!isEvent ? "active" : ""}`}
-          onClick={() => onKindChange("todo")}
+          aria-selected={isEvent}
+          className={`myday-day-tab ${isEvent ? "active" : ""}`}
+          onClick={() => onKindChange("event")}
         >
-          {t("task.kind.todo")}
+          {t("task.kind.event")}
         </button>
       </div>
     ) : null;
@@ -140,8 +140,8 @@ export function QuickAdd({
               if (!value.trim()) setEditing(false);
             }}
           />
-          {kindSwitcher}
           <span className="hint">{t("quickAdd.enterHint")}</span>
+          {kindSwitcher}
         </div>
       ) : (
         <>
