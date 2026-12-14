@@ -62,6 +62,7 @@ import {
   sanitizeTaskTimeblock,
   shiftEventStartDate,
   taskCalendarDate,
+  taskCalendarRange,
   taskToScheduleFields,
   timeblockDurationMinutes,
   todayISO,
@@ -241,7 +242,8 @@ export function MainPane({
     if (!plannerVisible) return [];
     return activeTasks(db).filter((item) => {
       if (isEventTask(item)) return true;
-      return hasTaskTimeblock(item) || Boolean(item.dueDate && item.dueTime);
+      if (item.completed) return false;
+      return taskCalendarRange(item) !== null;
     });
   }, [db, plannerVisible]);
 
@@ -326,8 +328,8 @@ export function MainPane({
         setPlannerSelectedDate(targetISO);
         return;
       }
+      const base = taskToScheduleFields(task);
       if (isSpanTask(task)) {
-        const base = taskToScheduleFields(task);
         const spanDays = getTaskSpanDays(task);
         updateTask(
           task.id,
@@ -337,8 +339,16 @@ export function MainPane({
             dueDate: addDaysISO(targetISO, spanDays),
           }),
         );
-        setPlannerSelectedDate(targetISO);
+      } else {
+        updateTask(
+          task.id,
+          normalizeTaskSchedule({
+            ...base,
+            dueDate: targetISO,
+          }),
+        );
       }
+      setPlannerSelectedDate(targetISO);
       return;
     }
 
