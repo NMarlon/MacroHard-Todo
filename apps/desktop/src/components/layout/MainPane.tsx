@@ -668,7 +668,7 @@ export function MainPane({
                 );
               })}
               {eventAgenda.pastCount > 0 ? (
-                <div className="section-block">
+                <div className="section-block section-block-past">
                   <SectionHeader
                     title={t("calendar.pastSection")}
                     count={eventAgenda.pastCount}

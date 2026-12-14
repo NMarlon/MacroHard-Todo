@@ -193,6 +193,7 @@ type ListRowItem =
       kind: "task";
       key: string;
       task: Task;
+      dimmed?: boolean;
     };
 
 function parseViewParam(raw: string): TodoView {
@@ -733,7 +734,7 @@ export default function TaskListScreen() {
         if (!pastCollapsed) {
           for (const section of eventAgenda.past) {
             for (const task of section.tasks) {
-              out.push({ kind: "task", key: `evp:${task.id}`, task });
+              out.push({ kind: "task", key: `evp:${task.id}`, task, dimmed: true });
             }
           }
         }
@@ -936,6 +937,7 @@ export default function TaskListScreen() {
           showMyDay={showMyDay}
           includeDueToday={includeDueToday}
           includeOverdue={includeOverdue}
+          dimmed={item.dimmed}
           onPress={handleOpenTask}
           onLongPress={setMenuTask}
           onToggleComplete={toggleComplete}

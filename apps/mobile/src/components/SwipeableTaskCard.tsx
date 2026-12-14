@@ -45,6 +45,7 @@ interface SwipeableTaskCardProps {
   showMyDay?: boolean;
   includeDueToday?: boolean;
   includeOverdue?: boolean;
+  dimmed?: boolean;
   onPress: (task: Task) => void;
   onLongPress?: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
@@ -63,6 +64,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   showMyDay = true,
   includeDueToday = true,
   includeOverdue = false,
+  dimmed = false,
   onPress,
   onLongPress,
   onToggleComplete,
@@ -104,7 +106,10 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     [task, locale, today],
   );
   const spanProgress = useMemo(
-    () => (!task.completed ? formatSpanProgressLabel(task, today, locale) : null),
+    () =>
+      isEventTask(task) || !task.completed
+        ? formatSpanProgressLabel(task, today, locale)
+        : null,
     [task, today, locale],
   );
   const pastDue = useMemo(
@@ -383,8 +388,10 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     });
   }
 
+  const isDone = !isEvent && task.completed;
+
   return (
-    <View style={styles.wrapper}>
+    <View style={[styles.wrapper, dimmed && styles.wrapperDimmed]}>
       <ReanimatedSwipeable
         ref={swipeRef}
         overshootLeft={false}
@@ -444,8 +451,8 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
               numberOfLines={2}
               style={[
                 styles.title,
-                { color: task.completed ? palette.textMuted : palette.text },
-                task.completed && styles.titleDone,
+                { color: isDone ? palette.textMuted : palette.text },
+                isDone && styles.titleDone,
               ]}
             >
               {task.title}
@@ -486,6 +493,9 @@ const styles = StyleSheet.create({
     marginBottom: 5,
     borderRadius: 10,
     overflow: "hidden",
+  },
+  wrapperDimmed: {
+    opacity: 0.72,
   },
   card: {
     flexDirection: "row",

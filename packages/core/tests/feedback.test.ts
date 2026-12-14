@@ -228,4 +228,41 @@ describe("completion sound and tiered feedback adapter contract", () => {
     });
     expect(disabled.settings.hapticsEnabled).toBe(false);
   });
+
+  it("clears stale completed flags on migrated events during normalizeDb and updateTask", async () => {
+    const legacyEvent = createTask("dev_legacy", {
+      listId: DEFAULT_LIST_ID,
+      title: "Beijing Trip",
+      order: 0,
+      kind: "event",
+      startDate: "2026-12-08",
+      dueDate: "2026-12-08",
+    });
+    legacyEvent.completed = true;
+    legacyEvent.completedAt = 1700000000000;
+
+    const normalized = normalizeDb({
+      schemaVersion: 1,
+      deviceId: "dev_legacy",
+      lists: [],
+      groups: [],
+      tasks: [legacyEvent],
+      shared: {},
+    });
+    const migrated = normalized.tasks.find((t) => t.id === legacyEvent.id)!;
+    expect(migrated.kind).toBe("event");
+    expect(migrated.completed).toBe(false);
+    expect(migrated.completedAt).toBeUndefined();
+
+    const { adapter } = createFeedbackTestAdapter(normalized);
+    const store = createTodoStore(adapter);
+    await store.getState().init();
+    store.getState().updateTask(legacyEvent.id, {
+      completed: true,
+      completedAt: 1700000000000,
+    });
+    const afterUpdate = store.getState().db.tasks.find((t) => t.id === legacyEvent.id)!;
+    expect(afterUpdate.completed).toBe(false);
+    expect(afterUpdate.completedAt).toBeUndefined();
+  });
 });

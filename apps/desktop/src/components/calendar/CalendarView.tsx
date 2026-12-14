@@ -262,7 +262,7 @@ export function CalendarView({
     const q = query.trim().toLowerCase();
     return activeTasks(db).filter((item) => {
       if (!showTodos && !isEventTask(item)) return false;
-      if (!showCompleted && item.completed) return false;
+      if (!showCompleted && !isEventTask(item) && item.completed) return false;
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) ||
@@ -979,7 +979,7 @@ function CalendarSpanBar({
       {...attributes}
       {...listeners}
       className={`cal-span-bar ${selected ? "selected" : ""} ${
-        task.completed ? "done" : ""
+        !isEvent && task.completed ? "done" : ""
       } ${overdue ? "overdue" : ""} ${
         recurringOverdue ? "recurring-overdue" : ""
       } ${isEvent ? "event" : ""} ${eventPast ? "event-past" : ""} ${
@@ -1114,7 +1114,7 @@ function CalendarTimeBlockCard({
       {...attributes}
       {...listeners}
       className={`cal-time-block ${selected ? "selected" : ""} ${
-        task.completed ? "done" : ""
+        !isEvent && task.completed ? "done" : ""
       } ${overdue ? "overdue" : ""} ${
         recurringOverdue ? "recurring-overdue" : ""
       } ${isEvent ? "event" : ""} ${eventPast ? "event-past" : ""} ${
@@ -1213,7 +1213,7 @@ function CalendarTaskPill({
       {...attributes}
       {...listeners}
       className={`cal-pill ${selected ? "selected" : ""} ${
-        task.completed ? "done" : ""
+        !isEvent && task.completed ? "done" : ""
       } ${overdue ? "overdue" : ""} ${
         recurringOverdue ? "recurring-overdue" : ""
       } ${isEvent ? "event" : ""} ${eventPast ? "event-past" : ""} ${
@@ -1477,9 +1477,10 @@ function DesktopAgendaSection({
           const allDay = isTaskAllDay(task);
           const overdue =
             !isEvent && !task.completed && isTaskOverdueOnDate(task, today);
-          const spanProgress = !task.completed
-            ? formatSpanProgressLabel(task, today, locale)
-            : null;
+          const spanProgress =
+            isEvent || !task.completed
+              ? formatSpanProgressLabel(task, today, locale)
+              : null;
           const scheduleLabel = formatTaskScheduleLabel(task, locale);
           const listName = listNames.get(task.listId);
           const timeSlot = isEvent
@@ -1499,7 +1500,7 @@ function DesktopAgendaSection({
             <div
               key={task.id}
               className={`cal-agenda-row ${isEvent ? "is-event" : "is-todo"} ${
-                task.completed ? "done" : ""
+                !isEvent && task.completed ? "done" : ""
               } ${overdue ? "overdue" : ""} ${
                 selectedTaskId === task.id ? "selected" : ""
               }`}

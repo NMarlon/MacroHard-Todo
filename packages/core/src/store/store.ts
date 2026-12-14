@@ -236,17 +236,20 @@ export function normalizeDb(raw: Partial<DB>): DB {
       ? raw.tasks.map((t) => {
           const startDate = isValidISODate(t.startDate) ? t.startDate : undefined;
           const kind = startDate ? "event" : "todo";
+          const isEvent = kind === "event";
           return {
             ...t,
             kind,
+            completed: isEvent ? false : Boolean(t.completed),
+            completedAt: isEvent ? undefined : t.completedAt,
             startDate,
             startTime:
-              kind === "event" && isValidHHmm(t.startTime)
+              isEvent && isValidHHmm(t.startTime)
                 ? t.startTime
                 : undefined,
             isAllDay: typeof t.isAllDay === "boolean" ? t.isAllDay : undefined,
             reminders: sanitizeTaskReminders(t.reminders),
-            recurrence: kind === "event" ? undefined : t.recurrence,
+            recurrence: isEvent ? undefined : t.recurrence,
             steps: Array.isArray(t.steps) ? t.steps : [],
             attachments: Array.isArray(t.attachments) ? t.attachments : [],
           };
@@ -799,9 +802,12 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
       updateTask: (id, patch) => {
         updateTaskWith(id, (t, deviceId) => {
-          // 类型创建后不可变：调度形态始终由任务现有 kind 决定
+          // 类型创建后不可变：调度形态始终由任务现有 kind 决定；日程永不标记完成
           const kind: TaskKind = isEventTask(t) ? "event" : "todo";
-          const merged = { ...t, ...patch, kind };
+          const merged =
+            kind === "event"
+              ? { ...t, ...patch, kind, completed: false, completedAt: undefined }
+              : { ...t, ...patch, kind };
           const touchesSchedule = (
             [
               "startDate",

@@ -142,7 +142,7 @@ export function groupTasksByCalendarDate(
   const map = new Map<string, Task[]>();
   for (const task of activeTasks(db)) {
     if (!includeTodos && !isEventTask(task)) continue;
-    if (!includeCompleted && task.completed) continue;
+    if (!includeCompleted && !isEventTask(task) && task.completed) continue;
     const range = taskCalendarRange(task);
     if (!range) continue;
     const spanDays = Math.min(

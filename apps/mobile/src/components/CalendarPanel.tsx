@@ -287,7 +287,7 @@ export function CalendarPanel({
   const agendaData = useMemo(() => {
     const visible = activeTasks(db).filter((item) => {
       if (!showTodos && !isEventTask(item)) return false;
-      if (!showCompleted && item.completed) return false;
+      if (!showCompleted && !isEventTask(item) && item.completed) return false;
       return true;
     });
     return buildCalendarAgendaSections(visible, today);
@@ -1192,9 +1192,10 @@ function AgendaCard({
   const { titleColor, subColor, bgColor, borderColor, leftBarColor } =
     resolveAgendaColors(task, today, palette);
   const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
-  const spanProgress = !task.completed
-    ? formatSpanProgressLabel(task, today, locale)
-    : null;
+  const spanProgress =
+    isEvent || !task.completed
+      ? formatSpanProgressLabel(task, today, locale)
+      : null;
   const timeText = isEvent
     ? isTaskAllDay(task)
       ? t("calendar.allDay")
@@ -1264,7 +1265,7 @@ function AgendaCard({
           style={[
             styles.agendaCardTitle,
             { color: titleColor },
-            task.completed && styles.agendaCardTitleDone,
+            !isEvent && task.completed && styles.agendaCardTitleDone,
           ]}
         >
           {task.title}

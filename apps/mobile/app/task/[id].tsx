@@ -208,7 +208,10 @@ export default function TaskDetailScreen() {
   const isEvent = isEventTask(task);
   const allDay = isTaskAllDay(task);
   const scheduleSummary = formatTaskScheduleLabel(task, locale, today);
-  const spanProgress = !task.completed ? formatSpanProgressLabel(task, today, locale) : null;
+  const spanProgress =
+    isEvent || !task.completed
+      ? formatSpanProgressLabel(task, today, locale)
+      : null;
   const activeReminders = task.reminders ?? [];
   const activeSteps = task.steps
     .filter((s) => !s.deletedAt)
@@ -530,8 +533,8 @@ export default function TaskDetailScreen() {
             multiline
             style={[
               styles.titleInput,
-              { color: task.completed ? palette.textMuted : palette.text },
-              task.completed && styles.titleDone,
+              { color: !isEvent && task.completed ? palette.textMuted : palette.text },
+              !isEvent && task.completed && styles.titleDone,
             ]}
           />
 

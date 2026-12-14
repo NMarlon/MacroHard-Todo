@@ -400,4 +400,32 @@ describe("Calendar domain helpers & view integration (#9)", () => {
     ]);
     expect(eventsForView(db, { type: "smart", id: "myday" })).toEqual([]);
   });
+
+  it("never hides calendar events when includeCompleted is false even with stale completed flag", () => {
+    const db = createDB("dev_1");
+    const staleEvent = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Beijing Trip",
+      startDate: "2026-12-08",
+      dueDate: "2026-12-08",
+      isAllDay: true,
+      order: 0,
+    });
+    staleEvent.completed = true;
+    const doneTodo = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "todo",
+      title: "Done Todo",
+      dueDate: "2026-12-08",
+      order: 1,
+    });
+    doneTodo.completed = true;
+    db.tasks.push(staleEvent, doneTodo);
+
+    const grouped = groupTasksByCalendarDate(db, { includeCompleted: false });
+    expect((grouped.get("2026-12-08") ?? []).map((t) => t.id)).toEqual([
+      staleEvent.id,
+    ]);
+  });
 });

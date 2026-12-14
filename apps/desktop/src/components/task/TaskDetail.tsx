@@ -370,9 +370,10 @@ export function TaskDetail() {
   const allDay = isTaskAllDay(task);
   const scheduleOverdue = !task.completed && isTaskOverdueOnDate(task, today);
   const isEvent = isEventTask(task);
-  const spanProgress = !task.completed
-    ? formatSpanProgressLabel(task, today, locale)
-    : null;
+  const spanProgress =
+    isEvent || !task.completed
+      ? formatSpanProgressLabel(task, today, locale)
+      : null;
   const spanDuration = isEvent
     ? formatScheduleDurationLabel(task, locale)
     : null;
@@ -516,7 +517,7 @@ export function TaskDetail() {
             )}
             <textarea
               ref={titleRef}
-              className={`detail-title ${task.completed ? "completed" : ""}`}
+              className={`detail-title ${!isEvent && task.completed ? "completed" : ""}`}
               rows={1}
               value={task.title}
               onChange={(e) => updateTask(task.id, { title: e.target.value })}

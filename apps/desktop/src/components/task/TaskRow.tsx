@@ -73,7 +73,10 @@ export function TaskRow({
   const dueToday =
     !isEvent && !task.completed && !overdue && isTaskActiveOnDate(task, today);
   const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
-  const spanProgress = !task.completed ? formatSpanProgressLabel(task, today, locale) : null;
+  const spanProgress =
+    isEvent || !task.completed
+      ? formatSpanProgressLabel(task, today, locale)
+      : null;
   const overdueRecurring = overdue && Boolean(task.recurrence);
   const attachments = (task.attachments ?? []).filter((a) => !a.deletedAt).length;
   const reminderTimestamps = resolveTaskReminderTimestamps(task);
@@ -252,7 +255,7 @@ export function TaskRow({
         </button>
       )}
       <div className="task-main">
-        <div className={`task-title ${task.completed ? "completed" : ""}`}>
+        <div className={`task-title ${!isEvent && task.completed ? "completed" : ""}`}>
           {task.title}
         </div>
         {meta.length > 0 ? (

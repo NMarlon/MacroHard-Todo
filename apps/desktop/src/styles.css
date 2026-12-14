@@ -2165,6 +2165,13 @@ select {
 .section-block:first-child {
   margin-top: 4px;
 }
+.section-block-past .task-row {
+  opacity: 0.72;
+}
+.section-block-past .task-row:hover,
+.section-block-past .task-row.selected {
+  opacity: 1;
+}
 .section-title {
   display: inline-flex;
   align-items: center;
