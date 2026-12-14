@@ -171,6 +171,9 @@ export function MainPane({
   const [weekPlannerOpen, setWeekPlannerOpen] = useState(false);
   const weekPlannerOpenRef = useRef(false);
   weekPlannerOpenRef.current = weekPlannerOpen;
+  const returnToPlannerRef = useRef(false);
+  const prevSelectedTaskIdRef = useRef<string | null>(selectedTaskId);
+  const prevViewKeyRef = useRef(viewKey(view));
   const [plannerCursorISO, setPlannerCursorISO] = useState(() => todayISO());
   const [plannerSelectedDate, setPlannerSelectedDate] = useState(() => todayISO());
   const [plannerDraggingTask, setPlannerDraggingTask] = useState<Task | null>(null);
@@ -457,6 +460,7 @@ export function MainPane({
     onSelect: () => {
       setSkipSuggestAnim(false);
       setSuggestOpen(false);
+      returnToPlannerRef.current = false;
       setWeekPlannerOpen(false);
       selectTask(task.id === selectedTaskId ? null : task.id);
     },
@@ -517,13 +521,29 @@ export function MainPane({
   }, [themeKey, ensureAttachment]);
 
   useEffect(() => {
+    const currentViewKey = viewKey(view);
+    const viewChanged = prevViewKeyRef.current !== currentViewKey;
+    prevViewKeyRef.current = currentViewKey;
+
+    const prevTask = prevSelectedTaskIdRef.current;
+    prevSelectedTaskIdRef.current = selectedTaskId;
+
+    if (viewChanged) {
+      returnToPlannerRef.current = false;
+      return;
+    }
+
     if (selectedTaskId) {
       setWeekPlannerOpen(false);
+    } else if (prevTask && returnToPlannerRef.current && canOpenWeekPlanner) {
+      returnToPlannerRef.current = false;
+      setWeekPlannerOpen(true);
     }
-  }, [selectedTaskId]);
+  }, [selectedTaskId, view, canOpenWeekPlanner]);
 
   useEffect(() => {
     if (!canOpenWeekPlanner) {
+      returnToPlannerRef.current = false;
       setWeekPlannerOpen(false);
     }
   }, [canOpenWeekPlanner]);
@@ -631,6 +651,7 @@ export function MainPane({
           type="button"
           className={`icon-btn ${plannerVisible ? "active" : ""}`}
           onClick={() => {
+            returnToPlannerRef.current = false;
             if (plannerVisible) {
               setWeekPlannerOpen(false);
             } else {
@@ -653,6 +674,7 @@ export function MainPane({
           className={`icon-btn ${suggestVisible ? "active" : ""}`}
           onClick={() => {
             setSkipSuggestAnim(false);
+            returnToPlannerRef.current = false;
             if (suggestVisible) {
               setSuggestOpen(false);
             } else {
@@ -813,6 +835,7 @@ export function MainPane({
           onSelectTask={(taskId) => {
             setSkipSuggestAnim(false);
             setSuggestOpen(false);
+            returnToPlannerRef.current = false;
             setWeekPlannerOpen(false);
             selectTask(taskId === selectedTaskId ? null : taskId);
           }}
@@ -1173,6 +1196,7 @@ export function MainPane({
             onSelectTask={(taskId) => {
               setSkipSuggestAnim(false);
               setSuggestOpen(false);
+              returnToPlannerRef.current = true;
               setWeekPlannerOpen(false);
               selectTask(taskId === selectedTaskId ? null : taskId);
             }}
