@@ -358,11 +358,11 @@ function formatDurationShort(mins: number, isZh: boolean): string {
   if (mins >= 60) {
     const hours = Math.floor(mins / 60);
     const rem = mins % 60;
-    if (rem === 0) return isZh ? `${hours}小时` : `${hours}h`;
-    if (rem === 30) return isZh ? `${hours}.5小时` : `${hours}.5h`;
-    return isZh ? `${hours}小时${rem}分` : `${hours}h ${rem}m`;
+    if (rem === 0) return isZh ? `${hours} 小时` : `${hours}h`;
+    if (rem === 30) return isZh ? `${hours}.5 小时` : `${hours}.5h`;
+    return isZh ? `${hours} 小时 ${rem} 分` : `${hours}h ${rem}m`;
   }
-  return isZh ? `${mins}分钟` : `${mins}m`;
+  return isZh ? `${mins} 分钟` : `${mins}m`;
 }
 
 function buildQuarterHourTimes(minMinutes = 0, maxMinutes = 23 * 60 + 45): number[] {
