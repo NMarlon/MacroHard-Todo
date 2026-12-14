@@ -943,18 +943,24 @@ function SortableListRow({
           <span className="nav-label">{label}</span>
         )}
         {iconEmoji && list.theme?.accent ? (
-          <span
-            className="nav-accent-dot"
-            style={{
-              backgroundColor: listAccentColor(
-                list.theme,
-                document.documentElement.dataset.theme === "dark",
-              ),
-            }}
-            aria-hidden="true"
-          />
+          <span className="nav-trailing">
+            <span
+              className="nav-accent-dot"
+              style={{
+                backgroundColor: listAccentColor(
+                  list.theme,
+                  document.documentElement.dataset.theme === "dark",
+                ),
+              }}
+              aria-hidden="true"
+            />
+            <span className="nav-count-slot">
+              {count > 0 ? <span className="nav-count">{count}</span> : null}
+            </span>
+          </span>
+        ) : count > 0 ? (
+          <span className="nav-count">{count}</span>
         ) : null}
-        {count > 0 ? <span className="nav-count">{count}</span> : null}
       </div>
 
       {menuPos

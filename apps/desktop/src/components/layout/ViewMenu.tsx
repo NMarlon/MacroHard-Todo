@@ -217,46 +217,53 @@ export function ViewMenu({
         </button>
 
         {isList ? (
-          <div className="menu-accent-section">
-            <div className="menu-section-head">
-              <span className="menu-section-title">{t("theme.listAccent")}</span>
-              {theme?.accent ? (
+          <>
+            <div className="sep" />
+            <div className="menu-accent-section">
+              <div className="menu-section-title">{t("theme.listAccent")}</div>
+              <div
+                className="menu-accent-grid"
+                role="radiogroup"
+                aria-label={t("theme.listAccent")}
+              >
                 <button
                   type="button"
-                  className="menu-accent-reset"
+                  role="radio"
+                  aria-checked={!theme?.accent}
+                  className={`menu-accent-tile none ${
+                    !theme?.accent ? "active" : ""
+                  }`}
                   onClick={() => applyTheme({ ...theme, accent: undefined })}
                 >
                   {t("theme.listAccentAuto")}
                 </button>
-              ) : null}
+                {LIST_ACCENT_COLORS.map((opt) => {
+                  const active =
+                    theme?.accent?.toLowerCase() === opt.hex.toLowerCase();
+                  const label = t(opt.labelKey);
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      aria-label={label}
+                      title={label}
+                      className={`menu-accent-tile ${active ? "active" : ""}`}
+                      style={{ backgroundColor: opt.hex }}
+                      onClick={() =>
+                        applyTheme({
+                          ...theme,
+                          accent: active ? undefined : opt.hex,
+                        })
+                      }
+                    />
+                  );
+                })}
+              </div>
             </div>
-            <div className="menu-accent-row" role="radiogroup" aria-label={t("theme.listAccent")}>
-              {LIST_ACCENT_COLORS.map((opt) => {
-                const active = theme?.accent?.toLowerCase() === opt.hex.toLowerCase();
-                const label = t(opt.labelKey);
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    aria-label={label}
-                    title={label}
-                    className={`menu-accent-dot ${active ? "active" : ""}`}
-                    style={{ backgroundColor: opt.hex, color: opt.hex }}
-                    onClick={() =>
-                      applyTheme({
-                        ...theme,
-                        accent: active ? undefined : opt.hex,
-                      })
-                    }
-                  >
-                    {active ? <CheckIcon size={12} strokeWidth={2.5} color="#ffffff" /> : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+            <div className="sep" />
+          </>
         ) : null}
 
         <div className="menu-theme-section">

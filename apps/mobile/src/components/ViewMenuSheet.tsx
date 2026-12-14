@@ -347,29 +347,45 @@ export function ViewMenuSheet({
             >
               {listId ? (
                 <View style={styles.accentSection}>
-                  <View style={styles.sectionHeader}>
-                    <Text
+                  <Text
+                    style={[
+                      styles.sectionTitle,
+                      { color: palette.textSecondary, marginBottom: 8 },
+                    ]}
+                  >
+                    {t("theme.listAccent")}
+                  </Text>
+                  <View style={styles.accentGrid}>
+                    <Pressable
                       style={[
-                        styles.sectionTitle,
-                        { color: palette.textSecondary },
+                        styles.accentTile,
+                        styles.accentTileNone,
+                        {
+                          backgroundColor: palette.bgGrouped,
+                          borderColor: !currentTheme?.accent
+                            ? palette.accent
+                            : palette.border,
+                          borderStyle: !currentTheme?.accent ? "solid" : "dashed",
+                          borderWidth: !currentTheme?.accent ? 2 : 1,
+                        },
                       ]}
+                      onPress={() => applyListAccent(undefined)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: !currentTheme?.accent }}
                     >
-                      {t("theme.listAccent")}
-                    </Text>
-                    {currentTheme?.accent ? (
-                      <Pressable
-                        style={styles.resetBtn}
-                        onPress={() => applyListAccent(undefined)}
-                        hitSlop={8}
+                      <Text
+                        style={[
+                          styles.accentNoneText,
+                          {
+                            color: !currentTheme?.accent
+                              ? palette.accent
+                              : palette.textSecondary,
+                          },
+                        ]}
                       >
-                        <RotateCcw size={13} color={palette.accent} />
-                        <Text style={{ color: palette.accent, fontSize: 13 }}>
-                          {t("theme.listAccentAuto")}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                  <View style={styles.accentDotRow}>
+                        {t("theme.listAccentAuto")}
+                      </Text>
+                    </Pressable>
                     {LIST_ACCENT_COLORS.map((opt) => {
                       const selected =
                         currentTheme?.accent?.toLowerCase() ===
@@ -378,11 +394,11 @@ export function ViewMenuSheet({
                         <Pressable
                           key={opt.id}
                           style={[
-                            styles.accentDot,
+                            styles.accentTile,
                             { backgroundColor: opt.hex },
                             selected && {
-                              borderWidth: 2.5,
-                              borderColor: palette.text,
+                              borderWidth: 2,
+                              borderColor: palette.accent,
                             },
                           ]}
                           onPress={() =>
@@ -791,18 +807,24 @@ const styles = StyleSheet.create({
   accentSection: {
     marginBottom: 16,
   },
-  accentDotRow: {
+  accentGrid: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 6,
+    flexWrap: "wrap",
+    gap: 8,
   },
-  accentDot: {
-    width: 30,
+  accentTile: {
+    width: "18%",
     height: 30,
-    borderRadius: 15,
+    borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
+  },
+  accentTileNone: {
+    paddingHorizontal: 4,
+  },
+  accentNoneText: {
+    fontSize: 12,
+    fontWeight: "500",
   },
   swatchRow: {
     gap: 12,

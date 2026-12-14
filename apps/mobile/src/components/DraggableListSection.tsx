@@ -892,11 +892,13 @@ function DraggableListRow({
                 ]}
               />
             ) : null}
-            {count > 0 ? (
-              <Text style={[styles.countText, { color: palette.textMuted }]}>
-                {count}
-              </Text>
-            ) : null}
+            <View style={styles.countSlot}>
+              {count > 0 ? (
+                <Text style={[styles.countText, { color: palette.textMuted }]}>
+                  {count}
+                </Text>
+              ) : null}
+            </View>
           </View>
         </Pressable>
       </Animated.View>
@@ -1249,6 +1251,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+  },
+  countSlot: {
+    minWidth: 20,
+    alignItems: "flex-end",
   },
   accentDot: {
     width: 7,
