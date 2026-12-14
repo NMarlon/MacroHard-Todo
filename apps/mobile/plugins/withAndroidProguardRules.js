@@ -20,6 +20,10 @@ ${MARKER}
 -keep class * implements androidx.startup.Initializer {
     <init>();
 }
+# Keep native Android Home Widget bridge module and providers under R8 full mode.
+-keep class com.macrohardtodo.app.widget.** {
+    *;
+}
 `;
 
 function withAndroidProguardRules(config) {

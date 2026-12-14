@@ -108,7 +108,7 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 | **Windows (x64)** | `*_x64-setup.exe` (NSIS installer, no admin required) | `*_windows_x64_portable.zip` (portable archive) |
 | **macOS (Apple Silicon)** | `*_aarch64.dmg` | — |
 | **macOS (Intel)** | `*_x64.dmg` | — |
-| **Linux (x64)** | `*.AppImage` (universal) | `*.deb` (Debian / Ubuntu) |
+| **Linux (x64)** | `*.AppImage` (universal, with `.zsync` delta updates) | `*.deb` (Debian / Ubuntu) |
 | **Android** | `*_android.apk` (standalone APK) | Direct install (enable *Install unknown apps*) |
 | **iOS** | `*_ios_unsigned.ipa` (unsigned IPA) | Sideload with free Apple ID via Sideloadly / AltStore (7-day re-sign) |
 
@@ -122,11 +122,12 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 
 ## Key Features
 
-### Tasks, Lists & Groups
-- **Default & Custom Lists**: Fixed default "Tasks" list plus unlimited custom lists, collapsible list groups with **drag-and-drop group & list reordering** on both desktop and mobile, and automatic leading-emoji list icons.
-- **Smart Views**: My Day, Important, Planned (grouped by Overdue / Today / Tomorrow / Next 5 Days / Later), All (grouped by list), and Completed (archive with one-click restore). Toggle visibility and auto-hide empty smart lists in Settings.
-- **Rich Task Attributes**: Subtasks/steps (with progress indicator & "Promote to task"), due date & time, local reminder notifications, app icon badge counts (My Day / Due Today & Overdue / Off), importance stars, recurrence rules (daily / weekdays / weekly / monthly / yearly / custom interval & end date, plus one-click jump to current occurrence), tags, local attachments, and notes.
-- **Fast Workflows**: Full context menu, drag-and-drop task sorting, instant global search across titles/notes/tags/steps, persistent bottom quick-add bar, and My Day Suggestions panel.
+### Tasks, Events, Calendar & Widgets
+- **Todos vs Events**: Date-only todos for action items alongside timed and multi-day calendar events; fixed default "Tasks" list, unlimited custom lists, collapsible list groups with **drag-and-drop group & list reordering** on both desktop and mobile, and automatic leading-emoji icons.
+- **Smart Views & Calendar**: My Day (with **Today / Tomorrow** switching, unfinished task rollover, overdue auto-include, and Suggestions), Important, Planned, **Month & Week Calendar** (with Chinese lunar dates, holiday/makeup badges, and desktop drag-to-reschedule), All, and Completed; collapsible 44px icon sidebar rail on desktop.
+- **Rich Attributes & Markdown Notes**: Subtasks/steps (progress indicator, drag reordering, "Promote to task"), due dates & event ranges, multiple custom reminders, app icon badges, importance stars, recurrence rules (daily / weekdays / **Chinese statutory workdays with holiday & makeup tables** / weekly / monthly / yearly / custom interval & end date, plus one-click jump to current occurrence), searchable tags, local attachments, and **safe Markdown notes rendering & editing**.
+- **Desktop & Android Widgets**: Floating PC desktop widget (always-on-top / pin-to-desktop, mini-calendar, live sync, system tray toggle) plus 3 Android home-screen widgets (My Day list, Quick Add, and Progress Stats).
+- **Polished UX & Updates**: Fluent 2 visual design and 4-tier mobile sheets, cross-platform Fluent 2 completion chimes (Web Audio / `expo-audio`), tiered mobile haptic feedback, custom SVG empty-state illustrations, and **in-app update checking with SHA-256 verified downloads**.
 
 ### Themes, Vector Artwork & Bilingual i18n
 - **Light / Dark / System**: Deep dark-mode polish across both desktop and mobile.
@@ -168,7 +169,7 @@ Directory layout:
 - `todo-data.json`: primary database file
 - `backups/todo-YYYY-MM-DD.json`: last 21 days of automatic daily snapshots
 - `attachments/`: local attachments, custom avatars, and uploaded wallpapers
-- `startup.log`: desktop startup and crash diagnostics log
+- `logs/app.log`: redacted rotating diagnostic logs (plus `startup.log` on fatal startup errors)
 
 ---
 
@@ -287,8 +288,11 @@ npm run agent:build
 npm --prefix apps/mobile install
 npm run mobile:start
 
+# Run the full local verification gate matching CI (release check, typechecks, coverage tests, builds, Rust checks)
+npm run verify -- --coverage
+
 # Bump version across all packages, Tauri, Cargo, and Expo config
-npm run bump 0.2.0
+npm run bump 0.3.0
 ```
 
 ### Project Layout
