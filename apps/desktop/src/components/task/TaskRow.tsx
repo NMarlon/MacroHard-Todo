@@ -13,6 +13,8 @@ import {
   isEventTask,
   isTaskActiveOnDate,
   isTaskOverdueOnDate,
+  primaryReminderAt,
+  resolveTaskReminderTimestamps,
   stepProgress,
   todayISO,
   tomorrowISO,
@@ -23,6 +25,7 @@ import {
   BellIcon,
   CalendarIcon,
   CheckIcon,
+  CheckSmallIcon,
   HourglassIcon,
   NoteIcon,
   RepeatIcon,
@@ -73,6 +76,10 @@ export function TaskRow({
   const spanProgress = !task.completed ? formatSpanProgressLabel(task, today, locale) : null;
   const overdueRecurring = overdue && Boolean(task.recurrence);
   const attachments = (task.attachments ?? []).filter((a) => !a.deletedAt).length;
+  const reminderTimestamps = resolveTaskReminderTimestamps(task);
+  const reminderCount = reminderTimestamps.length;
+  const primaryReminderTs =
+    reminderCount > 0 ? (primaryReminderAt(task) ?? reminderTimestamps[0]) : undefined;
   const hasNotes = Boolean(task.notes?.trim());
 
   const meta: { key: string; node: ReactNode }[] = [];
@@ -100,15 +107,22 @@ export function TaskRow({
   if (listName) {
     meta.push({
       key: "list",
-      node: <span className="meta">{listName}</span>,
+      node: (
+        <span className="meta meta-list" title={listName}>
+          {listName}
+        </span>
+      ),
     });
   }
   if (!isEvent && total > 0) {
     meta.push({
       key: "steps",
       node: (
-        <span className="meta">
-          {t("task.stepProgress", { done, total })}
+        <span className="meta" title={t("task.stepProgress", { done, total })}>
+          {done === total ? <CheckSmallIcon strokeWidth={2.4} /> : null}
+          <span>
+            {done}/{total}
+          </span>
         </span>
       ),
     });
@@ -132,7 +146,7 @@ export function TaskRow({
         </span>
       ),
     });
-  } else if (task.recurrence) {
+  } else if (task.recurrence && !isEvent) {
     meta.push({
       key: "rep",
       node: (
@@ -153,13 +167,28 @@ export function TaskRow({
       ),
     });
   }
-  if (task.reminderAt) {
+  if (reminderCount > 0) {
+    const reminderDate =
+      !scheduleLabel && primaryReminderTs != null
+        ? dueDateLabel(dateToISO(new Date(primaryReminderTs)), locale)
+        : null;
     meta.push({
       key: "reminder",
       node: (
-        <span className="meta" title={t("date.reminder")}>
+        <span
+          className="meta"
+          title={
+            primaryReminderTs != null
+              ? `${t("date.reminder")}: ${dueDateLabel(dateToISO(new Date(primaryReminderTs)), locale)}`
+              : t("date.reminder")
+          }
+        >
           <BellIcon strokeWidth={1.6} />
-          {dueDateLabel(dateToISO(new Date(task.reminderAt)), locale)}
+          {reminderDate ? (
+            <span>{reminderDate}</span>
+          ) : reminderCount > 1 ? (
+            <span>{reminderCount}</span>
+          ) : null}
         </span>
       ),
     });

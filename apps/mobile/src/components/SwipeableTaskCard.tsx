@@ -20,11 +20,15 @@ import {
   Trash2,
 } from "lucide-react-native";
 import {
+  dateToISO,
+  dueDateLabel,
   formatSpanProgressLabel,
   formatTaskScheduleLabel,
   isEventTask,
   isTaskInMyDay,
   isTaskOverdueOnDate,
+  primaryReminderAt,
+  resolveTaskReminderTimestamps,
   todayISO,
   tomorrowISO,
   type Task,
@@ -87,6 +91,14 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     () => (task.attachments ?? []).filter((a) => !a.deletedAt).length,
     [task.attachments],
   );
+  const { reminderCount, primaryReminderTs } = useMemo(() => {
+    const stamps = resolveTaskReminderTimestamps(task);
+    return {
+      reminderCount: stamps.length,
+      primaryReminderTs:
+        stamps.length > 0 ? (primaryReminderAt(task) ?? stamps[0]) : undefined,
+    };
+  }, [task]);
   const dueText = useMemo(
     () => formatTaskScheduleLabel(task, locale, today),
     [task, locale, today],
@@ -244,7 +256,15 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     metaItems.push({
       key: "list",
       node: (
-        <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+        <Text
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={[
+            styles.metaText,
+            styles.metaListName,
+            { color: palette.textSecondary },
+          ]}
+        >
           {listName}
         </Text>
       ),
@@ -279,7 +299,9 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
         <View style={styles.metaChip}>
           <Calendar size={12} color={dueColor} />
           <Text style={[styles.metaText, { color: dueColor }]}>{dueText}</Text>
-          {task.recurrence ? <Repeat size={11.5} color={dueColor} /> : null}
+          {task.recurrence && !isEvent ? (
+            <Repeat size={11.5} color={dueColor} />
+          ) : null}
         </View>
       ),
     });
@@ -304,10 +326,27 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     });
   }
 
-  if (task.reminderAt) {
+  if (reminderCount > 0) {
+    const reminderDate =
+      !dueText && primaryReminderTs != null
+        ? dueDateLabel(dateToISO(new Date(primaryReminderTs)), locale)
+        : null;
     metaItems.push({
       key: "reminder",
-      node: <Bell size={12} color={palette.textSecondary} />,
+      node: (
+        <View style={styles.metaChip}>
+          <Bell size={12} color={palette.textSecondary} />
+          {reminderDate ? (
+            <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+              {reminderDate}
+            </Text>
+          ) : reminderCount > 1 ? (
+            <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+              {reminderCount}
+            </Text>
+          ) : null}
+        </View>
+      ),
     });
   }
 
@@ -498,6 +537,9 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 12.5,
     lineHeight: 17,
+  },
+  metaListName: {
+    maxWidth: 96,
   },
   leftActions: {
     flexDirection: "row",

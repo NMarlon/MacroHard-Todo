@@ -45,6 +45,7 @@ import {
   isoToDate,
   minutesToHHmm,
   normalizeTaskSchedule,
+  resolveTaskReminderTimestamps,
   resolveWeekStartsOn,
   taskCalendarDate,
   taskToScheduleFields,
@@ -60,6 +61,7 @@ import {
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import {
+  AttachIcon,
   BellIcon,
   CalendarIcon,
   CheckSmallIcon,
@@ -1487,8 +1489,10 @@ function DesktopAgendaSection({
                 ? `${task.startTime}–${task.dueTime}`
                 : task.startTime ?? task.dueTime ?? t("calendar.allDay")
             : task.dueTime ?? t("task.kind.todo");
-          const hasReminder =
-            Boolean(task.reminderAt) || Boolean(task.reminders?.length);
+          const reminderCount = resolveTaskReminderTimestamps(task).length;
+          const attachments = (task.attachments ?? []).filter(
+            (a) => !a.deletedAt,
+          ).length;
           const hasNotes = Boolean(task.notes && task.notes.trim().length > 0);
 
           return (
@@ -1530,27 +1534,45 @@ function DesktopAgendaSection({
               <div className="cal-agenda-body">
                 <div className="cal-agenda-title">{task.title}</div>
                 <div className="cal-agenda-meta">
-                  {listName ? <span>{listName}</span> : null}
+                  {listName ? (
+                    <span className="cal-agenda-list" title={listName}>
+                      {listName}
+                    </span>
+                  ) : null}
                   {scheduleLabel ? (
-                    <>
-                      {listName ? <span className="cal-agenda-dot">·</span> : null}
+                    <span className="cal-agenda-chip">
                       <span>{scheduleLabel}</span>
-                    </>
+                      {task.recurrence && !isEvent ? (
+                        <RepeatIcon size={12} className="cal-agenda-meta-icon" />
+                      ) : null}
+                    </span>
+                  ) : task.recurrence && !isEvent ? (
+                    <span className="cal-agenda-chip">
+                      <RepeatIcon size={12} className="cal-agenda-meta-icon" />
+                    </span>
                   ) : null}
                   {spanProgress ? (
-                    <span className="cal-agenda-progress-meta">
+                    <span className="cal-agenda-chip">
                       <HourglassIcon size={12} className="cal-agenda-meta-icon" />
                       <span>{spanProgress}</span>
                     </span>
                   ) : null}
-                  {task.recurrence ? (
-                    <RepeatIcon size={12} className="cal-agenda-meta-icon" />
+                  {reminderCount > 0 ? (
+                    <span className="cal-agenda-chip">
+                      <BellIcon size={12} className="cal-agenda-meta-icon" />
+                      {reminderCount > 1 ? <span>{reminderCount}</span> : null}
+                    </span>
                   ) : null}
-                  {hasReminder ? (
-                    <BellIcon size={12} className="cal-agenda-meta-icon" />
+                  {attachments > 0 ? (
+                    <span className="cal-agenda-chip">
+                      <AttachIcon size={12} className="cal-agenda-meta-icon" />
+                      {attachments > 1 ? <span>{attachments}</span> : null}
+                    </span>
                   ) : null}
                   {hasNotes ? (
-                    <NoteIcon size={12} className="cal-agenda-meta-icon" />
+                    <span className="cal-agenda-chip">
+                      <NoteIcon size={12} className="cal-agenda-meta-icon" />
+                    </span>
                   ) : null}
                 </div>
               </div>

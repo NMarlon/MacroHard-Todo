@@ -2008,9 +2008,11 @@ select {
   white-space: nowrap;
   height: 17px;
 }
-.task-meta .meta-dot {
-  color: var(--text-tertiary);
-  user-select: none;
+.task-meta .meta-list {
+  display: inline-block;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .task-meta .meta-repeat {
   margin-left: 2px;
@@ -7909,7 +7911,7 @@ html[data-window="widget"] #root {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  column-gap: 5px;
+  column-gap: 10px;
   row-gap: 8px;
   max-height: 18px;
   overflow: hidden;
@@ -7918,20 +7920,27 @@ html[data-window="widget"] #root {
   color: var(--text-secondary);
 }
 
-.cal-agenda-dot {
-  opacity: 0.6;
+.cal-agenda-list {
+  display: inline-block;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  height: 17px;
+}
+
+.cal-agenda-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 17px;
 }
 
 .cal-agenda-meta-icon {
   opacity: 0.75;
   flex-shrink: 0;
-}
-
-.cal-agenda-progress-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 4px;
 }
 
 .cal-agenda-star {

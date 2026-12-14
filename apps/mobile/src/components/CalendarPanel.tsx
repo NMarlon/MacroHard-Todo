@@ -12,16 +12,19 @@ import {
   View,
 } from "react-native";
 import {
+  Bell,
   Calendar as CalendarIcon,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  FileText,
   Hourglass,
   List as ListIcon,
   ListFilter,
   Palette,
+  Paperclip,
   Plus,
   Repeat,
   Star,
@@ -48,6 +51,7 @@ import {
   isTaskAllDay,
   isTaskOverdueOnDate,
   isoToDate,
+  resolveTaskReminderTimestamps,
   resolveWeekStartsOn,
   todayISO,
   type CalendarAgendaSection,
@@ -1198,6 +1202,11 @@ function AgendaCard({
         ? `${task.startTime}–${task.dueTime}`
         : (task.startTime ?? scheduleLabel)
     : (task.dueTime ?? scheduleLabel);
+  const reminderCount = resolveTaskReminderTimestamps(task).length;
+  const attachmentCount = (task.attachments ?? []).filter(
+    (a) => !a.deletedAt,
+  ).length;
+  const hasNotes = Boolean(task.notes?.trim());
 
   return (
     <Pressable
@@ -1261,29 +1270,65 @@ function AgendaCard({
           {task.title}
         </Text>
         <View style={styles.agendaMetaRow}>
-          {timeText ? (
-            <Text style={[styles.agendaMeta, { color: subColor }]}>
-              {timeText}
+          {listName ? (
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={[
+                styles.agendaMeta,
+                styles.agendaListName,
+                { color: subColor },
+              ]}
+            >
+              {listName}
             </Text>
           ) : null}
+          {timeText ? (
+            <View style={styles.agendaMetaChip}>
+              <Text style={[styles.agendaMeta, { color: subColor }]}>
+                {timeText}
+              </Text>
+              {task.recurrence && !isEvent ? (
+                <Repeat size={11} color={subColor} strokeWidth={1.8} />
+              ) : null}
+            </View>
+          ) : task.recurrence && !isEvent ? (
+            <View style={styles.agendaMetaChip}>
+              <Repeat size={11} color={subColor} strokeWidth={1.8} />
+            </View>
+          ) : null}
           {spanProgress ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 3, marginLeft: 4 }}>
+            <View style={styles.agendaMetaChip}>
               <Hourglass size={11.5} color={subColor} strokeWidth={1.8} />
               <Text style={[styles.agendaMeta, { color: subColor }]}>
                 {spanProgress}
               </Text>
             </View>
           ) : null}
-          {listName ? (
-            <Text
-              numberOfLines={1}
-              style={[styles.agendaMeta, { color: subColor }]}
-            >
-              · {listName}
-            </Text>
+          {reminderCount > 0 ? (
+            <View style={styles.agendaMetaChip}>
+              <Bell size={11.5} color={subColor} strokeWidth={1.8} />
+              {reminderCount > 1 ? (
+                <Text style={[styles.agendaMeta, { color: subColor }]}>
+                  {reminderCount}
+                </Text>
+              ) : null}
+            </View>
           ) : null}
-          {task.recurrence && !isEvent ? (
-            <Repeat size={11} color={subColor} strokeWidth={1.8} />
+          {attachmentCount > 0 ? (
+            <View style={styles.agendaMetaChip}>
+              <Paperclip size={11.5} color={subColor} strokeWidth={1.8} />
+              {attachmentCount > 1 ? (
+                <Text style={[styles.agendaMeta, { color: subColor }]}>
+                  {attachmentCount}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+          {hasNotes ? (
+            <View style={styles.agendaMetaChip}>
+              <FileText size={11.5} color={subColor} strokeWidth={1.8} />
+            </View>
           ) : null}
         </View>
       </View>
@@ -1641,14 +1686,23 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    columnGap: 4,
+    columnGap: 10,
     rowGap: 8,
     maxHeight: 18,
     overflow: "hidden",
   },
+  agendaMetaChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    height: 17,
+  },
   agendaMeta: {
     fontSize: 12,
     lineHeight: 17,
+  },
+  agendaListName: {
+    maxWidth: 96,
   },
   agendaStar: {
     alignSelf: "center",
