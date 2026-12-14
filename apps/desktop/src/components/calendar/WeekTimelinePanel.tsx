@@ -681,20 +681,20 @@ function CalendarTimeBlockCard({
         >
           {task.title}
         </span>
-        {task.recurrence && !isEvent ? (
-          <span
-            className="cal-time-block-repeat"
-            role="img"
-            title={t("task.repeating")}
-            aria-label={t("task.repeating")}
-          >
-            <RepeatIcon size={11} strokeWidth={2.2} />
-          </span>
-        ) : null}
       </div>
       {height >= 36 ? (
         <div className="cal-time-block-meta">
           <span>{timeRange}</span>
+          {task.recurrence && !isEvent ? (
+            <span
+              className="cal-time-block-repeat"
+              role="img"
+              title={t("task.repeating")}
+              aria-label={t("task.repeating")}
+            >
+              <RepeatIcon size={10} strokeWidth={2.2} />
+            </span>
+          ) : null}
           {listName ? <span> · {listName}</span> : null}
         </div>
       ) : null}

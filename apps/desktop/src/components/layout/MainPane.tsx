@@ -168,6 +168,8 @@ export function MainPane({
   const [kindTab, setKindTab] = useState<TaskKind>("todo");
   const [showPastEvents, setShowPastEvents] = useState(false);
   const [weekPlannerOpen, setWeekPlannerOpen] = useState(false);
+  const weekPlannerOpenRef = useRef(false);
+  weekPlannerOpenRef.current = weekPlannerOpen;
   const [plannerCursorISO, setPlannerCursorISO] = useState(() => todayISO());
   const [plannerSelectedDate, setPlannerSelectedDate] = useState(() => todayISO());
   const [plannerDraggingTask, setPlannerDraggingTask] = useState<Task | null>(null);
@@ -505,7 +507,9 @@ export function MainPane({
 
   useEffect(() => {
     setSkipSuggestAnim(false);
-    setSuggestOpen((isMyDay || isTomorrow) && !narrow);
+    setSuggestOpen(
+      (isMyDay || isTomorrow) && !narrow && !weekPlannerOpenRef.current,
+    );
     setMenuOpen(false);
     setRenaming(false);
     setTaskMenu(null);
@@ -537,7 +541,8 @@ export function MainPane({
     if (trimmed) renameList(view.id, trimmed);
   };
 
-  const suggestVisible = suggestOpen && (isMyDay || isTomorrow) && !selectedTaskId;
+  const suggestVisible =
+    suggestOpen && (isMyDay || isTomorrow) && !selectedTaskId && !plannerVisible;
 
   const actions = (
     <>

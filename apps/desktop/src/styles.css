@@ -7462,6 +7462,10 @@ html[data-window="widget"] #root {
   padding: 24px 16px 8px 20px;
 }
 
+.main.planner-open .header-text {
+  flex: 1 0 100%;
+}
+
 .main.planner-open .main-title {
   font-size: 22px;
   line-height: 28px;
@@ -8024,9 +8028,13 @@ html[data-window="widget"] #root {
 
 .cal-time-block-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
   min-width: 0;
+}
+
+.cal-time-block-head .cal-pill-check {
+  margin-top: 1px;
 }
 
 .cal-time-block-title {
@@ -8048,6 +8056,9 @@ html[data-window="widget"] #root {
 }
 
 .cal-time-block-meta {
+  display: flex;
+  align-items: center;
+  gap: 3px;
   font-size: 10.5px;
   color: var(--text-secondary);
   white-space: nowrap;
