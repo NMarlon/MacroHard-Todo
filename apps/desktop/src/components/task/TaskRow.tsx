@@ -219,15 +219,8 @@ export function TaskRow({
         </div>
         {meta.length > 0 ? (
           <div className="task-meta">
-            {meta.map((item, idx) => (
-              <Fragment key={item.key}>
-                {idx > 0 ? (
-                  <span className="meta-dot" aria-hidden>
-                    ·
-                  </span>
-                ) : null}
-                {item.node}
-              </Fragment>
+            {meta.map((item) => (
+              <Fragment key={item.key}>{item.node}</Fragment>
             ))}
           </div>
         ) : null}

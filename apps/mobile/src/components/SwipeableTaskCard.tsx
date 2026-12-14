@@ -401,17 +401,8 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
 
             {metaItems.length > 0 ? (
               <View style={styles.metaRow}>
-                {metaItems.map((item, idx) => (
-                  <Fragment key={item.key}>
-                    {idx > 0 ? (
-                      <Text
-                        style={[styles.metaDot, { color: palette.textMuted }]}
-                      >
-                        ·
-                      </Text>
-                    ) : null}
-                    {item.node}
-                  </Fragment>
+                {metaItems.map((item) => (
+                  <Fragment key={item.key}>{item.node}</Fragment>
                 ))}
               </View>
             ) : null}
@@ -480,11 +471,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 5,
-  },
-  metaDot: {
-    fontSize: 12.5,
-    fontWeight: "600",
+    columnGap: 10,
+    rowGap: 3,
   },
   metaChip: {
     flexDirection: "row",
