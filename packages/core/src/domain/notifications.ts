@@ -61,7 +61,7 @@ export function selectPendingReminders(
 
   const entries: PendingEntry[] = [];
   for (const task of activeTasks(db)) {
-    if (task.completed) continue;
+    if (!isEventTask(task) && task.completed) continue;
     const stamps = resolveTaskReminderTimestamps(task).filter((ts) => ts > now);
     for (let i = 0; i < stamps.length; i += 1) {
       entries.push({
@@ -117,7 +117,9 @@ export function computeAppBadgeCount(
   const mode = options?.mode ?? db.settings.appBadgeMode ?? "myday";
   if (mode === "off") return 0;
   const today = options?.today ?? todayISO();
-  const incomplete = activeTasks(db).filter((task) => !task.completed);
+  const incomplete = activeTasks(db).filter(
+    (task) => isEventTask(task) || !task.completed,
+  );
   if (mode === "myday") {
     const myDayOpts = myDayOptionsFromSettings(db.settings);
     return incomplete.filter((task) => isTaskInMyDay(task, today, myDayOpts)).length;

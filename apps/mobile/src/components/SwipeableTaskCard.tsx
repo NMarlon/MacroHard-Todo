@@ -232,7 +232,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
 
   const metaItems: { key: string; node: ReactNode }[] = [];
 
-  if (showMyDay && inMyDay) {
+  if (!isEvent && showMyDay && inMyDay) {
     metaItems.push({
       key: "myday",
       node: (
@@ -244,7 +244,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
         </View>
       ),
     });
-  } else if (showMyDay && inTomorrow) {
+  } else if (!isEvent && showMyDay && inTomorrow) {
     metaItems.push({
       key: "tomorrow",
       node: (

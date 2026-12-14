@@ -93,6 +93,9 @@ export default function AutoPurgeScreen() {
             );
           })}
         </View>
+        <Text style={[styles.hintText, { color: palette.textSecondary }]}>
+          {t("settings.autoPurgeHint")}
+        </Text>
       </ScrollView>
     </View>
   );
@@ -140,5 +143,11 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     fontSize: 16,
+  },
+  hintText: {
+    fontSize: 13,
+    lineHeight: 19,
+    paddingHorizontal: 16,
+    marginTop: 10,
   },
 });

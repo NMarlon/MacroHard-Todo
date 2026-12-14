@@ -221,6 +221,7 @@ export default function TaskListScreen() {
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
   const setMyDay = useMobileStore((s) => s.setMyDay);
   const updateTask = useMobileStore((s) => s.updateTask);
+  const setTaskTimeblock = useMobileStore((s) => s.setTaskTimeblock);
   const duplicateTask = useMobileStore((s) => s.duplicateTask);
   const deleteTask = useMobileStore((s) => s.deleteTask);
   const reorderTasks = useMobileStore((s) => s.reorderTasks);
@@ -1380,6 +1381,7 @@ export default function TaskListScreen() {
             onOpenTask={handleOpenTask}
             onLongPressTask={setMenuTask}
             onToggleComplete={toggleComplete}
+            onToggleStar={toggleImportance}
             onOpenTheme={() => setMenuOpen(true)}
           />
         ) : (
@@ -1489,6 +1491,7 @@ export default function TaskListScreen() {
         onClearDueDate={(target) =>
           updateTask(target.id, { dueDate: undefined, dueTime: undefined })
         }
+        onClearTimeblock={(target) => setTaskTimeblock(target.id, null)}
         onMoveToList={(target) => setMoveTarget(target)}
         onDuplicate={(target) => duplicateTask(target.id)}
         onDelete={handleDelete}

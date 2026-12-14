@@ -41,6 +41,7 @@ export default function SearchScreen() {
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
   const setMyDay = useMobileStore((s) => s.setMyDay);
   const updateTask = useMobileStore((s) => s.updateTask);
+  const setTaskTimeblock = useMobileStore((s) => s.setTaskTimeblock);
   const duplicateTask = useMobileStore((s) => s.duplicateTask);
   const deleteTask = useMobileStore((s) => s.deleteTask);
 
@@ -231,6 +232,7 @@ export default function SearchScreen() {
         onClearDueDate={(t) =>
           updateTask(t.id, { dueDate: undefined, dueTime: undefined })
         }
+        onClearTimeblock={(t) => setTaskTimeblock(t.id, null)}
         onMoveToList={(t) => setMoveTarget(t)}
         onDuplicate={(t) => duplicateTask(t.id)}
         onDelete={handleDelete}

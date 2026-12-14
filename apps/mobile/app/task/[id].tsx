@@ -28,6 +28,7 @@ import {
   Check,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   Clock,
   FileText,
   FolderInput,
@@ -91,6 +92,7 @@ import {
 } from "../../src/adapter/mobileAdapter";
 import { ActionSheet } from "../../src/components/ActionSheet";
 import { BottomSheetOverlay } from "../../src/components/BottomSheetOverlay";
+import { DatePickerSheet } from "../../src/components/DatePickerSheet";
 import { SchedulePickerSheet } from "../../src/components/SchedulePickerSheet";
 import { DraggableStepList } from "../../src/components/DraggableStepList";
 import { MarkdownView } from "../../src/components/MarkdownView";
@@ -141,6 +143,7 @@ export default function TaskDetailScreen() {
   const [isDraggingStep, setIsDraggingStep] = useState(false);
   const [dueSheetOpen, setDueSheetOpen] = useState(false);
   const [tbSheetOpen, setTbSheetOpen] = useState(false);
+  const [tbDatePickerOpen, setTbDatePickerOpen] = useState(false);
   const [tbDate, setTbDate] = useState("");
   const [tbStartMin, setTbStartMin] = useState(9 * 60);
   const [tbDuration, setTbDuration] = useState(60);
@@ -1175,29 +1178,43 @@ export default function TaskDetailScreen() {
             </View>
 
             <View style={styles.tbBody}>
-              {/* 日期快捷与微调 */}
+              {/* 日期选择：支持左右步进、快捷日期与完整月历任意选日期 */}
               <View style={styles.tbRow}>
                 <Pressable
                   style={[styles.tbStepBtn, { borderColor: palette.border }]}
                   onPress={() => setTbDate(addDaysISO(tbDate || today, -1))}
+                  accessibilityLabel={t("calendar.prev")}
                 >
-                  <Text style={[styles.tbStepText, { color: palette.text }]}>−1d</Text>
+                  <ChevronLeft size={17} color={palette.text} />
                 </Pressable>
-                <Text style={[styles.tbDateValue, { color: palette.text }]}>
-                  {dueDateLabel(tbDate || today, locale)} ({tbDate || today})
-                </Text>
+                <Pressable
+                  style={[styles.tbDateBtn, { borderColor: palette.border }]}
+                  onPress={() => {
+                    setTbSheetOpen(false);
+                    setTbDatePickerOpen(true);
+                  }}
+                >
+                  <Calendar size={14} color={palette.accent} />
+                  <Text style={[styles.tbDateValue, { color: palette.text }]}>
+                    {dueDateLabel(tbDate || today, locale)} · {tbDate || today}
+                  </Text>
+                </Pressable>
                 <Pressable
                   style={[styles.tbStepBtn, { borderColor: palette.border }]}
                   onPress={() => setTbDate(addDaysISO(tbDate || today, 1))}
+                  accessibilityLabel={t("calendar.next")}
                 >
-                  <Text style={[styles.tbStepText, { color: palette.text }]}>+1d</Text>
+                  <ChevronRight size={17} color={palette.text} />
                 </Pressable>
               </View>
               <View style={styles.tbChipRow}>
                 {[
                   { label: t("date.today"), iso: today },
                   { label: t("date.tomorrow"), iso: tomorrow },
-                  { label: "+2d", iso: addDaysISO(today, 2) },
+                  {
+                    label: dueDateLabel(addDaysISO(today, 2), locale),
+                    iso: addDaysISO(today, 2),
+                  },
                 ].map((opt) => {
                   const active = (tbDate || today) === opt.iso;
                   return (
@@ -1227,15 +1244,30 @@ export default function TaskDetailScreen() {
                     </Pressable>
                   );
                 })}
+                <Pressable
+                  style={[styles.tbChip, { borderColor: palette.border }]}
+                  onPress={() => {
+                    setTbSheetOpen(false);
+                    setTbDatePickerOpen(true);
+                  }}
+                >
+                  <Text style={[styles.tbChipText, { color: palette.textSecondary }]}>
+                    {t("date.pickDate")}
+                  </Text>
+                </Pressable>
               </View>
 
-              {/* 开始时间步进 */}
+              {/* 开始时间 */}
+              <Text style={[styles.tbSectionLabel, { color: palette.textSecondary }]}>
+                {t("calendar.timeblockStartTime")}
+              </Text>
               <View style={styles.tbRow}>
                 <Pressable
                   style={[styles.tbStepBtn, { borderColor: palette.border }]}
                   onPress={() => setTbStartMin((m) => Math.max(0, m - 15))}
+                  accessibilityLabel="-15 min"
                 >
-                  <Text style={[styles.tbStepText, { color: palette.text }]}>−15m</Text>
+                  <ChevronLeft size={17} color={palette.text} />
                 </Pressable>
                 <Text style={[styles.tbTimePreview, { color: palette.accent }]}>
                   {minutesToHHmm(tbStartMin)} –{" "}
@@ -1244,8 +1276,9 @@ export default function TaskDetailScreen() {
                 <Pressable
                   style={[styles.tbStepBtn, { borderColor: palette.border }]}
                   onPress={() => setTbStartMin((m) => Math.min(23 * 60 + 30, m + 15))}
+                  accessibilityLabel="+15 min"
                 >
-                  <Text style={[styles.tbStepText, { color: palette.text }]}>+15m</Text>
+                  <ChevronRight size={17} color={palette.text} />
                 </Pressable>
               </View>
 
@@ -1282,10 +1315,23 @@ export default function TaskDetailScreen() {
                 })}
               </View>
 
-              {/* 时长快捷选项 */}
+              {/* 专注时长 */}
+              <Text style={[styles.tbSectionLabel, { color: palette.textSecondary }]}>
+                {t("calendar.timeblockFocusDuration")}
+              </Text>
               <View style={styles.tbChipRow}>
                 {[30, 60, 90, 120].map((mins) => {
                   const active = tbDuration === mins;
+                  const durLabel =
+                    locale === "zh-CN"
+                      ? mins < 60
+                        ? `${mins} 分钟`
+                        : mins % 60 === 0
+                          ? `${mins / 60} 小时`
+                          : `${mins / 60} 小时`
+                      : mins < 60
+                        ? `${mins} min`
+                        : `${mins / 60} hr`;
                   return (
                     <Pressable
                       key={mins}
@@ -1308,7 +1354,7 @@ export default function TaskDetailScreen() {
                           { color: active ? palette.accent : palette.textSecondary },
                         ]}
                       >
-                        {t("calendar.timeblockDuration", { minutes: mins })}
+                        {durLabel}
                       </Text>
                     </Pressable>
                   );
@@ -1332,6 +1378,22 @@ export default function TaskDetailScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <DatePickerSheet
+        visible={tbDatePickerOpen}
+        value={tbDate || today}
+        weekStartsOn={db.settings.weekStartsOn}
+        initialMode="calendar"
+        onClose={() => {
+          setTbDatePickerOpen(false);
+          setTbSheetOpen(true);
+        }}
+        onConfirm={(pickedDate) => {
+          if (pickedDate) setTbDate(pickedDate);
+          setTbDatePickerOpen(false);
+          setTbSheetOpen(true);
+        }}
+      />
 
       <SchedulePickerSheet
         visible={dueSheetOpen}
@@ -2006,17 +2068,31 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   tbStepBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tbDateBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    height: 36,
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  tbStepText: {
-    fontSize: 13,
-    fontWeight: "500",
+  tbSectionLabel: {
+    fontSize: 12.5,
+    fontWeight: "600",
+    marginTop: 2,
   },
   tbDateValue: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: "600",
   },
   tbTimePreview: {

@@ -1,6 +1,7 @@
 import {
   Calendar,
   CheckCircle2,
+  Clock,
   Copy,
   FolderInput,
   Star,
@@ -9,7 +10,13 @@ import {
   Trash2,
   X,
 } from "lucide-react-native";
-import { addDaysISO, isEventTask, todayISO, type Task } from "@macrohard-todo/core";
+import {
+  addDaysISO,
+  hasTaskTimeblock,
+  isEventTask,
+  todayISO,
+  type Task,
+} from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { ActionSheet, type ActionSheetItem } from "./ActionSheet";
@@ -25,6 +32,7 @@ interface TaskActionSheetProps {
   onSetDueDate: (task: Task, dueDate: string) => void;
   onPickDueDate: (task: Task) => void;
   onClearDueDate?: (task: Task) => void;
+  onClearTimeblock?: (task: Task) => void;
   onMoveToList: (task: Task) => void;
   onDuplicate: (task: Task) => void;
   onDelete: (task: Task) => void;
@@ -42,6 +50,7 @@ export function TaskActionSheet({
   onSetDueDate,
   onPickDueDate,
   onClearDueDate,
+  onClearTimeblock,
   onMoveToList,
   onDuplicate,
   onDelete,
@@ -162,6 +171,16 @@ export function TaskActionSheet({
                       label: t("task.removeDueDate"),
                       icon: <X size={19} color={palette.textSecondary} />,
                       onPress: () => onClearDueDate(task),
+                    },
+                  ]
+                : []),
+              ...(hasTaskTimeblock(task) && onClearTimeblock
+                ? [
+                    {
+                      key: "timeblock-clear",
+                      label: t("calendar.timeblockClear"),
+                      icon: <Clock size={19} color={palette.textSecondary} />,
+                      onPress: () => onClearTimeblock(task),
                     },
                   ]
                 : []),

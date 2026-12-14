@@ -49,6 +49,7 @@ import {
   isCalendarItemEnded,
   isEventTask,
   isRecurringOverdueOnDate,
+  isSpanTask,
   isTaskAllDay,
   isTaskOverdueOnDate,
   isoToDate,
@@ -95,6 +96,7 @@ interface CalendarPanelProps {
   onOpenTask: (task: Task) => void;
   onLongPressTask: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
+  onToggleStar: (taskId: string) => void;
   onOpenTheme?: () => void;
 }
 
@@ -164,29 +166,36 @@ function resolveAgendaColors(
   };
 }
 
-/** 计算某天格子的圆点指示器（最多 3 个：日程蓝点 / 逾期待办红点 / 普通待办灰点） */
+/** 计算某天格子的圆点指示器（最多 3 个，跟随清单标识色；已结束柔化，逾期标红） */
 function resolveDayDots(
   items: readonly Task[],
   today: string,
   palette: MobilePalette,
+  listColorById: Map<string, string>,
 ): string[] {
   if (items.length === 0) return [];
   const dots: string[] = [];
-  const eventColor = palette.dark ? "#479ef5" : "#0f6cbd";
-  const pastEventColor = palette.dark ? "#4f7294" : "#8abce6";
+  const defaultEventColor = palette.dark ? "#479ef5" : "#0f6cbd";
   const overdueColor = palette.danger;
-  const todoColor = palette.textMuted;
 
   for (const task of items) {
     if (dots.length >= 3) break;
+    const accent = listColorById.get(task.listId);
     if (isEventTask(task)) {
       const endDate = task.dueDate ?? task.startDate;
       const past = Boolean(endDate && endDate < today);
-      dots.push(past ? pastEventColor : eventColor);
-    } else if (!task.completed && isTaskOverdueOnDate(task, today)) {
+      const base = accent ?? defaultEventColor;
+      dots.push(past ? alpha(base, "70") : base);
+    } else if (
+      !task.completed &&
+      !sanitizeTaskTimeblock(task.timeblock) &&
+      isTaskOverdueOnDate(task, today)
+    ) {
       dots.push(overdueColor);
+    } else if (task.completed) {
+      dots.push(alpha(accent ?? palette.textMuted, "66"));
     } else {
-      dots.push(todoColor);
+      dots.push(accent ?? palette.textMuted);
     }
   }
   return dots;
@@ -204,6 +213,7 @@ export function CalendarPanel({
   onOpenTask,
   onLongPressTask,
   onToggleComplete,
+  onToggleStar,
   onOpenTheme,
 }: CalendarPanelProps) {
   const palette = usePalette();
@@ -562,6 +572,7 @@ export function CalendarPanel({
                       onOpenTask={onOpenTask}
                       onLongPressTask={onLongPressTask}
                       onToggleComplete={onToggleComplete}
+                      onToggleStar={onToggleStar}
                     />
                   ))}
                   {agendaData.pastCount > 0 ? (
@@ -620,6 +631,7 @@ export function CalendarPanel({
                               onOpenTask={onOpenTask}
                               onLongPressTask={onLongPressTask}
                               onToggleComplete={onToggleComplete}
+                              onToggleStar={onToggleStar}
                             />
                           ))
                         : null}
@@ -687,6 +699,7 @@ export function CalendarPanel({
                     isSelected={selectedDate === cell.iso}
                     accentColor={palette.accent}
                     today={today}
+                    listColorById={listColorById}
                     onSelect={() => handleSelectDay(cell.iso)}
                   />
                 ))}
@@ -712,6 +725,7 @@ export function CalendarPanel({
                     tasksByDate.get(cell.iso) ?? [],
                     today,
                     palette,
+                    listColorById,
                   );
                   return (
                     <Pressable
@@ -877,11 +891,13 @@ export function CalendarPanel({
                 key={task.id}
                 task={task}
                 today={today}
+                sectionDate={selectedDate}
                 listName={listNameById.get(task.listId)}
                 listAccent={listColorById.get(task.listId)}
                 onOpen={() => onOpenTask(task)}
                 onLongPress={() => onLongPressTask(task)}
                 onToggleComplete={() => onToggleComplete(task.id)}
+                onToggleStar={() => onToggleStar(task.id)}
               />
             ))
           )}
@@ -993,6 +1009,7 @@ const MonthDayCell = memo(function MonthDayCell({
   isSelected,
   accentColor,
   today,
+  listColorById,
   onSelect,
 }: {
   cell: CalendarDayCell;
@@ -1002,13 +1019,14 @@ const MonthDayCell = memo(function MonthDayCell({
   isSelected: boolean;
   accentColor: string;
   today: string;
+  listColorById: Map<string, string>;
   onSelect: () => void;
 }) {
   const palette = usePalette();
   const { t } = useI18n();
   const badge = isZh ? getChineseDayBadge(cell.iso) : null;
   const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
-  const dots = resolveDayDots(items, today, palette);
+  const dots = resolveDayDots(items, today, palette, listColorById);
 
   return (
     <Pressable
@@ -1093,30 +1111,45 @@ const MonthDayCell = memo(function MonthDayCell({
 function AgendaCard({
   task,
   today,
+  sectionDate,
   listName,
   listAccent,
   onOpen,
   onLongPress,
   onToggleComplete,
+  onToggleStar,
 }: {
   task: Task;
   today: string;
+  sectionDate: string;
   listName?: string;
   listAccent?: string;
   onOpen: () => void;
   onLongPress: () => void;
   onToggleComplete: () => void;
+  onToggleStar: () => void;
 }) {
   const palette = usePalette();
   const { locale, t } = useI18n();
   const isEvent = isEventTask(task);
   const eventEnd = task.dueDate ?? task.startDate;
   const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
+  const isMultiDay = isSpanTask(task) && Boolean(task.dueDate && task.dueDate > task.startDate!);
   const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
   const recurringOverdue = !isEvent && isRecurringOverdueOnDate(task, today);
   const { titleColor, subColor, bgColor, borderColor, leftBarColor } =
     resolveAgendaColors(task, today, palette, listAccent);
-  const scheduleLabel = formatTaskScheduleLabel(task, locale, today);
+  const rawScheduleLabel = formatTaskScheduleLabel(task, locale, today);
+  // 与桌面端排期列表保持一致：仅跨天日程、带专注时段待办或截止日不同于当前分组日时附加副日期标签
+  const extraScheduleLabel = isEvent
+    ? isMultiDay
+      ? rawScheduleLabel
+      : null
+    : tb
+      ? rawScheduleLabel
+      : task.dueDate && task.dueDate !== sectionDate
+        ? rawScheduleLabel
+        : null;
   const spanProgress =
     isEvent || !task.completed
       ? formatSpanProgressLabel(task, today, locale)
@@ -1126,10 +1159,10 @@ function AgendaCard({
       ? t("calendar.allDay")
       : task.startTime && task.dueTime
         ? `${task.startTime}–${task.dueTime}`
-        : (task.startTime ?? scheduleLabel)
+        : (task.startTime ?? task.dueTime ?? t("calendar.allDay"))
     : tb
       ? `${tb.startTime}–${tb.endTime}`
-      : (task.dueTime ?? scheduleLabel);
+      : (task.dueTime ?? t("calendar.allDay"));
   const reminderCount = resolveTaskReminderTimestamps(task).length;
   const attachmentCount = (task.attachments ?? []).filter(
     (a) => !a.deletedAt,
@@ -1160,7 +1193,7 @@ function AgendaCard({
       {isEvent ? (
         <View style={styles.agendaLead}>
           {isPastEvent ? (
-            <CalendarCheck size={16} color={leftBarColor ?? palette.accent} />
+            <CalendarCheck size={16} color={palette.textMuted} />
           ) : (
             <CalendarIcon size={16} color={leftBarColor ?? palette.accent} />
           )}
@@ -1172,6 +1205,7 @@ function AgendaCard({
             {
               borderColor: task.completed ? palette.accent : palette.textMuted,
               backgroundColor: task.completed ? palette.accent : "transparent",
+              opacity: task.completed ? 0.65 : 1,
             },
           ]}
           hitSlop={8}
@@ -1221,11 +1255,21 @@ function AgendaCard({
               <Text style={[styles.agendaMeta, { color: subColor }]}>
                 {timeText}
               </Text>
+              {!extraScheduleLabel && task.recurrence && !isEvent ? (
+                <Repeat size={11} color={subColor} strokeWidth={1.8} />
+              ) : null}
+            </View>
+          ) : null}
+          {extraScheduleLabel ? (
+            <View style={styles.agendaMetaChip}>
+              <Text style={[styles.agendaMeta, { color: subColor }]}>
+                {extraScheduleLabel}
+              </Text>
               {task.recurrence && !isEvent ? (
                 <Repeat size={11} color={subColor} strokeWidth={1.8} />
               ) : null}
             </View>
-          ) : task.recurrence && !isEvent ? (
+          ) : !timeText && task.recurrence && !isEvent ? (
             <View style={styles.agendaMetaChip}>
               <Repeat size={11} color={subColor} strokeWidth={1.8} />
             </View>
@@ -1265,11 +1309,27 @@ function AgendaCard({
           ) : null}
         </View>
       </View>
-      {task.importance === "high" ? (
-        <View style={styles.agendaStar}>
-          <Star size={15} color={palette.accent} fill={palette.accent} />
-        </View>
-      ) : null}
+      <Pressable
+        style={styles.agendaStar}
+        hitSlop={8}
+        onPress={(e) => {
+          e.stopPropagation();
+          onToggleStar();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={
+          task.importance === "high"
+            ? t("task.unmarkImportant")
+            : t("task.markImportant")
+        }
+      >
+        <Star
+          size={16}
+          color={task.importance === "high" ? palette.accent : palette.textMuted}
+          fill={task.importance === "high" ? palette.accent : "transparent"}
+          strokeWidth={1.7}
+        />
+      </Pressable>
     </Pressable>
   );
 }
@@ -1736,6 +1796,7 @@ const MobileAgendaGroup = memo(function MobileAgendaGroup({
   onOpenTask,
   onLongPressTask,
   onToggleComplete,
+  onToggleStar,
 }: {
   section: CalendarAgendaSection;
   today: string;
@@ -1747,6 +1808,7 @@ const MobileAgendaGroup = memo(function MobileAgendaGroup({
   onOpenTask: (task: Task) => void;
   onLongPressTask: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
+  onToggleStar: (taskId: string) => void;
 }) {
   const { t } = useI18n();
   const dateObj = isoToDate(section.date);
@@ -1767,7 +1829,7 @@ const MobileAgendaGroup = memo(function MobileAgendaGroup({
   const subLabel = isZh ? getChineseDaySubLabel(section.date) : null;
 
   return (
-    <View style={[styles.agendaGroup, section.isPast && { opacity: 0.8 }]}>
+    <View style={styles.agendaGroup}>
       <View style={styles.agendaGroupHead}>
         {prefix ? (
           <View
@@ -1836,11 +1898,13 @@ const MobileAgendaGroup = memo(function MobileAgendaGroup({
           key={task.id}
           task={task}
           today={today}
+          sectionDate={section.date}
           listName={listNameById.get(task.listId)}
           listAccent={listColorById.get(task.listId)}
           onOpen={() => onOpenTask(task)}
           onLongPress={() => onLongPressTask(task)}
           onToggleComplete={() => onToggleComplete(task.id)}
+          onToggleStar={() => onToggleStar(task.id)}
         />
       ))}
     </View>
