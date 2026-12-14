@@ -95,6 +95,8 @@ export interface TaskRowProps {
 - QuickAdd has three states: a normal trigger button (＋ 添加任务 in `--text`, no hint), a hover `#e8eceb` light surface (`--quick-add-hover`), and an editing task-card row with an empty checkbox, focused input, and `Enter 添加` hint. Use `.quick-add.editing` + the `--task-card-*` tokens; do not restore the always-visible input or the old blue `:focus-within` inset. Escape/empty blur returns to the trigger; Enter keeps the editing row active.
 - Other image/theme surfaces use `.main.on-image` modifiers for white header text and contrast-aware overlays.
 - Transitions are 120–200 ms ease; respect `prefers-reduced-motion` (already handled globally).
+- **Desktop Windows CJK typography standard**: Because `"Segoe UI Variable Text"` supports continuous weights while `"Microsoft YaHei UI"` only ships `400` and `700`, **never use `font-weight: 500`** in `apps/desktop/src/styles.css` (it renders digits/Latin heavier than adjacent Chinese characters). Use **`400`** for body copy, buttons, tabs, labels, and form controls, and **`600`** for headings, titles, active tabs, and explicit emphasis. Separate adjacent digits/Latin and Chinese characters with one space (`1 小时`, `30 分钟`, `第 1/13 天`).
+- **Desktop date & time pickers**: Never use native WebView2 `<input type="date">` / `<input type="time">` or inline card-stretching editors inside `.detail-card`. Always use floating `.date-picker` popovers (`DateTimePicker`, `TimeblockPicker`, `FluentTimeInput`, or `FluentSelectDropdown`) with consistent Fluent `--accent` primary buttons.
 
 ---
 

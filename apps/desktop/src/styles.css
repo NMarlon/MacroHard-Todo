@@ -1461,7 +1461,7 @@ select {
   background: var(--accent);
   color: #fff;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .main.on-image .welcome-btn {
@@ -2658,24 +2658,26 @@ select {
 }
 .date-picker-btn {
   flex: 1;
-  height: 34px;
+  height: 36px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--bg-input);
   color: var(--text);
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 400;
 }
 .date-picker-btn:hover {
   background: var(--hover);
 }
 .date-picker-btn.primary {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg-input);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
 }
-.date-picker-btn.primary:hover {
-  opacity: 0.9;
-  background: var(--text);
+.date-picker-btn.primary:hover:not(:disabled) {
+  background: var(--accent-hover, var(--accent));
+  border-color: var(--accent-hover, var(--accent));
+  opacity: 0.94;
 }
 
 .detail-row {
@@ -3363,7 +3365,7 @@ button.detail-row:hover {
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3487,7 +3489,7 @@ button.detail-row:hover {
   height: 28px;
   border-radius: 5px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-secondary);
   transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
@@ -3515,12 +3517,12 @@ button.detail-row:hover {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
 }
 .dialog-pill {
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 18px;
   padding: 0 6px;
   border-radius: 9px;
@@ -3561,7 +3563,7 @@ button.detail-row:hover {
 
 .agent-code-label {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-secondary);
 }
 
@@ -3651,7 +3653,7 @@ button.detail-row:hover {
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-secondary);
   padding: 4px 0;
 }
@@ -3973,7 +3975,7 @@ button.detail-row:hover {
   background: transparent;
   color: var(--text-secondary);
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 400;
   text-align: left;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
@@ -4087,7 +4089,7 @@ button.detail-row:hover {
 
 .settings-row-title {
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 19px;
   color: var(--text);
   cursor: inherit;
@@ -4127,7 +4129,7 @@ button.detail-row:hover {
   background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   padding: 4px 10px;
   border-radius: 3px;
   cursor: pointer;
@@ -4304,7 +4306,7 @@ button.detail-row:hover {
 .settings-item-label {
   display: block;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 20px;
   color: var(--text);
 }
@@ -4383,7 +4385,7 @@ button.detail-row:hover {
   padding: 0 10px;
   border-radius: 5px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-secondary);
   background: var(--bg-sidebar);
   transition: background 0.12s ease, color 0.12s ease;
@@ -5196,7 +5198,7 @@ button.detail-row:hover {
   background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   padding: 4px 10px;
   border-radius: 4px;
   cursor: pointer;
@@ -5282,7 +5284,7 @@ button.detail-row:hover {
   background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   padding: 5px 10px;
   border-radius: 4px;
   cursor: pointer;
@@ -5319,7 +5321,7 @@ button.detail-row:hover {
 
 .md-notes-label {
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-tertiary);
 }
 
@@ -5328,7 +5330,7 @@ button.detail-row:hover {
   background: transparent;
   color: var(--accent);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   padding: 2px 6px;
   border-radius: 4px;
   cursor: pointer;
@@ -5627,7 +5629,7 @@ button.detail-row:hover {
   background: transparent;
   color: var(--text);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 400;
   cursor: pointer;
   transition: background 100ms ease, color 100ms ease;
 }
@@ -5723,7 +5725,7 @@ button.detail-row:hover {
   background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
@@ -5840,7 +5842,7 @@ button.detail-row:hover {
   background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   padding: 3px 10px;
   border-radius: 3px;
   cursor: pointer;
@@ -5872,7 +5874,7 @@ button.detail-row:hover {
 .cal-weekday-head {
   padding: 6px 8px 5px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-secondary);
   text-align: left;
 }
@@ -6029,7 +6031,7 @@ button.detail-row:hover {
 .cal-lunar-label.festival {
   color: var(--theme-accent, var(--accent));
   opacity: 0.9;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .cal-cell-items {
@@ -7383,7 +7385,7 @@ html[data-window="widget"] #root {
   background: var(--cal-todo-bg, var(--task-card-bg));
   color: var(--text);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 400;
   cursor: pointer;
   overflow: hidden;
   transition: background 100ms ease, border-color 100ms ease;
@@ -7775,25 +7777,6 @@ html[data-window="widget"] #root {
   color: var(--accent);
 }
 
-.timeblock-picker .date-picker-btn {
-  height: 36px;
-  border-radius: 6px;
-  font-size: 13.5px;
-  font-weight: 400;
-}
-
-.timeblock-picker .date-picker-btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-
-.timeblock-picker .date-picker-btn.primary:hover:not(:disabled) {
-  background: var(--accent-hover, var(--accent));
-  border-color: var(--accent-hover, var(--accent));
-  opacity: 0.94;
-}
-
 .date-picker-btn.primary:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -8183,7 +8166,7 @@ html[data-window="widget"] #root {
 
 .cal-agenda-empty-title {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .cal-agenda-group {
@@ -8243,7 +8226,7 @@ html[data-window="widget"] #root {
 
 .cal-agenda-lunar.festival {
   color: var(--accent);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .cal-agenda-date-count {
@@ -8314,7 +8297,7 @@ html[data-window="widget"] #root {
   width: 92px;
   flex-shrink: 0;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -8341,7 +8324,7 @@ html[data-window="widget"] #root {
 
 .cal-agenda-title {
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -8417,7 +8400,7 @@ html[data-window="widget"] #root {
   background: rgba(0, 0, 0, 0.05);
   color: var(--text-secondary);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 400;
   cursor: pointer;
 }
 
