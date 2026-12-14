@@ -391,7 +391,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   const isDone = !isEvent && task.completed;
 
   return (
-    <View style={[styles.wrapper, dimmed && styles.wrapperDimmed]}>
+    <View style={styles.wrapper}>
       <ReanimatedSwipeable
         ref={swipeRef}
         overshootLeft={false}
@@ -451,7 +451,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
               numberOfLines={2}
               style={[
                 styles.title,
-                { color: isDone ? palette.textMuted : palette.text },
+                { color: isDone || dimmed ? palette.textMuted : palette.text },
                 isDone && styles.titleDone,
               ]}
             >
@@ -493,9 +493,6 @@ const styles = StyleSheet.create({
     marginBottom: 5,
     borderRadius: 10,
     overflow: "hidden",
-  },
-  wrapperDimmed: {
-    opacity: 0.72,
   },
   card: {
     flexDirection: "row",

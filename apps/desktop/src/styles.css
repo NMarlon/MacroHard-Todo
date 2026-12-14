@@ -2165,12 +2165,8 @@ select {
 .section-block:first-child {
   margin-top: 4px;
 }
-.section-block-past .task-row {
-  opacity: 0.72;
-}
-.section-block-past .task-row:hover,
-.section-block-past .task-row.selected {
-  opacity: 1;
+.section-block-past .task-title {
+  color: var(--text-secondary);
 }
 .section-title {
   display: inline-flex;
@@ -7754,8 +7750,8 @@ html[data-window="widget"] #root {
   gap: 6px;
 }
 
-.cal-agenda-group.past {
-  opacity: 0.82;
+.cal-agenda-group.past .cal-agenda-title {
+  color: var(--text-secondary);
 }
 
 .cal-agenda-date-head {
