@@ -417,23 +417,21 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
             ) : null}
           </View>
 
-          {!isEvent ? (
-            <Pressable
-              onPress={handleToggleStar}
-              hitSlop={10}
-              accessibilityLabel={
-                task.importance === "high"
-                  ? t("task.unmarkImportant")
-                  : t("task.markImportant")
-              }
-            >
-              <Star
-                size={20}
-                color={task.importance === "high" ? accentColor : palette.textMuted}
-                fill={task.importance === "high" ? accentColor : "transparent"}
-              />
-            </Pressable>
-          ) : null}
+          <Pressable
+            onPress={handleToggleStar}
+            hitSlop={10}
+            accessibilityLabel={
+              task.importance === "high"
+                ? t("task.unmarkImportant")
+                : t("task.markImportant")
+            }
+          >
+            <Star
+              size={20}
+              color={task.importance === "high" ? accentColor : palette.textMuted}
+              fill={task.importance === "high" ? accentColor : "transparent"}
+            />
+          </Pressable>
         </Pressable>
       </ReanimatedSwipeable>
     </View>

@@ -100,28 +100,6 @@ export function TaskActionSheet({
                   ]
                 : []),
               {
-                key: "star",
-                label:
-                  task.importance === "high"
-                    ? t("task.unmarkImportant")
-                    : t("task.markImportant"),
-                icon: (
-                  <Star
-                    size={19}
-                    color={
-                      task.importance === "high"
-                        ? palette.accent
-                        : palette.textSecondary
-                    }
-                    fill={
-                      task.importance === "high" ? palette.accent : "transparent"
-                    }
-                  />
-                ),
-                accent: task.importance === "high",
-                onPress: () => onToggleStar(task),
-              },
-              {
                 key: "complete",
                 label: task.completed ? t("task.uncomplete") : t("task.complete"),
                 icon: (
@@ -168,10 +146,33 @@ export function TaskActionSheet({
             ]
           : []),
         {
+          key: "star",
+          label:
+            task.importance === "high"
+              ? t("task.unmarkImportant")
+              : t("task.markImportant"),
+          icon: (
+            <Star
+              size={19}
+              color={
+                task.importance === "high"
+                  ? palette.accent
+                  : palette.textSecondary
+              }
+              fill={
+                task.importance === "high" ? palette.accent : "transparent"
+              }
+            />
+          ),
+          accent: task.importance === "high",
+          dividerBefore: !isEvent,
+          onPress: () => onToggleStar(task),
+        },
+        {
           key: "move",
           label: t("task.moveToEllipsis"),
           icon: <FolderInput size={19} color={palette.textSecondary} />,
-          dividerBefore: !isEvent,
+          dividerBefore: isEvent,
           onPress: () => onMoveToList(task),
         },
         {

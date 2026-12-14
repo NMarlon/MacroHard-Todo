@@ -535,19 +535,25 @@ export default function TaskDetailScreen() {
             ]}
           />
 
-          {!isEvent ? (
-            <Pressable onPress={() => toggleImportance(task.id)} hitSlop={10}>
-              <Star
-                size={22}
-                color={
-                  task.importance === "high" ? palette.accent : palette.textMuted
-                }
-                fill={
-                  task.importance === "high" ? palette.accent : "transparent"
-                }
-              />
-            </Pressable>
-          ) : null}
+          <Pressable
+            onPress={() => toggleImportance(task.id)}
+            hitSlop={10}
+            accessibilityLabel={
+              task.importance === "high"
+                ? t("task.unmarkImportant")
+                : t("task.markImportant")
+            }
+          >
+            <Star
+              size={22}
+              color={
+                task.importance === "high" ? palette.accent : palette.textMuted
+              }
+              fill={
+                task.importance === "high" ? palette.accent : "transparent"
+              }
+            />
+          </Pressable>
         </View>
 
         {/* 步骤列表（支持勾选、拖拽调序、提升为任务、删除） */}

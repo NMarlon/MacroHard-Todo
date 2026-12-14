@@ -128,7 +128,7 @@ export function TaskContextMenu({
 
   const isEvent = isEventTask(task);
   const menuWidth = 264;
-  const estHeight = isEvent ? 120 : task.dueDate ? 468 : 430;
+  const estHeight = isEvent ? 168 : task.dueDate ? 468 : 430;
   const left = Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8));
   const top = Math.max(8, Math.min(y, window.innerHeight - estHeight - 8));
   const flipLeft = left + menuWidth + 216 > window.innerWidth;
@@ -175,21 +175,6 @@ export function TaskContextMenu({
             <span>
               {inTomorrow ? t("task.removeFromTomorrow") : t("task.addToTomorrow")}
             </span>
-          </button>
-
-          <button
-            role="menuitem"
-            onClick={() => {
-              toggleImportance(task.id);
-              onClose();
-            }}
-          >
-            {isImportant ? (
-              <StarOffIcon size={18} strokeWidth={1.4} />
-            ) : (
-              <StarOutlineIcon size={18} strokeWidth={1.4} />
-            )}
-            <span>{isImportant ? t("task.unmarkImportant") : t("task.markImportant")}</span>
           </button>
 
           <button
@@ -259,6 +244,22 @@ export function TaskContextMenu({
           <div className="sep" />
         </>
       ) : null}
+
+      <button
+        role="menuitem"
+        onClick={() => {
+          toggleImportance(task.id);
+          onClose();
+        }}
+      >
+        {isImportant ? (
+          <StarOffIcon size={18} strokeWidth={1.4} />
+        ) : (
+          <StarOutlineIcon size={18} strokeWidth={1.4} />
+        )}
+        <span>{isImportant ? t("task.unmarkImportant") : t("task.markImportant")}</span>
+      </button>
+      <div className="sep" />
 
       <div
         ref={flyoutRef}

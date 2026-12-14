@@ -527,22 +527,20 @@ export function TaskDetail() {
                 }
               }}
             />
-            {!isEvent ? (
-              <button
-                className={`icon-btn detail-star ${
-                  task.importance === "high" ? "on" : ""
-                }`}
-                onClick={() => toggleImportance(task.id)}
-                title={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
-                aria-label={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
-              >
-                {task.importance === "high" ? (
-                  <StarFilledIcon />
-                ) : (
-                  <StarOutlineIcon />
-                )}
-              </button>
-            ) : null}
+            <button
+              className={`icon-btn detail-star ${
+                task.importance === "high" ? "on" : ""
+              }`}
+              onClick={() => toggleImportance(task.id)}
+              title={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
+              aria-label={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
+            >
+              {task.importance === "high" ? (
+                <StarFilledIcon />
+              ) : (
+                <StarOutlineIcon />
+              )}
+            </button>
           </div>
 
           {!isEvent ? (

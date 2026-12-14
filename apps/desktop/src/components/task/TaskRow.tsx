@@ -232,22 +232,20 @@ export function TaskRow({
           </div>
         ) : null}
       </div>
-      {!isEvent ? (
-        <button
-          className={`icon-btn row-star ${task.importance === "high" ? "on" : ""}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleStar();
-          }}
-          aria-label={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
-        >
-          {task.importance === "high" ? (
-            <StarFilledIcon size={18} />
-          ) : (
-            <StarOutlineIcon size={18} strokeWidth={1.5} />
-          )}
-        </button>
-      ) : null}
+      <button
+        className={`icon-btn row-star ${task.importance === "high" ? "on" : ""}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleStar();
+        }}
+        aria-label={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
+      >
+        {task.importance === "high" ? (
+          <StarFilledIcon size={18} />
+        ) : (
+          <StarOutlineIcon size={18} strokeWidth={1.5} />
+        )}
+      </button>
     </div>
   );
 }

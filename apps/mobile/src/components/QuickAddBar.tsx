@@ -480,7 +480,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
               </Pressable>
               ) : null}
 
-              {quickKind === "todo" ? (
               <Pressable
                 style={[
                   styles.toolBtn,
@@ -503,7 +502,6 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                   </Text>
                 ) : null}
               </Pressable>
-              ) : null}
             </ScrollView>
           </View>
         ) : hideClosedBar ? null : (

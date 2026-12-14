@@ -70,6 +70,7 @@ import {
   NoteIcon,
   RepeatIcon,
   StarFilledIcon,
+  StarOutlineIcon,
 } from "../ui/icons";
 
 const EN_MONTH_SHORT = [
@@ -117,6 +118,7 @@ export function CalendarView({
   const selectedTaskId = useStore((s) => s.selectedTaskId);
   const query = useStore((s) => s.query);
   const toggleComplete = useStore((s) => s.toggleComplete);
+  const toggleImportance = useStore((s) => s.toggleImportance);
   const updateTask = useStore((s) => s.updateTask);
 
   const today = todayISO();
@@ -650,6 +652,7 @@ export function CalendarView({
                     onSelectDate={onSelectDate}
                     onSelectTask={onSelectTask}
                     onToggleComplete={toggleComplete}
+                    onToggleStar={toggleImportance}
                     onContextMenuTask={onContextMenuTask}
                   />
                 ))}
@@ -682,6 +685,7 @@ export function CalendarView({
                             onSelectDate={onSelectDate}
                             onSelectTask={onSelectTask}
                             onToggleComplete={toggleComplete}
+                            onToggleStar={toggleImportance}
                             onContextMenuTask={onContextMenuTask}
                           />
                         ))
@@ -1392,6 +1396,7 @@ function DesktopAgendaSection({
   onSelectDate,
   onSelectTask,
   onToggleComplete,
+  onToggleStar,
   onContextMenuTask,
 }: {
   section: CalendarAgendaSection;
@@ -1403,6 +1408,7 @@ function DesktopAgendaSection({
   onSelectDate: (iso: string) => void;
   onSelectTask: (taskId: string) => void;
   onToggleComplete: (taskId: string) => void;
+  onToggleStar: (taskId: string) => void;
   onContextMenuTask: (task: Task, event: ReactMouseEvent<HTMLElement>) => void;
 }) {
   const { t } = useI18n();
@@ -1545,9 +1551,25 @@ function DesktopAgendaSection({
                 </div>
               </div>
 
-              {task.importance === "high" ? (
-                <StarFilledIcon size={14} className="cal-agenda-star" />
-              ) : null}
+              <button
+                type="button"
+                className={`icon-btn row-star ${task.importance === "high" ? "on" : ""}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleStar(task.id);
+                }}
+                aria-label={
+                  task.importance === "high"
+                    ? t("task.unmarkImportant")
+                    : t("task.markImportant")
+                }
+              >
+                {task.importance === "high" ? (
+                  <StarFilledIcon size={16} />
+                ) : (
+                  <StarOutlineIcon size={16} strokeWidth={1.5} />
+                )}
+              </button>
             </div>
           );
         })}

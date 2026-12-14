@@ -1283,7 +1283,7 @@ function AgendaCard({
           ) : null}
         </View>
       </View>
-      {!isEvent && task.importance === "high" ? (
+      {task.importance === "high" ? (
         <View style={styles.agendaStar}>
           <Star size={15} color={palette.accent} fill={palette.accent} />
         </View>
