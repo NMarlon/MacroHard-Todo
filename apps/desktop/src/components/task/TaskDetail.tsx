@@ -1348,14 +1348,14 @@ export function TaskDetail() {
                         <div className="detail-tb-actions">
                           <button
                             type="button"
-                            className="btn-ghost"
+                            className="date-picker-btn"
                             onClick={() => setPicker(null)}
                           >
                             {t("common.cancel")}
                           </button>
                           <button
                             type="button"
-                            className="btn-primary"
+                            className="date-picker-btn primary"
                             disabled={!tbDate || !tbStart || !tbEnd || tbEnd <= tbStart}
                             onClick={() => {
                               setTaskTimeblock(task.id, {
