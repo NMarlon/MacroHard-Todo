@@ -1,4 +1,4 @@
-import { addDaysISO, dateToISO, daysBetweenISO, isoToDate } from "./dates";
+import { addDaysISO, dateToISO, daysBetweenISO, isoToDate, todayISO } from "./dates";
 import { activeTasks, type DB, type Task, type WeekStartDay } from "./model";
 import { getActiveLocale, type Locale } from "../i18n";
 import {
@@ -393,4 +393,70 @@ export function formatCalendarWeekRange(
     return `${EN_MONTHS_SHORT[sm]} ${sd} – ${ed}, ${sy}`;
   }
   return `${EN_MONTHS_SHORT[sm]} ${sd} – ${EN_MONTHS_SHORT[em]} ${ed}, ${sy}`;
+}
+
+export interface CalendarAgendaSection {
+  /** 分组日期 YYYY-MM-DD */
+  date: string;
+  isToday: boolean;
+  isTomorrow: boolean;
+  isPast: boolean;
+  tasks: Task[];
+}
+
+/**
+ * 将可见的日历日程/待办按日期聚合成连续议程列表（供桌面端与移动端日历「列表」模式共享）。
+ * - 正在进行中的跨天日程锚定在 `today`，避免连续刷屏重复多天；
+ * - 未开始或已结束的跨天日程锚定在其 `start` 日期；
+ * - 返回拆分好的 `upcoming`（含今天，日期升序）与 `past`（今天之前，日期降序，便于折叠展示）。
+ */
+export function buildCalendarAgendaSections(
+  tasks: readonly Task[],
+  today = todayISO(),
+): {
+  upcoming: CalendarAgendaSection[];
+  past: CalendarAgendaSection[];
+  upcomingCount: number;
+  pastCount: number;
+} {
+  const tomorrow = addDaysISO(today, 1);
+  const byDate = new Map<string, Task[]>();
+
+  for (const task of tasks) {
+    const range = taskCalendarRange(task);
+    if (!range) continue;
+    const anchor =
+      range.start <= today && range.end >= today ? today : range.start;
+    const bucket = byDate.get(anchor);
+    if (bucket) bucket.push(task);
+    else byDate.set(anchor, [task]);
+  }
+
+  const upcoming: CalendarAgendaSection[] = [];
+  const past: CalendarAgendaSection[] = [];
+  let upcomingCount = 0;
+  let pastCount = 0;
+
+  for (const [date, items] of byDate.entries()) {
+    items.sort(compareCalendarTasks);
+    const section: CalendarAgendaSection = {
+      date,
+      isToday: date === today,
+      isTomorrow: date === tomorrow,
+      isPast: date < today,
+      tasks: items,
+    };
+    if (date < today) {
+      past.push(section);
+      pastCount += items.length;
+    } else {
+      upcoming.push(section);
+      upcomingCount += items.length;
+    }
+  }
+
+  upcoming.sort((a, b) => a.date.localeCompare(b.date));
+  past.sort((a, b) => b.date.localeCompare(a.date));
+
+  return { upcoming, past, upcomingCount, pastCount };
 }

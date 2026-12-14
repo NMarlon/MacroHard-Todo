@@ -20,6 +20,7 @@ import {
   activeTasks,
   addDaysISO,
   addMinutesToDateTime,
+  buildCalendarAgendaSections,
   buildDayTimeBlocks,
   buildWeekSpanLanes,
   calendarMonthGrid,
@@ -28,6 +29,9 @@ import {
   dateToISO,
   diffDateTimeMinutes,
   formatCalendarWeekRange,
+  formatShortMonthDayWeekday,
+  formatSpanProgressLabel,
+  formatTaskScheduleLabel,
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
@@ -45,6 +49,7 @@ import {
   taskCalendarDate,
   taskToScheduleFields,
   todayISO,
+  type CalendarAgendaSection,
   type CalendarDayCell,
   type CalendarSpanSegment,
   type CalendarTimeBlock,
@@ -55,11 +60,14 @@ import {
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import {
+  BellIcon,
+  CalendarIcon,
   CheckSmallIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   FilterIcon,
+  NoteIcon,
   RepeatIcon,
   StarFilledIcon,
 } from "../ui/icons";
@@ -79,7 +87,7 @@ const EN_MONTH_SHORT = [
   "Dec",
 ] as const;
 
-type CalendarMode = "month" | "week";
+type CalendarMode = "month" | "week" | "agenda";
 
 interface CalendarViewProps {
   selectedDate: string;
@@ -121,10 +129,12 @@ export function CalendarView({
   const [draggingTask, setDraggingTask] = useState<Task | null>(null);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => isoToDate(today).getFullYear());
+  const [showPastAgenda, setShowPastAgenda] = useState(false);
   const filterRef = useRef<HTMLDivElement>(null);
   const monthPickerRef = useRef<HTMLDivElement>(null);
   const monthGridRef = useRef<HTMLDivElement>(null);
   const timelineScrollRef = useRef<HTMLDivElement>(null);
+  const agendaScrollRef = useRef<HTMLDivElement>(null);
   const [cellRowHeight, setCellRowHeight] = useState(110);
   const [nowMinutes, setNowMinutes] = useState(() => {
     const n = new Date();
@@ -294,7 +304,15 @@ export function CalendarView({
     [weekAllDayLanes],
   );
 
+  const agendaData = useMemo(
+    () => buildCalendarAgendaSections(visibleTasks, today),
+    [visibleTasks, today],
+  );
+
   const periodTitle = useMemo(() => {
+    if (mode === "agenda") {
+      return t("calendar.agendaTitle");
+    }
     if (mode === "month") {
       return formatYearMonth(
         cursorDate.getFullYear(),
@@ -325,6 +343,9 @@ export function CalendarView({
   const jumpToday = () => {
     setCursorISO(today);
     onSelectDate(today);
+    if (mode === "agenda" && agendaScrollRef.current) {
+      agendaScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const sensors = useSensors(
@@ -419,93 +440,101 @@ export function CalendarView({
             >
               {t("calendar.today")}
             </button>
-            <button
-              type="button"
-              className="cal-tool-btn cal-nav-arrow"
-              aria-label={t("calendar.prev")}
-              onClick={() => stepPeriod(-1)}
-            >
-              <ChevronLeftIcon size={16} />
-            </button>
-            <button
-              type="button"
-              className="cal-tool-btn cal-nav-arrow"
-              aria-label={t("calendar.next")}
-              onClick={() => stepPeriod(1)}
-            >
-              <ChevronRightIcon size={16} />
-            </button>
-          <div className="cal-period-wrap" ref={monthPickerRef}>
-            <button
-              type="button"
-              className={`calendar-period-btn ${monthPickerOpen ? "open" : ""}`}
-              aria-expanded={monthPickerOpen}
-              onClick={() => {
-                if (!monthPickerOpen) {
-                  setPickerYear(cursorDate.getFullYear());
-                }
-                setMonthPickerOpen((v) => !v);
-              }}
-            >
-              <span className="calendar-period-title">{periodTitle}</span>
-              <ChevronDownIcon size={14} className="cal-period-chevron" />
-            </button>
-            {monthPickerOpen ? (
-              <div className="cal-month-picker" role="dialog">
-                <div className="cal-mp-head">
+            {mode !== "agenda" ? (
+              <>
+                <button
+                  type="button"
+                  className="cal-tool-btn cal-nav-arrow"
+                  aria-label={t("calendar.prev")}
+                  onClick={() => stepPeriod(-1)}
+                >
+                  <ChevronLeftIcon size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="cal-tool-btn cal-nav-arrow"
+                  aria-label={t("calendar.next")}
+                  onClick={() => stepPeriod(1)}
+                >
+                  <ChevronRightIcon size={16} />
+                </button>
+                <div className="cal-period-wrap" ref={monthPickerRef}>
                   <button
                     type="button"
-                    className="cal-mp-nav"
-                    aria-label={t("calendar.prev")}
-                    onClick={() => setPickerYear((y) => y - 1)}
+                    className={`calendar-period-btn ${monthPickerOpen ? "open" : ""}`}
+                    aria-expanded={monthPickerOpen}
+                    onClick={() => {
+                      if (!monthPickerOpen) {
+                        setPickerYear(cursorDate.getFullYear());
+                      }
+                      setMonthPickerOpen((v) => !v);
+                    }}
                   >
-                    <ChevronLeftIcon size={14} />
+                    <span className="calendar-period-title">{periodTitle}</span>
+                    <ChevronDownIcon size={14} className="cal-period-chevron" />
                   </button>
-                  <span className="cal-mp-year">
-                    {isZh ? `${pickerYear}年` : String(pickerYear)}
-                  </span>
-                  <button
-                    type="button"
-                    className="cal-mp-nav"
-                    aria-label={t("calendar.next")}
-                    onClick={() => setPickerYear((y) => y + 1)}
-                  >
-                    <ChevronRightIcon size={14} />
-                  </button>
+                  {monthPickerOpen ? (
+                    <div className="cal-month-picker" role="dialog">
+                      <div className="cal-mp-head">
+                        <button
+                          type="button"
+                          className="cal-mp-nav"
+                          aria-label={t("calendar.prev")}
+                          onClick={() => setPickerYear((y) => y - 1)}
+                        >
+                          <ChevronLeftIcon size={14} />
+                        </button>
+                        <span className="cal-mp-year">
+                          {isZh ? `${pickerYear}年` : String(pickerYear)}
+                        </span>
+                        <button
+                          type="button"
+                          className="cal-mp-nav"
+                          aria-label={t("calendar.next")}
+                          onClick={() => setPickerYear((y) => y + 1)}
+                        >
+                          <ChevronRightIcon size={14} />
+                        </button>
+                      </div>
+                      <div className="cal-mp-grid">
+                        {Array.from({ length: 12 }, (_, m) => {
+                          const todayDate = isoToDate(today);
+                          const isCurrentMonth =
+                            pickerYear === todayDate.getFullYear() &&
+                            m === todayDate.getMonth();
+                          const isActive =
+                            pickerYear === cursorDate.getFullYear() &&
+                            m === cursorDate.getMonth();
+                          return (
+                            <button
+                              key={m}
+                              type="button"
+                              className={`cal-mp-item ${isActive ? "active" : ""} ${
+                                isCurrentMonth ? "today" : ""
+                              }`}
+                              onClick={() => {
+                                const target = dateToISO(new Date(pickerYear, m, 1));
+                                setCursorISO(target);
+                                if (mode === "week") {
+                                  onSelectDate(target);
+                                }
+                                setMonthPickerOpen(false);
+                              }}
+                            >
+                              {isZh ? `${m + 1}月` : EN_MONTH_SHORT[m]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
-                <div className="cal-mp-grid">
-                  {Array.from({ length: 12 }, (_, m) => {
-                    const todayDate = isoToDate(today);
-                    const isCurrentMonth =
-                      pickerYear === todayDate.getFullYear() &&
-                      m === todayDate.getMonth();
-                    const isActive =
-                      pickerYear === cursorDate.getFullYear() &&
-                      m === cursorDate.getMonth();
-                    return (
-                      <button
-                        key={m}
-                        type="button"
-                        className={`cal-mp-item ${isActive ? "active" : ""} ${
-                          isCurrentMonth ? "today" : ""
-                        }`}
-                        onClick={() => {
-                          const target = dateToISO(new Date(pickerYear, m, 1));
-                          setCursorISO(target);
-                          if (mode === "week") {
-                            onSelectDate(target);
-                          }
-                          setMonthPickerOpen(false);
-                        }}
-                      >
-                        {isZh ? `${m + 1}月` : EN_MONTH_SHORT[m]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-          </div>
+              </>
+            ) : (
+              <span className="calendar-period-title cal-agenda-heading">
+                {periodTitle}
+              </span>
+            )}
         </div>
 
         <div className="calendar-controls">
@@ -577,6 +606,18 @@ export function CalendarView({
             >
               {t("calendar.week")}
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "agenda"}
+              className={`cal-mode-tab ${mode === "agenda" ? "active" : ""}`}
+              onClick={() => {
+                setMonthPickerOpen(false);
+                setMode("agenda");
+              }}
+            >
+              {t("calendar.agenda")}
+            </button>
           </div>
         </div>
       </div>
@@ -586,7 +627,71 @@ export function CalendarView({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        {mode === "month" ? (
+        {mode === "agenda" ? (
+          <div className="cal-agenda-scroll" ref={agendaScrollRef}>
+            {agendaData.upcomingCount === 0 && agendaData.pastCount === 0 ? (
+              <div className="cal-agenda-empty">
+                <CalendarIcon size={36} strokeWidth={1.4} className="cal-agenda-empty-icon" />
+                <div className="cal-agenda-empty-title">
+                  {t(showTodos ? "calendar.noUpcomingTasks" : "calendar.noUpcomingEvents")}
+                </div>
+              </div>
+            ) : (
+              <>
+                {agendaData.upcoming.map((section) => (
+                  <DesktopAgendaSection
+                    key={section.date}
+                    section={section}
+                    today={today}
+                    isZh={isZh}
+                    locale={locale}
+                    listNames={listNames}
+                    selectedTaskId={selectedTaskId}
+                    onSelectDate={onSelectDate}
+                    onSelectTask={onSelectTask}
+                    onToggleComplete={toggleComplete}
+                    onContextMenuTask={onContextMenuTask}
+                  />
+                ))}
+                {agendaData.pastCount > 0 ? (
+                  <div className="cal-agenda-past-wrap">
+                    <button
+                      type="button"
+                      className="cal-agenda-past-toggle"
+                      aria-expanded={showPastAgenda || agendaData.upcomingCount === 0}
+                      onClick={() => setShowPastAgenda((v) => !v)}
+                    >
+                      {showPastAgenda || agendaData.upcomingCount === 0 ? (
+                        <ChevronDownIcon size={14} />
+                      ) : (
+                        <ChevronRightIcon size={14} />
+                      )}
+                      <span>{t("calendar.pastSection")}</span>
+                      <span className="cal-agenda-past-count">{agendaData.pastCount}</span>
+                    </button>
+                    {showPastAgenda || agendaData.upcomingCount === 0
+                      ? agendaData.past.map((section) => (
+                          <DesktopAgendaSection
+                            key={section.date}
+                            section={section}
+                            today={today}
+                            isZh={isZh}
+                            locale={locale}
+                            listNames={listNames}
+                            selectedTaskId={selectedTaskId}
+                            onSelectDate={onSelectDate}
+                            onSelectTask={onSelectTask}
+                            onToggleComplete={toggleComplete}
+                            onContextMenuTask={onContextMenuTask}
+                          />
+                        ))
+                      : null}
+                  </div>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : mode === "month" ? (
           <div className="cal-month-wrap">
             <div className="cal-weekday-row">
               {weekdayEntries.map((entry) => (
@@ -1274,5 +1379,179 @@ function CalendarDayCellBox({
         })}
       </div>
     </div>
+  );
+}
+
+function DesktopAgendaSection({
+  section,
+  today,
+  isZh,
+  locale,
+  listNames,
+  selectedTaskId,
+  onSelectDate,
+  onSelectTask,
+  onToggleComplete,
+  onContextMenuTask,
+}: {
+  section: CalendarAgendaSection;
+  today: string;
+  isZh: boolean;
+  locale: "zh-CN" | "en";
+  listNames: Map<string, string>;
+  selectedTaskId: string | null;
+  onSelectDate: (iso: string) => void;
+  onSelectTask: (taskId: string) => void;
+  onToggleComplete: (taskId: string) => void;
+  onContextMenuTask: (task: Task, event: ReactMouseEvent<HTMLElement>) => void;
+}) {
+  const { t } = useI18n();
+  const dateObj = isoToDate(section.date);
+  const todayYear = isoToDate(today).getFullYear();
+  const baseDateText = formatShortMonthDayWeekday(dateObj.getTime(), locale);
+  const fullDateText =
+    dateObj.getFullYear() !== todayYear
+      ? isZh
+        ? `${dateObj.getFullYear()}年${baseDateText}`
+        : `${baseDateText}, ${dateObj.getFullYear()}`
+      : baseDateText;
+  const prefix = section.isToday
+    ? t("calendar.today")
+    : section.isTomorrow
+      ? t("date.tomorrow")
+      : null;
+  const cnBadge = isZh ? getChineseDayBadge(section.date) : null;
+  const cnSub = isZh ? getChineseDaySubLabel(section.date) : null;
+
+  return (
+    <section
+      className={`cal-agenda-group ${section.isToday ? "today" : ""} ${
+        section.isPast ? "past" : ""
+      }`}
+    >
+      <div
+        className="cal-agenda-date-head"
+        onClick={() => onSelectDate(section.date)}
+      >
+        {prefix ? (
+          <span
+            className={`cal-agenda-day-pill ${section.isToday ? "today" : ""}`}
+          >
+            {prefix}
+          </span>
+        ) : null}
+        <span className="cal-agenda-date-label">{fullDateText}</span>
+        {cnSub ? (
+          <span
+            className={`cal-agenda-lunar ${cnSub.kind === "festival" ? "festival" : ""}`}
+          >
+            {cnSub.text}
+          </span>
+        ) : null}
+        {cnBadge ? (
+          <span
+            className={`cal-cn-badge ${cnBadge === "holiday" ? "holiday" : "makeup"}`}
+          >
+            {t(
+              cnBadge === "holiday"
+                ? "calendar.holidayBadge"
+                : "calendar.makeupBadge",
+            )}
+          </span>
+        ) : null}
+        <span className="cal-agenda-date-count">{section.tasks.length}</span>
+      </div>
+
+      <div className="cal-agenda-rows">
+        {section.tasks.map((task) => {
+          const isEvent = isEventTask(task);
+          const allDay = isTaskAllDay(task);
+          const overdue =
+            !isEvent && !task.completed && isTaskOverdueOnDate(task, today);
+          const spanProgress = !task.completed
+            ? formatSpanProgressLabel(task, today, locale)
+            : null;
+          const scheduleLabel = formatTaskScheduleLabel(task, locale);
+          const listName = listNames.get(task.listId);
+          const timeSlot = isEvent
+            ? allDay
+              ? t("calendar.allDay")
+              : task.startTime && task.dueTime
+                ? `${task.startTime}–${task.dueTime}`
+                : task.startTime ?? task.dueTime ?? t("calendar.allDay")
+            : task.dueTime ?? t("task.kind.todo");
+          const hasReminder =
+            Boolean(task.reminderAt) || Boolean(task.reminders?.length);
+          const hasNotes = Boolean(task.notes && task.notes.trim().length > 0);
+
+          return (
+            <div
+              key={task.id}
+              className={`cal-agenda-row ${isEvent ? "is-event" : "is-todo"} ${
+                task.completed ? "done" : ""
+              } ${overdue ? "overdue" : ""} ${
+                selectedTaskId === task.id ? "selected" : ""
+              }`}
+              onClick={() => {
+                onSelectDate(section.date);
+                onSelectTask(task.id);
+              }}
+              onContextMenu={(ev) => onContextMenuTask(task, ev)}
+            >
+              {isEvent ? (
+                <span className="cal-agenda-accent-bar" aria-hidden="true" />
+              ) : (
+                <button
+                  type="button"
+                  className={`cal-pill-check ${task.completed ? "checked" : ""}`}
+                  aria-label={
+                    task.completed ? t("task.uncomplete") : t("task.complete")
+                  }
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleComplete(task.id);
+                  }}
+                >
+                  {task.completed ? (
+                    <CheckSmallIcon size={10} strokeWidth={3} />
+                  ) : null}
+                </button>
+              )}
+
+              <div className="cal-agenda-time-col">{timeSlot}</div>
+
+              <div className="cal-agenda-body">
+                <div className="cal-agenda-title">{task.title}</div>
+                <div className="cal-agenda-meta">
+                  {listName ? <span>{listName}</span> : null}
+                  {scheduleLabel ? (
+                    <>
+                      {listName ? <span className="cal-agenda-dot">·</span> : null}
+                      <span>{scheduleLabel}</span>
+                    </>
+                  ) : null}
+                  {spanProgress ? (
+                    <span className="cal-agenda-progress-pill">{spanProgress}</span>
+                  ) : null}
+                  {task.recurrence ? (
+                    <RepeatIcon size={12} className="cal-agenda-meta-icon" />
+                  ) : null}
+                  {hasReminder ? (
+                    <BellIcon size={12} className="cal-agenda-meta-icon" />
+                  ) : null}
+                  {hasNotes ? (
+                    <NoteIcon size={12} className="cal-agenda-meta-icon" />
+                  ) : null}
+                </div>
+              </div>
+
+              {task.importance === "high" ? (
+                <StarFilledIcon size={14} className="cal-agenda-star" />
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

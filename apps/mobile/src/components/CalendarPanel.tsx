@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   LayoutAnimation,
   Modal,
@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  List as ListIcon,
   ListFilter,
   Palette,
   Plus,
@@ -26,7 +27,9 @@ import {
 } from "lucide-react-native";
 import {
   activeLists,
+  activeTasks,
   addDaysISO,
+  buildCalendarAgendaSections,
   calendarMonthGrid,
   calendarWeekDays,
   dateToISO,
@@ -46,6 +49,7 @@ import {
   isoToDate,
   resolveWeekStartsOn,
   todayISO,
+  type CalendarAgendaSection,
   type CalendarDayCell,
   type MessageKey,
   type Task,
@@ -211,6 +215,9 @@ export function CalendarPanel({
   const isZh = locale === "zh-CN";
 
   const [mode, setMode] = useState<"month" | "week">("month");
+  const [agendaMode, setAgendaMode] = useState(false);
+  const [showPastAgenda, setShowPastAgenda] = useState(false);
+  const agendaScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [cursorISO, setCursorISO] = useState(selectedDate || today);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() =>
@@ -272,6 +279,15 @@ export function CalendarPanel({
     [tasksByDate, selectedDate],
   );
 
+  const agendaData = useMemo(() => {
+    const visible = activeTasks(db).filter((item) => {
+      if (!showTodos && !isEventTask(item)) return false;
+      if (!showCompleted && item.completed) return false;
+      return true;
+    });
+    return buildCalendarAgendaSections(visible, today);
+  }, [db, showTodos, showCompleted, today]);
+
   const periodTitle = useMemo(
     () =>
       formatYearMonth(
@@ -302,6 +318,9 @@ export function CalendarPanel({
   const jumpToday = () => {
     setCursorISO(today);
     onSelectDate(today);
+    if (agendaMode) {
+      agendaScrollRef.current?.scrollTo({ y: 0, animated: true });
+    }
   };
 
   const handleSelectDay = (iso: string) => {
@@ -355,26 +374,67 @@ export function CalendarPanel({
           <ChevronLeft size={22} color={headerFg} />
         </Pressable>
 
-        <Pressable
-          style={styles.periodBtn}
-          onPress={() => {
-            setFilterOpen(false);
-            if (!monthPickerOpen) setPickerYear(cursorDate.getFullYear());
-            setMonthPickerOpen((v) => !v);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={periodTitle}
-        >
-          <Text
-            style={[styles.periodTitle, { color: headerFg }]}
-            numberOfLines={1}
+        {agendaMode ? (
+          <View style={styles.periodBtn}>
+            <Text
+              style={[styles.periodTitle, { color: headerFg }]}
+              numberOfLines={1}
+            >
+              {t("calendar.agendaTitle")}
+            </Text>
+          </View>
+        ) : (
+          <Pressable
+            style={styles.periodBtn}
+            onPress={() => {
+              setFilterOpen(false);
+              if (!monthPickerOpen) setPickerYear(cursorDate.getFullYear());
+              setMonthPickerOpen((v) => !v);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={periodTitle}
           >
-            {periodTitle}
-          </Text>
-          <ChevronDown size={15} color={headerFg} />
-        </Pressable>
+            <Text
+              style={[styles.periodTitle, { color: headerFg }]}
+              numberOfLines={1}
+            >
+              {periodTitle}
+            </Text>
+            <ChevronDown size={15} color={headerFg} />
+          </Pressable>
+        )}
 
         <View style={styles.headerSpacer} />
+
+        <Pressable
+          style={[
+            styles.headerBtn,
+            agendaMode && {
+              backgroundColor: palette.card,
+              borderRadius: 6,
+            },
+          ]}
+          onPress={() => {
+            LayoutAnimation.configureNext(
+              LayoutAnimation.Presets.easeInEaseOut,
+            );
+            setMonthPickerOpen(false);
+            setFilterOpen(false);
+            setAgendaMode((v) => !v);
+          }}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityState={{ selected: agendaMode }}
+          accessibilityLabel={
+            agendaMode ? t("calendar.month") : t("calendar.agenda")
+          }
+        >
+          {agendaMode ? (
+            <CalendarIcon size={16} color={palette.accent} />
+          ) : (
+            <ListIcon size={17} color={headerFg} />
+          )}
+        </Pressable>
 
         <Pressable
           style={[
@@ -412,13 +472,143 @@ export function CalendarPanel({
         </Pressable>
       </View>
 
-      {/* 主卡片：上方可折叠月历/周条 + 底部居中展开收起箭头 + 下方选中日完整日程列表 */}
+      {/* 主卡片：日程列表模式 OR 可折叠月历/周条 + 选中日列表 */}
       <View
         style={[
           styles.calendarCard,
           { backgroundColor: palette.card, borderColor: palette.border },
         ]}
       >
+        {agendaMode ? (
+          <>
+            <View
+              style={[
+                styles.agendaHeader,
+                {
+                  borderBottomColor: palette.border,
+                  borderBottomWidth: StyleSheet.hairlineWidth,
+                  paddingBottom: 10,
+                },
+              ]}
+            >
+              <Text style={[styles.agendaTitle, { color: palette.text }]}>
+                {t("calendar.agendaTitle")}
+              </Text>
+              <Pressable onPress={jumpToday} hitSlop={8}>
+                <Text style={[styles.todayLink, { color: palette.accent }]}>
+                  {t("calendar.today")}
+                </Text>
+              </Pressable>
+            </View>
+
+            <ScrollView
+              ref={agendaScrollRef}
+              style={styles.agendaScroll}
+              contentContainerStyle={[
+                styles.agendaContent,
+                agendaData.upcomingCount === 0 &&
+                  agendaData.pastCount === 0 &&
+                  styles.agendaContentEmpty,
+              ]}
+              showsVerticalScrollIndicator={false}
+            >
+              {agendaData.upcomingCount === 0 && agendaData.pastCount === 0 ? (
+                <EmptyStateView
+                  kind="calendar"
+                  variant="inline"
+                  compact={false}
+                  accentColor={palette.accent}
+                  title={t(
+                    showTodos
+                      ? "calendar.noUpcomingTasks"
+                      : "calendar.noUpcomingEvents",
+                  )}
+                  actionLabel={t("task.addEventPlaceholder")}
+                  actionIcon={<Plus size={15} color={palette.accent} />}
+                  onAction={onAdd}
+                />
+              ) : (
+                <>
+                  {agendaData.upcoming.map((section) => (
+                    <MobileAgendaGroup
+                      key={section.date}
+                      section={section}
+                      today={today}
+                      isZh={isZh}
+                      locale={locale}
+                      palette={palette}
+                      listNameById={listNameById}
+                      onOpenTask={onOpenTask}
+                      onLongPressTask={onLongPressTask}
+                      onToggleComplete={onToggleComplete}
+                    />
+                  ))}
+                  {agendaData.pastCount > 0 ? (
+                    <View
+                      style={[
+                        styles.agendaPastWrap,
+                        { borderTopColor: palette.border },
+                      ]}
+                    >
+                      <Pressable
+                        style={[
+                          styles.agendaPastToggle,
+                          {
+                            backgroundColor: palette.dark
+                              ? "rgba(255,255,255,0.08)"
+                              : "rgba(0,0,0,0.05)",
+                          },
+                        ]}
+                        onPress={() => {
+                          LayoutAnimation.configureNext(
+                            LayoutAnimation.Presets.easeInEaseOut,
+                          );
+                          setShowPastAgenda((v) => !v);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          expanded:
+                            showPastAgenda || agendaData.upcomingCount === 0,
+                        }}
+                      >
+                        {showPastAgenda || agendaData.upcomingCount === 0 ? (
+                          <ChevronDown size={15} color={palette.textSecondary} />
+                        ) : (
+                          <ChevronRight size={15} color={palette.textSecondary} />
+                        )}
+                        <Text
+                          style={[
+                            styles.agendaPastLabel,
+                            { color: palette.textSecondary },
+                          ]}
+                        >
+                          {t("calendar.pastSection")} · {agendaData.pastCount}
+                        </Text>
+                      </Pressable>
+                      {showPastAgenda || agendaData.upcomingCount === 0
+                        ? agendaData.past.map((section) => (
+                            <MobileAgendaGroup
+                              key={section.date}
+                              section={section}
+                              today={today}
+                              isZh={isZh}
+                              locale={locale}
+                              palette={palette}
+                              listNameById={listNameById}
+                              onOpenTask={onOpenTask}
+                              onLongPressTask={onLongPressTask}
+                              onToggleComplete={onToggleComplete}
+                            />
+                          ))
+                        : null}
+                    </View>
+                  ) : null}
+                </>
+              )}
+            </ScrollView>
+          </>
+        ) : (
+          <>
         <View
           style={{ borderBottomColor: palette.border, borderBottomWidth: StyleSheet.hairlineWidth }}
           {...collapsePanResponder.panHandlers}
@@ -675,6 +865,8 @@ export function CalendarPanel({
             ))
           )}
         </ScrollView>
+          </>
+        )}
       </View>
 
       {/* 筛选轻量锚定浮层：贴近右上角按钮悬浮（iOS Menu / Material DropdownMenu 规范，不顶飞布局、零跨屏移动） */}
@@ -1454,4 +1646,168 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     paddingLeft: 4,
   },
+  agendaGroup: {
+    gap: 8,
+    marginBottom: 8,
+  },
+  agendaGroupHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingTop: 4,
+  },
+  agendaDayPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  agendaDayPillText: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  agendaGroupDate: {
+    fontSize: 13.5,
+    fontWeight: "600",
+  },
+  agendaGroupSub: {
+    fontSize: 12,
+  },
+  agendaPastWrap: {
+    marginTop: 6,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  agendaPastToggle: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  agendaPastLabel: {
+    fontSize: 12.5,
+    fontWeight: "600",
+  },
+});
+
+const MobileAgendaGroup = memo(function MobileAgendaGroup({
+  section,
+  today,
+  isZh,
+  locale,
+  palette,
+  listNameById,
+  onOpenTask,
+  onLongPressTask,
+  onToggleComplete,
+}: {
+  section: CalendarAgendaSection;
+  today: string;
+  isZh: boolean;
+  locale: "zh-CN" | "en";
+  palette: MobilePalette;
+  listNameById: Map<string, string>;
+  onOpenTask: (task: Task) => void;
+  onLongPressTask: (task: Task) => void;
+  onToggleComplete: (taskId: string) => void;
+}) {
+  const { t } = useI18n();
+  const dateObj = isoToDate(section.date);
+  const todayYear = isoToDate(today).getFullYear();
+  const baseDate = formatShortMonthDayWeekday(dateObj.getTime(), locale);
+  const fullDate =
+    dateObj.getFullYear() !== todayYear
+      ? isZh
+        ? `${dateObj.getFullYear()}年${baseDate}`
+        : `${baseDate}, ${dateObj.getFullYear()}`
+      : baseDate;
+  const prefix = section.isToday
+    ? t("calendar.today")
+    : section.isTomorrow
+      ? t("date.tomorrow")
+      : null;
+  const badge = isZh ? getChineseDayBadge(section.date) : null;
+  const subLabel = isZh ? getChineseDaySubLabel(section.date) : null;
+
+  return (
+    <View style={[styles.agendaGroup, section.isPast && { opacity: 0.8 }]}>
+      <View style={styles.agendaGroupHead}>
+        {prefix ? (
+          <View
+            style={[
+              styles.agendaDayPill,
+              {
+                backgroundColor: section.isToday
+                  ? palette.accent
+                  : palette.dark
+                    ? "rgba(255,255,255,0.12)"
+                    : "rgba(0,0,0,0.06)",
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.agendaDayPillText,
+                { color: section.isToday ? "#ffffff" : palette.text },
+              ]}
+            >
+              {prefix}
+            </Text>
+          </View>
+        ) : null}
+        <Text
+          style={[
+            styles.agendaGroupDate,
+            { color: section.isToday ? palette.accent : palette.text },
+          ]}
+        >
+          {fullDate}
+        </Text>
+        {subLabel ? (
+          <Text
+            style={[
+              styles.agendaGroupSub,
+              {
+                color:
+                  subLabel.kind === "festival"
+                    ? palette.accent
+                    : palette.textMuted,
+              },
+            ]}
+          >
+            {subLabel.text}
+          </Text>
+        ) : null}
+        {badge ? (
+          <Text
+            style={[
+              styles.cnBadge,
+              { color: badge === "holiday" ? "#059669" : "#dc2626" },
+            ]}
+          >
+            {t(
+              badge === "holiday"
+                ? "calendar.holidayBadge"
+                : "calendar.makeupBadge",
+            )}
+          </Text>
+        ) : null}
+      </View>
+
+      {section.tasks.map((task) => (
+        <AgendaCard
+          key={task.id}
+          task={task}
+          today={today}
+          listName={listNameById.get(task.listId)}
+          onOpen={() => onOpenTask(task)}
+          onLongPress={() => onLongPressTask(task)}
+          onToggleComplete={() => onToggleComplete(task.id)}
+        />
+      ))}
+    </View>
+  );
 });

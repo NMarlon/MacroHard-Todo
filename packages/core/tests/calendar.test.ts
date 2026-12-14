@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_ID,
+  buildCalendarAgendaSections,
   buildDayTimeBlocks,
   buildWeekSpanLanes,
   calendarMonthGrid,
@@ -279,5 +280,68 @@ describe("Calendar domain helpers & view integration (#9)", () => {
     expect(buildDayTimeBlocks(timed, "2026-12-14").map((b) => b.task.id)).toEqual([
       singleDayTimed.id,
     ]);
+  });
+
+  it("groups agenda sections into chronological upcoming and collapsible past buckets without duplicating ongoing multi-day events", () => {
+    const ongoing = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Ongoing Summit",
+      startDate: "2026-12-12",
+      dueDate: "2026-12-18",
+      isAllDay: true,
+      order: 0,
+    });
+    const pastEvent = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Past Review",
+      startDate: "2026-12-10",
+      dueDate: "2026-12-10",
+      isAllDay: true,
+      order: 1,
+    });
+    const earlierPast = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Earlier Kickoff",
+      startDate: "2026-12-05",
+      dueDate: "2026-12-05",
+      isAllDay: true,
+      order: 2,
+    });
+    const tomorrowEvent = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Tomorrow Sync",
+      startDate: "2026-12-15",
+      startTime: "10:00",
+      dueDate: "2026-12-15",
+      dueTime: "11:00",
+      isAllDay: false,
+      order: 3,
+    });
+    const unscheduled = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "todo",
+      title: "Someday",
+      order: 4,
+    });
+
+    const result = buildCalendarAgendaSections(
+      [ongoing, pastEvent, earlierPast, tomorrowEvent, unscheduled],
+      "2026-12-14",
+    );
+
+    expect(result.upcomingCount).toBe(2);
+    expect(result.pastCount).toBe(2);
+    expect(result.upcoming.map((s) => ({ date: s.date, isToday: s.isToday, isTomorrow: s.isTomorrow }))).toEqual([
+      { date: "2026-12-14", isToday: true, isTomorrow: false },
+      { date: "2026-12-15", isToday: false, isTomorrow: true },
+    ]);
+    expect(result.upcoming[0].tasks.map((t) => t.id)).toEqual([ongoing.id]);
+    expect(result.upcoming[1].tasks.map((t) => t.id)).toEqual([tomorrowEvent.id]);
+    // Past sorted newest first
+    expect(result.past.map((s) => s.date)).toEqual(["2026-12-10", "2026-12-05"]);
   });
 });
