@@ -5,7 +5,6 @@ import {
   useState,
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
   DndContext,
@@ -26,7 +25,6 @@ import {
   addDaysISO,
   addMinutesToDateTime,
   buildCalendarAgendaSections,
-  buildDayTimeBlocks,
   buildTaskTimeblock,
   buildWeekSpanLanes,
   calendarMonthGrid,
@@ -34,7 +32,6 @@ import {
   dateToISO,
   diffDateTimeMinutes,
   displayListName,
-  dueDateLabel,
   formatCalendarWeekRange,
   formatShortMonthDayWeekday,
   formatSpanProgressLabel,
@@ -49,14 +46,11 @@ import {
   isRecurringOverdueOnDate,
   isSpanTask,
   isTaskAllDay,
-  isTaskInMyDay,
   isTaskOverdueOnDate,
   isoToDate,
   listAccentColor,
   minutesToHHmm,
-  myDayOptionsFromSettings,
   normalizeTaskSchedule,
-  partitionWeekCalendarTasks,
   resizeTaskTimeblock,
   resolveTaskReminderTimestamps,
   resolveWeekStartsOn,
@@ -67,8 +61,6 @@ import {
   todayISO,
   type CalendarAgendaSection,
   type CalendarDayCell,
-  type CalendarSpanSegment,
-  type CalendarTimeBlock,
   type ChineseDaySubLabel,
   type MessageKey,
   type Task,
@@ -83,15 +75,18 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CloseSmallIcon,
   FilterIcon,
   HourglassIcon,
-  ListIcon,
   NoteIcon,
   RepeatIcon,
   StarFilledIcon,
   StarOutlineIcon,
 } from "../ui/icons";
+import {
+  CalendarSpanBar,
+  WeekTimelinePanel,
+  type WeekDropPreview,
+} from "./WeekTimelinePanel";
 
 const EN_MONTH_SHORT = [
   "Jan",
@@ -119,13 +114,6 @@ interface CalendarViewProps {
 }
 
 const MONTH_MAX_PILLS = 10;
-const HOUR_HEIGHT = 48;
-const SLOT_MINUTES = 30;
-const SLOT_HEIGHT = HOUR_HEIGHT / (60 / SLOT_MINUTES);
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const HALF_HOUR_SLOTS = Array.from({ length: 48 }, (_, i) => i * SLOT_MINUTES);
-
-type BacklogTab = "myday" | "important" | "unscheduled" | "all";
 
 function isMultiDaySpan(task: Task): boolean {
   return isSpanTask(task) && Boolean(task.dueDate && task.dueDate > task.startDate!);
@@ -155,27 +143,16 @@ export function CalendarView({
   const [showCompleted, setShowCompleted] = useState(true);
   const [hiddenListIds, setHiddenListIds] = useState<Set<string>>(() => new Set());
   const [filterOpen, setFilterOpen] = useState(false);
-  const [backlogOpen, setBacklogOpen] = useState(true);
-  const [backlogTab, setBacklogTab] = useState<BacklogTab>("myday");
   const [draggingTask, setDraggingTask] = useState<Task | null>(null);
-  const [dropPreview, setDropPreview] = useState<{
-    iso: string;
-    startMinutes: number;
-    durationMinutes: number;
-  } | null>(null);
+  const [dropPreview, setDropPreview] = useState<WeekDropPreview | null>(null);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => isoToDate(today).getFullYear());
   const [showPastAgenda, setShowPastAgenda] = useState(false);
   const filterRef = useRef<HTMLDivElement>(null);
   const monthPickerRef = useRef<HTMLDivElement>(null);
   const monthGridRef = useRef<HTMLDivElement>(null);
-  const timelineScrollRef = useRef<HTMLDivElement>(null);
   const agendaScrollRef = useRef<HTMLDivElement>(null);
   const [cellRowHeight, setCellRowHeight] = useState(110);
-  const [nowMinutes, setNowMinutes] = useState(() => {
-    const n = new Date();
-    return n.getHours() * 60 + n.getMinutes();
-  });
 
   const isDark =
     db.settings.theme === "dark" ||
@@ -207,19 +184,6 @@ export function CalendarView({
       return next;
     });
   };
-
-  useEffect(() => {
-    if (mode !== "week") return;
-    const el = timelineScrollRef.current;
-    if (el) {
-      el.scrollTop = Math.max(0, 8 * HOUR_HEIGHT - 24);
-    }
-    const timer = setInterval(() => {
-      const n = new Date();
-      setNowMinutes(n.getHours() * 60 + n.getMinutes());
-    }, 60_000);
-    return () => clearInterval(timer);
-  }, [mode]);
 
   useEffect(() => {
     if (!monthPickerOpen) return;
@@ -354,63 +318,9 @@ export function CalendarView({
     return filtered;
   }, [db, showTodos, showCompleted, visibleListIds, query]);
 
-  const myDayOpts = useMemo(
-    () => myDayOptionsFromSettings(db.settings),
-    [db.settings],
-  );
-
-  const backlogTasks = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return activeTasks(db)
-      .filter((item) => {
-        if (isEventTask(item) || item.completed || hasTaskTimeblock(item)) {
-          return false;
-        }
-        if (hiddenListIds.size > 0 && hiddenListIds.has(item.listId)) {
-          return false;
-        }
-        if (q) {
-          const hit =
-            item.title.toLowerCase().includes(q) ||
-            (item.notes?.toLowerCase().includes(q) ?? false);
-          if (!hit) return false;
-        }
-        switch (backlogTab) {
-          case "myday":
-            return isTaskInMyDay(item, today, myDayOpts);
-          case "important":
-            return item.importance === "high";
-          case "unscheduled":
-            return !item.dueDate;
-          case "all":
-            return true;
-        }
-      })
-      .sort((a, b) => {
-        if (a.importance !== b.importance) {
-          return a.importance === "high" ? -1 : 1;
-        }
-        return a.order - b.order;
-      });
-  }, [db, hiddenListIds, query, backlogTab, today, myDayOpts]);
-
   const multiDayTasks = useMemo(
     () => visibleTasks.filter(isMultiDaySpan),
     [visibleTasks],
-  );
-
-  const { allDayOrMulti: weekBannerTasks, singleDayTimed: weekTimedTasks } =
-    useMemo(() => partitionWeekCalendarTasks(visibleTasks), [visibleTasks]);
-
-  const weekAllDayLanes = useMemo(() => {
-    const weekDates = weekCells.map((c) => c.iso);
-    return buildWeekSpanLanes(weekBannerTasks, weekDates);
-  }, [weekBannerTasks, weekCells]);
-
-  const weekAllDayLaneCount = useMemo(
-    () =>
-      weekAllDayLanes.reduce((max, seg) => Math.max(max, seg.lane + 1), 0),
-    [weekAllDayLanes],
   );
 
   const agendaData = useMemo(
@@ -704,22 +614,6 @@ export function CalendarView({
         </div>
 
         <div className="calendar-controls">
-          {mode === "week" ? (
-            <button
-              type="button"
-              className={`cal-tool-btn cal-backlog-btn ${backlogOpen ? "active" : ""}`}
-              aria-pressed={backlogOpen}
-              onClick={() => setBacklogOpen((v) => !v)}
-            >
-              <ListIcon size={14} strokeWidth={1.7} />
-              <span>{t("calendar.backlog")}</span>
-              {backlogTasks.length > 0 ? (
-                <span className="cal-backlog-btn-count">
-                  {backlogTasks.length > 99 ? "99+" : backlogTasks.length}
-                </span>
-              ) : null}
-            </button>
-          ) : null}
           <div className="cal-filter-wrap" ref={filterRef}>
             <button
               type="button"
@@ -1025,224 +919,35 @@ export function CalendarView({
             </div>
           </div>
         ) : (
-          <div className="cal-week-workspace">
-            <div className="cal-week-shell">
-              <div className="cal-week-top-header">
-                <div className="cal-week-gutter" />
-                {weekCells.map((cell, idx) => {
-                  const badge = isZh ? getChineseDayBadge(cell.iso) : null;
-                  const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
-                  const entry = weekdayEntries[idx];
-                  const isToday = cell.iso === today;
-                  const dayText =
-                    cell.day === 1
-                      ? isZh
-                        ? `${cell.month + 1}月1日`
-                        : `${EN_MONTH_SHORT[cell.month]} 1`
-                      : String(cell.day);
-                  return (
-                    <div
-                      key={cell.iso}
-                      className={`cal-week-head ${entry?.isWeekend ? "weekend" : ""} ${
-                        isToday ? "today" : ""
-                      } ${selectedDate === cell.iso ? "selected" : ""}`}
-                      onClick={() => onSelectDate(cell.iso)}
-                    >
-                      <div className="cal-week-head-top">
-                        <span className="cal-week-wd">{entry?.label ?? ""}</span>
-                        {subLabel ? (
-                          <span className={`cal-lunar-label ${subLabel.kind}`}>
-                            {subLabel.text}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="cal-week-head-bottom">
-                        <span
-                          className={`cal-day-num ${isToday ? "today" : ""} ${
-                            cell.day === 1 ? "month-start" : ""
-                          }`}
-                        >
-                          {dayText}
-                        </span>
-                        {badge ? (
-                          <span className={`cal-cn-badge ${badge}`}>
-                            {badge === "holiday"
-                              ? t("calendar.holidayBadge")
-                              : t("calendar.makeupBadge")}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="cal-week-allday-row">
-                <div className="cal-week-gutter cal-week-allday-label">
-                  {t("calendar.allDay")}
-                </div>
-                <div className="cal-week-allday-grid">
-                  <div className="cal-week-allday-drop-cols">
-                    {weekCells.map((cell) => (
-                      <WeekAllDayDropCol
-                        key={cell.iso}
-                        iso={cell.iso}
-                        selected={selectedDate === cell.iso}
-                        onSelect={() => onSelectDate(cell.iso)}
-                      />
-                    ))}
-                  </div>
-                  <div
-                    className="cal-week-allday-lanes"
-                    style={{
-                      minHeight: `${Math.max(30, weekAllDayLaneCount * 24 + 6)}px`,
-                    }}
-                  >
-                    {weekAllDayLanes.map((seg) => (
-                      <CalendarSpanBar
-                        key={`wd:${seg.task.id}`}
-                        segment={seg}
-                        today={today}
-                        listAccent={listColorMap.get(seg.task.listId)}
-                        selected={selectedTaskId === seg.task.id}
-                        onSelect={() => onSelectTask(seg.task.id)}
-                        onToggleComplete={() => toggleComplete(seg.task.id)}
-                        onContextMenu={(ev) => onContextMenuTask(seg.task, ev)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="cal-week-timeline-scroll" ref={timelineScrollRef}>
-                <div
-                  className="cal-week-timeline-inner"
-                  style={{ height: `${24 * HOUR_HEIGHT}px` }}
-                >
-                  <div className="cal-week-time-axis">
-                    {HOURS.map((h) => (
-                      <div
-                        key={h}
-                        className="cal-week-axis-hour"
-                        style={{ height: `${HOUR_HEIGHT}px` }}
-                      >
-                        {h > 0 ? `${String(h).padStart(2, "0")}:00` : ""}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="cal-week-time-cols">
-                    {weekCells.map((cell, idx) => {
-                      const blocks = buildDayTimeBlocks(weekTimedTasks, cell.iso);
-                      const isWeekend = weekdayEntries[idx]?.isWeekend ?? false;
-                      const isToday = cell.iso === today;
-                      const colPreview =
-                        dropPreview && dropPreview.iso === cell.iso
-                          ? dropPreview
-                          : null;
-                      return (
-                        <div
-                          key={cell.iso}
-                          className={`cal-week-day-track ${isWeekend ? "weekend" : ""} ${
-                            selectedDate === cell.iso ? "selected" : ""
-                          }`}
-                          onClick={() => onSelectDate(cell.iso)}
-                        >
-                          {HALF_HOUR_SLOTS.map((startMin) => (
-                            <WeekHalfHourDropSlot
-                              key={startMin}
-                              iso={cell.iso}
-                              startMinutes={startMin}
-                            />
-                          ))}
-                          {colPreview ? (
-                            <div
-                              className="cal-week-drop-preview"
-                              style={{
-                                top: `${(colPreview.startMinutes / 60) * HOUR_HEIGHT}px`,
-                                height: `${Math.max(
-                                  22,
-                                  (colPreview.durationMinutes / 60) * HOUR_HEIGHT,
-                                )}px`,
-                              }}
-                            >
-                              <span>
-                                {minutesToHHmm(colPreview.startMinutes)}–
-                                {minutesToHHmm(
-                                  Math.min(
-                                    1439,
-                                    colPreview.startMinutes +
-                                      colPreview.durationMinutes,
-                                  ),
-                                )}
-                              </span>
-                            </div>
-                          ) : null}
-                          {isToday ? (
-                            <div
-                              className="cal-week-now-line"
-                              style={{ top: `${(nowMinutes / 60) * HOUR_HEIGHT}px` }}
-                            />
-                          ) : null}
-                          {blocks.map((block) => (
-                            <CalendarTimeBlockCard
-                              key={`${block.task.id}:${cell.iso}`}
-                              block={block}
-                              today={today}
-                              listName={listNames.get(block.task.listId)}
-                              listAccent={listColorMap.get(block.task.listId)}
-                              selected={selectedTaskId === block.task.id}
-                              onSelect={() => onSelectTask(block.task.id)}
-                              onToggleComplete={() => toggleComplete(block.task.id)}
-                              onContextMenu={(ev) => onContextMenuTask(block.task, ev)}
-                              onResizeEnd={(nextEndMin) => {
-                                if (block.isTimeblock && block.task.timeblock) {
-                                  setTaskTimeblock(
-                                    block.task.id,
-                                    resizeTaskTimeblock(
-                                      block.task.timeblock,
-                                      nextEndMin,
-                                    ),
-                                  );
-                                } else if (isEventTask(block.task)) {
-                                  updateTask(block.task.id, {
-                                    dueTime: minutesToHHmm(
-                                      Math.min(1439, nextEndMin),
-                                    ),
-                                  });
-                                }
-                              }}
-                              onClearTimeblock={
-                                block.isTimeblock
-                                  ? () => setTaskTimeblock(block.task.id, null)
-                                  : undefined
-                              }
-                            />
-                          ))}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {backlogOpen ? (
-              <WeekBacklogDrawer
-                tasks={backlogTasks}
-                tab={backlogTab}
-                onChangeTab={setBacklogTab}
-                onClose={() => setBacklogOpen(false)}
-                selectedTaskId={selectedTaskId}
-                listNames={listNames}
-                listColorMap={listColorMap}
-                locale={locale}
-                draggingTimeblock={Boolean(
-                  draggingTask && hasTaskTimeblock(draggingTask),
-                )}
-                onSelectTask={onSelectTask}
-              />
-            ) : null}
-          </div>
+          <WeekTimelinePanel
+            cursorISO={cursorISO}
+            selectedDate={selectedDate}
+            today={today}
+            weekStartsOn={weekStartsOn}
+            locale={locale}
+            tasks={visibleTasks}
+            selectedTaskId={selectedTaskId}
+            listNames={listNames}
+            listColorMap={listColorMap}
+            dropPreview={dropPreview}
+            onSelectDate={onSelectDate}
+            onSelectTask={onSelectTask}
+            onToggleComplete={toggleComplete}
+            onContextMenuTask={onContextMenuTask}
+            onResizeEnd={(block, nextEndMin) => {
+              if (block.isTimeblock && block.task.timeblock) {
+                setTaskTimeblock(
+                  block.task.id,
+                  resizeTaskTimeblock(block.task.timeblock, nextEndMin),
+                );
+              } else if (isEventTask(block.task)) {
+                updateTask(block.task.id, {
+                  dueTime: minutesToHHmm(Math.min(1439, nextEndMin)),
+                });
+              }
+            }}
+            onClearTimeblock={(taskId) => setTaskTimeblock(taskId, null)}
+          />
         )}
 
         <DragOverlay dropAnimation={null}>
@@ -1254,463 +959,6 @@ export function CalendarView({
         </DragOverlay>
       </DndContext>
       </div>
-    </div>
-  );
-}
-
-function CalendarSpanBar({
-  segment,
-  today,
-  listAccent,
-  selected,
-  onSelect,
-  onToggleComplete,
-  onContextMenu,
-}: {
-  segment: CalendarSpanSegment;
-  today: string;
-  listAccent?: string;
-  selected: boolean;
-  onSelect: () => void;
-  onToggleComplete: () => void;
-  onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void;
-}) {
-  const { t } = useI18n();
-  const { task } = segment;
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `span:${task.id}:${segment.startCol}:${segment.lane}`,
-    data: { task },
-  });
-  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
-  const recurringOverdue = isRecurringOverdueOnDate(task, today);
-  const isEvent = isEventTask(task);
-  const eventPast = isEvent && Boolean(task.dueDate && task.dueDate < today);
-
-  return (
-    <div
-      ref={setNodeRef}
-      {...attributes}
-      {...listeners}
-      className={`cal-span-bar ${selected ? "selected" : ""} ${
-        !isEvent && task.completed ? "done" : ""
-      } ${overdue ? "overdue" : ""} ${
-        recurringOverdue ? "recurring-overdue" : ""
-      } ${isEvent ? "event" : ""} ${eventPast ? "event-past" : ""} ${
-        segment.continuesBefore ? "cont-left" : ""
-      } ${segment.continuesAfter ? "cont-right" : ""
-      } ${isDragging ? "dragging" : ""}`}
-      style={{
-        gridColumn: `${segment.startCol + 1} / span ${segment.spanCols}`,
-        gridRow: segment.lane + 1,
-        ...(listAccent ? { ["--cal-item-accent" as string]: listAccent } : {}),
-      } as CSSProperties}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect();
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onContextMenu(e);
-      }}
-    >
-      {!isEvent ? (
-        <button
-          type="button"
-          className={`cal-pill-check ${task.completed ? "checked" : ""}`}
-          aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleComplete();
-          }}
-        >
-          {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
-        </button>
-      ) : null}
-      <span className="cal-span-title">{task.title}</span>
-      {task.recurrence && !isEvent ? (
-        <span
-          className="cal-pill-repeat"
-          role="img"
-          title={t("task.repeating")}
-          aria-label={t("task.repeating")}
-        >
-          <RepeatIcon size={11} strokeWidth={2.2} />
-        </span>
-      ) : null}
-      {!isEvent && task.importance === "high" && !task.completed ? (
-        <span className="cal-pill-star" aria-hidden>
-          <StarFilledIcon size={10} />
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function WeekAllDayDropCol({
-  iso,
-  selected,
-  onSelect,
-}: {
-  iso: string;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const { isOver, setNodeRef } = useDroppable({
-    id: `day:${iso}`,
-    data: { iso },
-  });
-  return (
-    <div
-      ref={setNodeRef}
-      className={`cal-week-allday-col ${selected ? "selected" : ""} ${
-        isOver ? "drop-over" : ""
-      }`}
-      onClick={onSelect}
-    />
-  );
-}
-
-function WeekHalfHourDropSlot({
-  iso,
-  startMinutes,
-}: {
-  iso: string;
-  startMinutes: number;
-}) {
-  const { isOver, setNodeRef } = useDroppable({
-    id: `slot:${iso}:${startMinutes}`,
-    data: { iso, startMinutes },
-  });
-  const isHourBoundary = startMinutes % 60 === 0;
-  return (
-    <div
-      ref={setNodeRef}
-      className={`cal-week-half-slot ${isHourBoundary ? "hour-start" : "half-hour"} ${
-        isOver ? "drop-over" : ""
-      }`}
-      style={{ height: `${SLOT_HEIGHT}px` }}
-    />
-  );
-}
-
-function BacklogDraggableCard({
-  task,
-  listName,
-  listAccent,
-  locale,
-  selected,
-  onSelect,
-}: {
-  task: Task;
-  listName?: string;
-  listAccent?: string;
-  locale: "zh-CN" | "en";
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `backlog:${task.id}`,
-    data: { task, source: "backlog" },
-  });
-  return (
-    <div
-      ref={setNodeRef}
-      {...attributes}
-      {...listeners}
-      className={`cal-backlog-card ${selected ? "selected" : ""} ${
-        isDragging ? "dragging" : ""
-      }`}
-      onClick={onSelect}
-    >
-      <span
-        className="cal-backlog-dot"
-        style={{ backgroundColor: listAccent ?? "var(--accent)" }}
-        aria-hidden="true"
-      />
-      <div className="cal-backlog-card-body">
-        <div className="cal-backlog-card-title">{task.title}</div>
-        <div className="cal-backlog-card-meta">
-          {listName ? <span className="cal-backlog-list">{listName}</span> : null}
-          {task.dueDate ? (
-            <span>{dueDateLabel(task.dueDate, locale)}</span>
-          ) : null}
-        </div>
-      </div>
-      {task.importance === "high" ? (
-        <span className="cal-backlog-star" aria-hidden="true">
-          <StarFilledIcon size={12} />
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function WeekBacklogDrawer({
-  tasks,
-  tab,
-  onChangeTab,
-  onClose,
-  selectedTaskId,
-  listNames,
-  listColorMap,
-  locale,
-  draggingTimeblock,
-  onSelectTask,
-}: {
-  tasks: Task[];
-  tab: BacklogTab;
-  onChangeTab: (tab: BacklogTab) => void;
-  onClose: () => void;
-  selectedTaskId: string | null;
-  listNames: Map<string, string>;
-  listColorMap: Map<string, string>;
-  locale: "zh-CN" | "en";
-  draggingTimeblock: boolean;
-  onSelectTask: (taskId: string) => void;
-}) {
-  const { t } = useI18n();
-  const { isOver, setNodeRef } = useDroppable({
-    id: "backlog:drop",
-  });
-  const tabs: { id: BacklogTab; labelKey: MessageKey }[] = [
-    { id: "myday", labelKey: "calendar.backlogMyDay" },
-    { id: "important", labelKey: "calendar.backlogImportant" },
-    { id: "unscheduled", labelKey: "calendar.backlogUnscheduled" },
-    { id: "all", labelKey: "calendar.backlogAll" },
-  ];
-
-  return (
-    <aside
-      ref={setNodeRef}
-      className={`cal-backlog-drawer ${
-        draggingTimeblock && isOver ? "drop-remove-over" : ""
-      }`}
-      aria-label={t("calendar.backlogTitle")}
-    >
-      <div className="cal-backlog-head">
-        <span className="cal-backlog-title">{t("calendar.backlogTitle")}</span>
-        <button
-          type="button"
-          className="icon-btn cal-backlog-close"
-          aria-label={t("common.close")}
-          onClick={onClose}
-        >
-          <CloseSmallIcon size={15} />
-        </button>
-      </div>
-      <div className="cal-backlog-tabs" role="tablist">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={`cal-backlog-tab ${tab === item.id ? "active" : ""}`}
-            onClick={() => onChangeTab(item.id)}
-          >
-            {t(item.labelKey)}
-          </button>
-        ))}
-      </div>
-      <div className="cal-backlog-hint">
-        {draggingTimeblock
-          ? t("calendar.timeblockClear")
-          : t("calendar.backlogHint")}
-      </div>
-      <div className="cal-backlog-list-scroll">
-        {tasks.length === 0 ? (
-          <div className="cal-backlog-empty">{t("calendar.backlogEmpty")}</div>
-        ) : (
-          tasks.map((task) => (
-            <BacklogDraggableCard
-              key={task.id}
-              task={task}
-              listName={listNames.get(task.listId)}
-              listAccent={listColorMap.get(task.listId)}
-              locale={locale}
-              selected={selectedTaskId === task.id}
-              onSelect={() => onSelectTask(task.id)}
-            />
-          ))
-        )}
-      </div>
-    </aside>
-  );
-}
-
-function CalendarTimeBlockCard({
-  block,
-  today,
-  listName,
-  listAccent,
-  selected,
-  onSelect,
-  onToggleComplete,
-  onContextMenu,
-  onResizeEnd,
-  onClearTimeblock,
-}: {
-  block: CalendarTimeBlock;
-  today: string;
-  listName?: string;
-  listAccent?: string;
-  selected: boolean;
-  onSelect: () => void;
-  onToggleComplete: () => void;
-  onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void;
-  onResizeEnd?: (nextEndMinutes: number) => void;
-  onClearTimeblock?: () => void;
-}) {
-  const { t } = useI18n();
-  const { task } = block;
-  const [resizingEndMin, setResizingEndMin] = useState<number | null>(null);
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `block:${task.id}:${block.startMinutes}`,
-    data: { task },
-    disabled: resizingEndMin !== null,
-  });
-  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
-  const recurringOverdue = isRecurringOverdueOnDate(task, today);
-  const isEvent = isEventTask(task);
-  const eventPast = isEvent && Boolean(task.dueDate && task.dueDate < today);
-  const canResize =
-    Boolean(onResizeEnd) &&
-    (block.isTimeblock || (isEvent && !isMultiDaySpan(task)));
-  const effectiveEnd = resizingEndMin ?? block.endMinutes;
-  const top = (block.startMinutes / 60) * HOUR_HEIGHT;
-  const height = Math.max(
-    22,
-    ((effectiveEnd - block.startMinutes) / 60) * HOUR_HEIGHT,
-  );
-  const widthPct = 100 / block.totalColumns;
-  const leftPct = block.column * widthPct;
-  const timeRange =
-    resizingEndMin !== null
-      ? `${minutesToHHmm(block.startMinutes)}–${minutesToHHmm(Math.min(1439, resizingEndMin))}`
-      : block.isTimeblock && task.timeblock
-        ? `${task.timeblock.startTime}–${task.timeblock.endTime}`
-        : task.startTime && task.dueTime
-          ? `${task.startTime}–${task.dueTime}`
-          : (task.startTime ?? task.dueTime ?? "");
-
-  const handleResizePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!canResize || !onResizeEnd) return;
-    e.stopPropagation();
-    e.preventDefault();
-    const startY = e.clientY;
-    const baseEnd = block.endMinutes;
-    let latestEnd = baseEnd;
-    setResizingEndMin(baseEnd);
-
-    const onMove = (ev: PointerEvent) => {
-      const deltaMinutes = ((ev.clientY - startY) / HOUR_HEIGHT) * 60;
-      const snapped = Math.round((baseEnd + deltaMinutes) / 15) * 15;
-      latestEnd = Math.max(block.startMinutes + 15, Math.min(1439, snapped));
-      setResizingEndMin(latestEnd);
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      setResizingEndMin(null);
-      if (latestEnd !== baseEnd) {
-        onResizeEnd(latestEnd);
-      }
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-  };
-
-  return (
-    <div
-      ref={setNodeRef}
-      {...attributes}
-      {...listeners}
-      className={`cal-time-block ${selected ? "selected" : ""} ${
-        !isEvent && task.completed ? "done" : ""
-      } ${overdue && !block.isTimeblock ? "overdue" : ""} ${
-        recurringOverdue ? "recurring-overdue" : ""
-      } ${isEvent ? "event" : ""} ${block.isTimeblock ? "is-timeblock" : ""} ${
-        eventPast ? "event-past" : ""
-      } ${isDragging ? "dragging" : ""} ${resizingEndMin !== null ? "resizing" : ""}`}
-      style={{
-        top: `${top}px`,
-        height: `${height}px`,
-        left: `calc(${leftPct}% + 2px)`,
-        width: `calc(${widthPct}% - 4px)`,
-        ...(listAccent ? { ["--cal-item-accent" as string]: listAccent } : {}),
-      } as CSSProperties}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect();
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onContextMenu(e);
-      }}
-    >
-      <div className="cal-time-block-head">
-        {!isEvent ? (
-          <button
-            type="button"
-            className={`cal-pill-check ${task.completed ? "checked" : ""}`}
-            aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleComplete();
-            }}
-          >
-            {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
-          </button>
-        ) : null}
-        <span className="cal-time-block-title">{task.title}</span>
-        {task.recurrence && !isEvent ? (
-          <span
-            className="cal-time-block-repeat"
-            role="img"
-            title={t("task.repeating")}
-            aria-label={t("task.repeating")}
-          >
-            <RepeatIcon size={11} strokeWidth={2.2} />
-          </span>
-        ) : null}
-        {onClearTimeblock ? (
-          <button
-            type="button"
-            className="cal-time-block-clear"
-            title={t("calendar.timeblockClear")}
-            aria-label={t("calendar.timeblockClear")}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onClearTimeblock();
-            }}
-          >
-            <CloseSmallIcon size={11} strokeWidth={2.2} />
-          </button>
-        ) : null}
-      </div>
-      {height >= 36 ? (
-        <div className="cal-time-block-meta">
-          <span>{timeRange}</span>
-          {listName ? <span> · {listName}</span> : null}
-        </div>
-      ) : null}
-      {canResize ? (
-        <div
-          className="cal-time-resize-handle"
-          role="separator"
-          aria-orientation="horizontal"
-          aria-label={t("calendar.timeblockResizeAria")}
-          onPointerDown={handleResizePointerDown}
-          onClick={(e) => e.stopPropagation()}
-        />
-      ) : null}
     </div>
   );
 }

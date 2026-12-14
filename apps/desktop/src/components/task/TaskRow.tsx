@@ -49,6 +49,7 @@ export interface TaskRowProps {
   style?: CSSProperties;
   isDragging?: boolean;
   dragHandleProps?: Record<string, unknown>;
+  rowDragProps?: Record<string, unknown>;
 }
 
 export function TaskRow({
@@ -64,6 +65,7 @@ export function TaskRow({
   style,
   isDragging,
   dragHandleProps,
+  rowDragProps,
 }: TaskRowProps) {
   const { locale, t } = useI18n();
   const today = todayISO();
@@ -227,9 +229,12 @@ export function TaskRow({
     <div
       ref={setNodeRef}
       style={style}
+      {...(rowDragProps ?? {})}
       className={`task-row ${selected ? "selected" : ""} ${
         isDragging ? "dragging" : ""
-      } ${overdueRecurring ? "overdue-recurring" : ""}`}
+      } ${rowDragProps ? "planner-draggable" : ""} ${
+        overdueRecurring ? "overdue-recurring" : ""
+      }`}
       onClick={onSelect}
       onContextMenu={onContextMenu}
     >
@@ -252,6 +257,7 @@ export function TaskRow({
       ) : (
         <button
           className={`checkbox ${task.completed ? "checked" : ""}`}
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             onToggle();
@@ -279,6 +285,7 @@ export function TaskRow({
       </div>
       <button
         className={`icon-btn row-star ${task.importance === "high" ? "on" : ""}`}
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
           onToggleStar();
