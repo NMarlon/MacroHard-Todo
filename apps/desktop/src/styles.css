@@ -8083,13 +8083,12 @@ html[data-window="widget"] #root {
   border: 1px solid var(--cal-todo-border, var(--border));
   background: var(--cal-todo-bg, var(--task-card-bg));
   color: var(--text);
-  padding: 3px 6px;
+  padding: 4px 6px 4px 9px;
   overflow: hidden;
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 1px;
   transition: background 100ms ease, border-color 100ms ease;
 }
 
@@ -8297,20 +8296,36 @@ html[data-window="widget"] #root {
   color: var(--cal-overdue-fg, #f1707b);
 }
 
-.cal-time-block-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
+.cal-time-block.event {
+  padding-left: 9px;
 }
 
-.cal-time-block-head .cal-pill-check,
-.cal-time-block-head .cal-pill-event-icon {
+.cal-time-block.is-timeblock {
+  padding-left: 9px;
+}
+
+.cal-time-block-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cal-time-block-inner > .cal-pill-check,
+.cal-time-block-inner > .cal-pill-event-icon {
   margin-top: 1px;
 }
 
-.cal-time-block-title {
+.cal-time-block-body {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cal-time-block-title {
   min-width: 0;
   font-size: 11.5px;
   font-weight: 600;
@@ -8331,11 +8346,20 @@ html[data-window="widget"] #root {
   display: flex;
   align-items: center;
   gap: 3px;
+  min-width: 0;
   font-size: 10.5px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
+}
+
+.cal-time-block-list {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ==================== Calendar Agenda (List) Mode ==================== */

@@ -693,16 +693,16 @@ function CalendarTimeBlockCard({
           <CloseSmallIcon size={11} strokeWidth={2.2} />
         </button>
       ) : null}
-      <div className="cal-time-block-head">
+      <div className="cal-time-block-inner">
         {isEvent ? (
           <span
             className={`cal-pill-event-icon ${eventPast ? "past" : ""}`}
             aria-hidden="true"
           >
             {eventPast ? (
-              <CalendarCheckIcon size={11.5} strokeWidth={1.8} />
+              <CalendarCheckIcon size={12} strokeWidth={1.8} />
             ) : (
-              <CalendarIcon size={11.5} strokeWidth={1.8} />
+              <CalendarIcon size={12} strokeWidth={1.8} />
             )}
           </span>
         ) : (
@@ -719,28 +719,32 @@ function CalendarTimeBlockCard({
             {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
           </button>
         )}
-        <span
-          className={`cal-time-block-title ${height >= 54 ? "multiline" : ""}`}
-        >
-          {task.title}
-        </span>
-      </div>
-      {height >= 36 ? (
-        <div className="cal-time-block-meta">
-          <span>{timeRange}</span>
-          {task.recurrence && !isEvent ? (
-            <span
-              className="cal-time-block-repeat"
-              role="img"
-              title={t("task.repeating")}
-              aria-label={t("task.repeating")}
-            >
-              <RepeatIcon size={10} strokeWidth={2.2} />
-            </span>
+        <div className="cal-time-block-body">
+          <span
+            className={`cal-time-block-title ${height >= 54 ? "multiline" : ""}`}
+          >
+            {task.title}
+          </span>
+          {height >= 36 ? (
+            <div className="cal-time-block-meta">
+              <span>{timeRange}</span>
+              {task.recurrence && !isEvent ? (
+                <span
+                  className="cal-time-block-repeat"
+                  role="img"
+                  title={t("task.repeating")}
+                  aria-label={t("task.repeating")}
+                >
+                  <RepeatIcon size={10} strokeWidth={2.2} />
+                </span>
+              ) : null}
+              {listName ? (
+                <span className="cal-time-block-list">· {listName}</span>
+              ) : null}
+            </div>
           ) : null}
-          {listName ? <span> · {listName}</span> : null}
         </div>
-      ) : null}
+      </div>
       {canResize ? (
         <div
           className="cal-time-resize-handle"
