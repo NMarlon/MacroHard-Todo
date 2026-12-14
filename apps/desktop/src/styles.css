@@ -6141,15 +6141,17 @@ button.detail-row:hover {
 
 .cal-pill {
   display: flex;
-  align-items: flex-start;
-  gap: 5px;
-  padding: 2px 6px;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px 0 8px;
   border-radius: 3px;
   border: 1px solid var(--cal-todo-border, var(--border));
   background: var(--cal-todo-bg, var(--task-card-bg));
+  box-shadow: inset 3px 0 0 0 var(--cal-item-accent, var(--accent));
   color: var(--text);
-  font-size: 12px;
-  line-height: 1.3;
+  font-size: 11.5px;
+  line-height: 1;
   cursor: grab;
   min-width: 0;
   flex-shrink: 0;
@@ -6169,16 +6171,26 @@ button.detail-row:hover {
 .cal-pill.overdue {
   background: var(--cal-overdue-bg, #fde7e9);
   border-color: transparent;
+  box-shadow: inset 3px 0 0 0 var(--cal-overdue-fg, var(--danger));
+  color: var(--cal-overdue-fg, var(--danger));
+}
+
+.cal-pill.overdue .cal-pill-time {
   color: var(--cal-overdue-fg, var(--danger));
 }
 
 .cal-pill.done {
   background: var(--cal-done-bg, #f3f2f1);
   border-color: transparent;
+  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 45%, transparent);
 }
 
 .cal-pill.done .cal-pill-title {
   text-decoration: line-through;
+  color: var(--text-tertiary);
+}
+
+.cal-pill.done .cal-pill-time {
   color: var(--text-tertiary);
 }
 
@@ -6196,7 +6208,6 @@ button.detail-row:hover {
 .cal-pill-check {
   width: 13px;
   height: 13px;
-  margin-top: 1px;
   border-radius: 50%;
   border: 1.5px solid var(--checkbox-border);
   background: transparent;
@@ -6214,6 +6225,20 @@ button.detail-row:hover {
   border-color: var(--theme-accent, var(--accent));
 }
 
+.cal-pill-event-icon {
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--cal-item-accent, var(--cal-event-accent, #0f6cbd));
+}
+
+.cal-pill-event-icon.past {
+  color: var(--text-tertiary);
+}
+
 .cal-pill-body {
   flex: 1;
   min-width: 0;
@@ -6225,12 +6250,16 @@ button.detail-row:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.25;
 }
 
 .cal-pill-time {
+  flex-shrink: 0;
   font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
-  margin-right: 4px;
+  white-space: nowrap;
 }
 
 .cal-pill-sub {
@@ -7454,12 +7483,12 @@ html[data-window="widget"] #root {
 
 .cal-month-span-layer {
   position: absolute;
-  top: 29px;
+  top: 30px;
   left: 0;
   right: 0;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-auto-rows: 19px;
+  grid-auto-rows: 20px;
   row-gap: 2px;
   column-gap: 12px;
   pointer-events: none;
@@ -7471,13 +7500,14 @@ html[data-window="widget"] #root {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 5px;
-  height: 19px;
-  padding: 0 6px;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px 0 8px;
   margin: 0 2px;
   border-radius: 3px;
   border: 1px solid var(--cal-todo-border, var(--border));
   background: var(--cal-todo-bg, var(--task-card-bg));
+  box-shadow: inset 3px 0 0 0 var(--cal-item-accent, var(--accent));
   color: var(--text);
   font-size: 11.5px;
   font-weight: 400;
@@ -7496,15 +7526,29 @@ html[data-window="widget"] #root {
 }
 
 .cal-span-bar.done {
-  text-decoration: line-through;
   background: var(--cal-done-bg, #f3f2f1);
   border-color: transparent;
+  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 45%, transparent);
+  color: var(--text-tertiary);
+}
+
+.cal-span-bar.done .cal-span-title {
+  text-decoration: line-through;
+  color: var(--text-tertiary);
+}
+
+.cal-span-bar.done .cal-pill-time {
   color: var(--text-tertiary);
 }
 
 .cal-span-bar.overdue {
   background: var(--cal-overdue-bg, #fde7e9);
   border-color: transparent;
+  box-shadow: inset 3px 0 0 0 var(--cal-overdue-fg, var(--danger));
+  color: var(--cal-overdue-fg, var(--danger));
+}
+
+.cal-span-bar.overdue .cal-pill-time {
   color: var(--cal-overdue-fg, var(--danger));
 }
 
@@ -8041,9 +8085,13 @@ html[data-window="widget"] #root {
 }
 
 .cal-time-block.done {
-  text-decoration: line-through;
   background: var(--cal-done-bg, #f3f2f1);
   border-color: transparent;
+  color: var(--text-tertiary);
+}
+
+.cal-time-block.done .cal-time-block-title {
+  text-decoration: line-through;
   color: var(--text-tertiary);
 }
 
@@ -8075,6 +8123,7 @@ html[data-window="widget"] #root {
   color: var(--text);
 }
 
+.cal-span-bar.cont-left,
 .cal-span-bar.event.cont-left {
   box-shadow: none;
   padding-left: 6px;
@@ -8087,6 +8136,7 @@ html[data-window="widget"] #root {
 }
 
 .cal-pill.event .cal-pill-time,
+.cal-span-bar.event .cal-pill-time,
 .cal-time-block.event .cal-time-block-meta {
   color: var(--text-secondary);
 }
@@ -8099,12 +8149,31 @@ html[data-window="widget"] #root {
   color: var(--text-secondary);
 }
 
+.cal-pill.event-past .cal-pill-title,
+.cal-span-bar.event-past .cal-span-title,
+.cal-time-block.event-past .cal-time-block-title {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+}
+
+.cal-pill.event-past .cal-pill-time,
+.cal-span-bar.event-past .cal-pill-time {
+  color: var(--text-tertiary);
+}
+
 .cal-time-block.is-timeblock,
 .cal-pill.is-timeblock {
   background: var(--task-card-bg, #ffffff);
   border: 1px solid var(--border);
   box-shadow: inset 3px 0 0 0 var(--cal-item-accent, var(--accent));
   padding-left: 8px;
+}
+
+.cal-time-block.is-timeblock.done,
+.cal-pill.is-timeblock.done {
+  background: var(--cal-done-bg, #f3f2f1);
+  border-color: transparent;
+  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 45%, transparent);
 }
 
 .cal-time-block.is-timeblock:hover,
@@ -8198,7 +8267,8 @@ html[data-window="widget"] #root {
   min-width: 0;
 }
 
-.cal-time-block-head .cal-pill-check {
+.cal-time-block-head .cal-pill-check,
+.cal-time-block-head .cal-pill-event-icon {
   margin-top: 1px;
 }
 

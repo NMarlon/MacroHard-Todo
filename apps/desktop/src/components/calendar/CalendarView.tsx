@@ -86,6 +86,7 @@ import {
 import {
   CalendarSpanBar,
   WeekTimelinePanel,
+  resolveCalendarBarTime,
   type WeekDropPreview,
 } from "./WeekTimelinePanel";
 
@@ -751,7 +752,7 @@ export function CalendarView({
                             badge={badge}
                             subLabel={subLabel}
                             items={singleDayItems}
-                            spanTopReserve={maxSpanLanes * 21}
+                            spanTopReserve={maxSpanLanes * 22}
                             rowHeight={cellRowHeight}
                             selectedTaskId={selectedTaskId}
                             onSelectDay={() => onSelectDate(cell.iso)}
@@ -860,18 +861,13 @@ function CalendarTaskPill({
     id: task.id,
     data: { task },
   });
-  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const overdue = !isEventTask(task) && !task.completed && isTaskOverdueOnDate(task, today);
   const recurringOverdue = isRecurringOverdueOnDate(task, today);
   const isEvent = isEventTask(task);
   const tb = !isEvent ? sanitizeTaskTimeblock(task.timeblock) : undefined;
-  const eventPast = isEvent && Boolean(task.dueDate && task.dueDate < today);
-  const timeText = tb
-    ? tb.startTime
-    : isTaskAllDay(task)
-      ? undefined
-      : task.startTime && task.dueTime
-        ? `${task.startTime}`
-        : (task.startTime ?? task.dueTime);
+  const eventEnd = task.dueDate ?? task.startDate;
+  const eventPast = isEvent && Boolean(eventEnd && eventEnd < today);
+  const timeText = resolveCalendarBarTime(task, t("calendar.allDay"));
 
   return (
     <div
@@ -902,7 +898,18 @@ function CalendarTaskPill({
         onContextMenu(e);
       }}
     >
-      {!isEvent ? (
+      {isEvent ? (
+        <span
+          className={`cal-pill-event-icon ${eventPast ? "past" : ""}`}
+          aria-hidden="true"
+        >
+          {eventPast ? (
+            <CalendarCheckIcon size={12} strokeWidth={1.8} />
+          ) : (
+            <CalendarIcon size={12} strokeWidth={1.8} />
+          )}
+        </span>
+      ) : (
         <button
           type="button"
           className={`cal-pill-check ${task.completed ? "checked" : ""}`}
@@ -915,12 +922,10 @@ function CalendarTaskPill({
         >
           {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
         </button>
-      ) : null}
+      )}
+      <span className="cal-pill-time">{timeText}</span>
       <div className="cal-pill-body">
-        <span className="cal-pill-title">
-          {timeText ? <span className="cal-pill-time">{timeText}</span> : null}
-          {task.title}
-        </span>
+        <span className="cal-pill-title">{task.title}</span>
         {showListName && listName ? (
           <span className="cal-pill-sub">{listName}</span>
         ) : null}
@@ -1212,8 +1217,6 @@ function DesktopAgendaSection({
                 aria-hidden="true"
               />
 
-              <div className="cal-agenda-time-col">{timeSlot}</div>
-
               <div className="cal-agenda-lead">
                 {isEvent ? (
                   <span
@@ -1244,6 +1247,8 @@ function DesktopAgendaSection({
                   </button>
                 )}
               </div>
+
+              <div className="cal-agenda-time-col">{timeSlot}</div>
 
               <div className="cal-agenda-body">
                 <div className="cal-agenda-title">{task.title}</div>

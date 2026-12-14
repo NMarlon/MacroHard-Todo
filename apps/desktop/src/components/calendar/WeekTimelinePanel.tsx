@@ -17,10 +17,12 @@ import {
   isEventTask,
   isRecurringOverdueOnDate,
   isSpanTask,
+  isTaskAllDay,
   isTaskOverdueOnDate,
   isoToDate,
   minutesToHHmm,
   partitionWeekCalendarTasks,
+  sanitizeTaskTimeblock,
   type CalendarSpanSegment,
   type CalendarTimeBlock,
   type Locale,
@@ -30,6 +32,8 @@ import {
 } from "@macrohard-todo/core";
 import { useI18n } from "../../hooks/useI18n";
 import {
+  CalendarCheckIcon,
+  CalendarIcon,
   CheckSmallIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -66,6 +70,20 @@ function isMultiDaySpan(task: Task): boolean {
   return (
     isSpanTask(task) && Boolean(task.dueDate && task.dueDate > task.startDate!)
   );
+}
+
+/** 统一日历条时间前缀：有具体时间显示 HH:mm，否则显示「全天」 */
+export function resolveCalendarBarTime(
+  task: Task,
+  allDayLabel: string,
+): string {
+  if (isEventTask(task)) {
+    if (isTaskAllDay(task)) return allDayLabel;
+    return task.startTime ?? task.dueTime ?? allDayLabel;
+  }
+  const tb = sanitizeTaskTimeblock(task.timeblock);
+  if (tb) return tb.startTime;
+  return task.dueTime ?? allDayLabel;
 }
 
 export interface WeekDropPreview {
@@ -414,10 +432,12 @@ export function CalendarSpanBar({
     id: `span:${task.id}:${segment.startCol}:${segment.lane}`,
     data: { task },
   });
-  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const overdue = !isEventTask(task) && !task.completed && isTaskOverdueOnDate(task, today);
   const recurringOverdue = isRecurringOverdueOnDate(task, today);
   const isEvent = isEventTask(task);
-  const eventPast = isEvent && Boolean(task.dueDate && task.dueDate < today);
+  const eventEnd = task.dueDate ?? task.startDate;
+  const eventPast = isEvent && Boolean(eventEnd && eventEnd < today);
+  const timeText = resolveCalendarBarTime(task, t("calendar.allDay"));
 
   return (
     <div
@@ -450,7 +470,18 @@ export function CalendarSpanBar({
         onContextMenu(e);
       }}
     >
-      {!isEvent ? (
+      {isEvent ? (
+        <span
+          className={`cal-pill-event-icon ${eventPast ? "past" : ""}`}
+          aria-hidden="true"
+        >
+          {eventPast ? (
+            <CalendarCheckIcon size={12} strokeWidth={1.8} />
+          ) : (
+            <CalendarIcon size={12} strokeWidth={1.8} />
+          )}
+        </span>
+      ) : (
         <button
           type="button"
           className={`cal-pill-check ${task.completed ? "checked" : ""}`}
@@ -463,7 +494,8 @@ export function CalendarSpanBar({
         >
           {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
         </button>
-      ) : null}
+      )}
+      <span className="cal-pill-time">{timeText}</span>
       <span className="cal-span-title">{task.title}</span>
       {task.recurrence && !isEvent ? (
         <span
@@ -662,7 +694,18 @@ function CalendarTimeBlockCard({
         </button>
       ) : null}
       <div className="cal-time-block-head">
-        {!isEvent ? (
+        {isEvent ? (
+          <span
+            className={`cal-pill-event-icon ${eventPast ? "past" : ""}`}
+            aria-hidden="true"
+          >
+            {eventPast ? (
+              <CalendarCheckIcon size={11.5} strokeWidth={1.8} />
+            ) : (
+              <CalendarIcon size={11.5} strokeWidth={1.8} />
+            )}
+          </span>
+        ) : (
           <button
             type="button"
             className={`cal-pill-check ${task.completed ? "checked" : ""}`}
@@ -675,7 +718,7 @@ function CalendarTimeBlockCard({
           >
             {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
           </button>
-        ) : null}
+        )}
         <span
           className={`cal-time-block-title ${height >= 54 ? "multiline" : ""}`}
         >
