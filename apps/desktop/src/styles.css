@@ -7651,49 +7651,176 @@ html[data-window="widget"] #root {
   white-space: nowrap;
 }
 
+.timeblock-picker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 6px 0 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 .timeblock-picker-range {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-  padding: 6px 0 4px;
 }
 
 .timeblock-picker-sep {
   color: var(--text-tertiary);
   font-size: 13px;
+  flex-shrink: 0;
+}
+
+.timeblock-select-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.timeblock-select-btn {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.timeblock-select-btn:hover {
+  background: var(--hover);
+}
+
+.timeblock-select-btn.open {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.timeblock-select-icon {
+  display: inline-flex;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.timeblock-select-val {
+  flex: 1;
+  text-align: left;
+}
+
+.timeblock-select-chevron {
+  display: inline-flex;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.timeblock-select-menu {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 204px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-input);
+  box-shadow: var(--shadow);
+}
+
+.timeblock-select-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  text-align: left;
+}
+
+.timeblock-select-menu button:hover {
+  background: var(--hover);
+}
+
+.timeblock-select-menu button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.timeblock-select-opt-meta {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+.timeblock-select-menu button.active .timeblock-select-opt-meta {
+  color: var(--accent);
 }
 
 .timeblock-picker-presets {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 7px;
+  background: var(--hover);
 }
 
 .timeblock-picker-preset {
-  height: 26px;
+  height: 30px;
   padding: 0 4px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: none;
+  border-radius: 5px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 12.5px;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .timeblock-picker-preset:hover {
-  background: var(--hover);
   color: var(--text);
 }
 
 .timeblock-picker-preset.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--bg-input);
   color: var(--accent);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.timeblock-picker .date-picker-btn {
+  height: 36px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.timeblock-picker .date-picker-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.timeblock-picker .date-picker-btn.primary:hover:not(:disabled) {
+  background: var(--accent-hover, var(--accent));
+  border-color: var(--accent-hover, var(--accent));
+  opacity: 0.94;
 }
 
 .date-picker-btn.primary:disabled {

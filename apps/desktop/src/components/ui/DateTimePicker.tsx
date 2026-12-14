@@ -3,7 +3,7 @@ import { DayPicker, type DropdownProps } from "react-day-picker";
 import { enUS } from "react-day-picker/locale/en-US";
 import { zhCN } from "react-day-picker/locale/zh-CN";
 import "react-day-picker/style.css";
-import { ChevronDownIcon, ChevronUpIcon } from "./icons";
+import { ChevronDownIcon, ChevronUpIcon, ClockIcon } from "./icons";
 import {
   dateToISO,
   formatYearMonth,
@@ -347,7 +347,139 @@ export function DateTimePicker({
   );
 }
 
-/** 与 DateTimePicker 完全一致的浮层专注时段选择器（日历 + FluentTimeInput 起止时刻 + 快捷时长） */
+function formatDurationShort(mins: number, isZh: boolean): string {
+  if (mins % 60 === 0) {
+    const h = mins / 60;
+    return isZh ? `${h}小时` : `${h}h`;
+  }
+  if (mins >= 60 && mins % 30 === 0) {
+    const h = mins / 60;
+    return isZh ? `${h}小时` : `${h}h`;
+  }
+  return isZh ? `${mins}分钟` : `${mins}m`;
+}
+
+function buildQuarterHourTimes(minMinutes = 0, maxMinutes = 23 * 60 + 45): number[] {
+  const list: number[] = [];
+  const start = Math.ceil(minMinutes / 15) * 15;
+  for (let m = start; m <= maxMinutes; m += 15) {
+    list.push(m);
+  }
+  return list;
+}
+
+function TimeSelectDropdown({
+  value,
+  options,
+  leadingIcon = false,
+  ariaLabel,
+  onChange,
+  formatMeta,
+}: {
+  value: string;
+  options: number[];
+  leadingIcon?: boolean;
+  ariaLabel: string;
+  onChange: (next: string) => void;
+  formatMeta?: (mins: number) => string | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const menu = listRef.current;
+    const active = menu?.querySelector<HTMLElement>("button.active");
+    if (menu && active) {
+      menu.scrollTop = Math.max(
+        0,
+        active.offsetTop - menu.clientHeight / 2 + active.clientHeight / 2,
+      );
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [open]);
+
+  const currentMin = hhmmToMinutes(value);
+  const fullOptions = options.includes(currentMin)
+    ? options
+    : [...options, currentMin].sort((a, b) => a - b);
+
+  return (
+    <div ref={wrapRef} className="timeblock-select-wrap">
+      <button
+        type="button"
+        className={`timeblock-select-btn ${open ? "open" : ""}`}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {leadingIcon ? (
+          <span className="timeblock-select-icon" aria-hidden>
+            <ClockIcon size={14} strokeWidth={1.6} />
+          </span>
+        ) : null}
+        <span className="timeblock-select-val">{value}</span>
+        <span className="timeblock-select-chevron" aria-hidden>
+          <ChevronDownIcon size={13} strokeWidth={1.6} />
+        </span>
+      </button>
+      {open ? (
+        <div
+          ref={listRef}
+          className="timeblock-select-menu"
+          role="listbox"
+          aria-label={ariaLabel}
+        >
+          {fullOptions.map((mins) => {
+            const label = minutesToHHmm(mins);
+            const active = label === value;
+            const meta = formatMeta?.(mins);
+            return (
+              <button
+                key={mins}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className={active ? "active" : undefined}
+                onClick={() => {
+                  onChange(label);
+                  setOpen(false);
+                }}
+              >
+                <span className="timeblock-select-opt-time">{label}</span>
+                {meta ? (
+                  <span className="timeblock-select-opt-meta">{meta}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** 与 DateTimePicker 风格统一的浮层专注时段选择器（月历 + 双下拉时段选择 + 分段时长条） */
 export function TimeblockPicker({
   initialDate,
   initialStartTime = "09:00",
@@ -393,6 +525,8 @@ export function TimeblockPicker({
   const endMin = hhmmToMinutes(endTime);
   const currentDuration = endMin - startMin;
   const valid = endMin > startMin;
+  const startOptions = buildQuarterHourTimes(0, 23 * 60 + 30);
+  const endOptions = buildQuarterHourTimes(Math.min(23 * 60 + 45, startMin + 15), 23 * 60 + 45);
 
   return (
     <div
@@ -442,44 +576,60 @@ export function TimeblockPicker({
           Dropdown: CalendarDropdown,
         }}
       />
-      <div className="timeblock-picker-range">
-        <FluentTimeInput
-          compact
-          value={startTime}
-          onChange={(nextStart) => {
-            setStartTime(nextStart);
-            const nextStartMin = hhmmToMinutes(nextStart);
-            if (hhmmToMinutes(endTime) <= nextStartMin) {
+      <div className="timeblock-picker-section">
+        <div className="timeblock-picker-range">
+          <TimeSelectDropdown
+            value={startTime}
+            options={startOptions}
+            leadingIcon
+            ariaLabel={t("schedule.start")}
+            onChange={(nextStart) => {
+              setStartTime(nextStart);
+              const nextStartMin = hhmmToMinutes(nextStart);
               const keepDuration =
                 currentDuration >= 15 ? currentDuration : 60;
               setEndTime(
-                minutesToHHmm(Math.min(1439, nextStartMin + keepDuration)),
+                minutesToHHmm(Math.min(23 * 60 + 45, nextStartMin + keepDuration)),
               );
-            }
-          }}
-        />
-        <span className="timeblock-picker-sep">–</span>
-        <FluentTimeInput
-          compact
-          value={endTime}
-          onChange={(nextEnd) => setEndTime(nextEnd)}
-        />
-      </div>
-      <div className="timeblock-picker-presets">
-        {[30, 60, 90, 120].map((mins) => (
-          <button
-            key={mins}
-            type="button"
-            className={`timeblock-picker-preset ${
-              currentDuration === mins ? "active" : ""
-            }`}
-            onClick={() => {
-              setEndTime(minutesToHHmm(Math.min(1439, startMin + mins)));
             }}
-          >
-            {t("calendar.timeblockDuration", { minutes: mins })}
-          </button>
-        ))}
+          />
+          <span className="timeblock-picker-sep" aria-hidden>
+            –
+          </span>
+          <TimeSelectDropdown
+            value={endTime}
+            options={endOptions}
+            ariaLabel={t("schedule.end")}
+            onChange={(nextEnd) => setEndTime(nextEnd)}
+            formatMeta={(mins) => {
+              const diff = mins - startMin;
+              if (diff <= 0) return undefined;
+              return formatDurationShort(diff, isZh);
+            }}
+          />
+        </div>
+        <div
+          className="timeblock-picker-presets"
+          role="group"
+          aria-label={t("calendar.timeblockLabel")}
+        >
+          {[30, 60, 90, 120].map((mins) => (
+            <button
+              key={mins}
+              type="button"
+              className={`timeblock-picker-preset ${
+                currentDuration === mins ? "active" : ""
+              }`}
+              onClick={() => {
+                setEndTime(
+                  minutesToHHmm(Math.min(23 * 60 + 45, startMin + mins)),
+                );
+              }}
+            >
+              {mins === 90 && isZh ? "90分钟" : formatDurationShort(mins, isZh)}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="date-picker-actions">
         <button type="button" className="date-picker-btn" onClick={onCancel}>
