@@ -230,6 +230,7 @@ export function ViewMenu({
                   type="button"
                   role="radio"
                   aria-checked={!theme?.accent}
+                  title={t("theme.listAccentAutoTitle")}
                   className={`menu-accent-tile none ${
                     !theme?.accent ? "active" : ""
                   }`}

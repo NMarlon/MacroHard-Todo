@@ -20,17 +20,22 @@ export interface ListAccentOption {
   labelKey: MessageKey;
 }
 
-/** 独立于背景主题的 9 色精选 Fluent 清单标识色板（与「自动」组成完整 2×5 网格，色调与主题面板协调） */
+/** 独立于背景主题的 14 色精选 Fluent 清单标识色板（与「默认」组成完整 3×5 网格，覆盖全色系且色调协调） */
 export const LIST_ACCENT_COLORS: readonly ListAccentOption[] = [
   { id: "blue", hex: "#2564cf", labelKey: "theme.accent.blue" },
+  { id: "sky", hex: "#0284c7", labelKey: "theme.accent.sky" },
+  { id: "cobalt", hex: "#4f5bd5", labelKey: "theme.accent.cobalt" },
   { id: "indigo", hex: "#7a68c8", labelKey: "theme.accent.indigo" },
-  { id: "rose", hex: "#c96285", labelKey: "theme.accent.rose" },
-  { id: "coral", hex: "#c8564e", labelKey: "theme.accent.coral" },
-  { id: "amber", hex: "#c9853b", labelKey: "theme.accent.amber" },
-  { id: "emerald", hex: "#488a5d", labelKey: "theme.accent.emerald" },
-  { id: "teal", hex: "#388981", labelKey: "theme.accent.teal" },
-  { id: "slate", hex: "#697b8c", labelKey: "theme.accent.slate" },
   { id: "plum", hex: "#a65d94", labelKey: "theme.accent.plum" },
+  { id: "rose", hex: "#c96285", labelKey: "theme.accent.rose" },
+  { id: "berry", hex: "#d44b7a", labelKey: "theme.accent.berry" },
+  { id: "coral", hex: "#c8564e", labelKey: "theme.accent.coral" },
+  { id: "tangerine", hex: "#d46a34", labelKey: "theme.accent.tangerine" },
+  { id: "amber", hex: "#c9853b", labelKey: "theme.accent.amber" },
+  { id: "olive", hex: "#8c8630", labelKey: "theme.accent.olive" },
+  { id: "emerald", hex: "#488a5d", labelKey: "theme.accent.emerald" },
+  { id: "teal", hex: "#2f8a7d", labelKey: "theme.accent.teal" },
+  { id: "slate", hex: "#697b8c", labelKey: "theme.accent.slate" },
 ] as const;
 
 export const THEME_PRESETS: ThemePreset[] = [
