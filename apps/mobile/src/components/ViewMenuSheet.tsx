@@ -30,6 +30,7 @@ import {
 } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
+  LIST_ACCENT_COLORS,
   THEME_COLORS,
   THEME_PRESETS,
   createLogger,
@@ -104,14 +105,31 @@ export function ViewMenuSheet({
   }, [visible, initialMode]);
 
   const applyThemePreservingEmoji = (
-    next: Omit<ListTheme, "emoji"> | undefined,
+    next: Omit<ListTheme, "emoji" | "accent"> | undefined,
   ) => {
     const emoji = currentTheme?.emoji;
-    if (!next) {
-      onSelectTheme(emoji ? { emoji } : undefined);
-      return;
-    }
-    onSelectTheme(emoji ? { ...next, emoji } : next);
+    const accent = currentTheme?.accent;
+    const merged: ListTheme = {
+      ...(next ?? {}),
+      ...(emoji ? { emoji } : {}),
+      ...(accent ? { accent } : {}),
+    };
+    const hasAny = Boolean(
+      merged.preset || merged.image || merged.color || merged.emoji || merged.accent,
+    );
+    onSelectTheme(hasAny ? merged : undefined);
+  };
+
+  const applyListAccent = (nextAccent: string | undefined) => {
+    const merged: ListTheme = {
+      ...(currentTheme ?? {}),
+      accent: nextAccent,
+    };
+    if (!nextAccent) delete merged.accent;
+    const hasAny = Boolean(
+      merged.preset || merged.image || merged.color || merged.emoji || merged.accent,
+    );
+    onSelectTheme(hasAny ? merged : undefined);
   };
 
   const handlePickCustomBackground = async () => {
@@ -327,6 +345,63 @@ export function ViewMenuSheet({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.themeBody}
             >
+              {listId ? (
+                <View style={styles.accentSection}>
+                  <View style={styles.sectionHeader}>
+                    <Text
+                      style={[
+                        styles.sectionTitle,
+                        { color: palette.textSecondary },
+                      ]}
+                    >
+                      {t("theme.listAccent")}
+                    </Text>
+                    {currentTheme?.accent ? (
+                      <Pressable
+                        style={styles.resetBtn}
+                        onPress={() => applyListAccent(undefined)}
+                        hitSlop={8}
+                      >
+                        <RotateCcw size={13} color={palette.accent} />
+                        <Text style={{ color: palette.accent, fontSize: 13 }}>
+                          {t("theme.listAccentAuto")}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  <View style={styles.accentDotRow}>
+                    {LIST_ACCENT_COLORS.map((opt) => {
+                      const selected =
+                        currentTheme?.accent?.toLowerCase() ===
+                        opt.hex.toLowerCase();
+                      return (
+                        <Pressable
+                          key={opt.id}
+                          style={[
+                            styles.accentDot,
+                            { backgroundColor: opt.hex },
+                            selected && {
+                              borderWidth: 2.5,
+                              borderColor: palette.text,
+                            },
+                          ]}
+                          onPress={() =>
+                            applyListAccent(selected ? undefined : opt.hex)
+                          }
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: selected }}
+                          accessibilityLabel={t(opt.labelKey)}
+                        >
+                          {selected ? (
+                            <Check size={14} color="#ffffff" strokeWidth={3} />
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+
               <View style={styles.sectionHeader}>
                 <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
                   {t("theme.colorsTitle")}
@@ -712,6 +787,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
+  },
+  accentSection: {
+    marginBottom: 16,
+  },
+  accentDotRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+  },
+  accentDot: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
   },
   swatchRow: {
     gap: 12,

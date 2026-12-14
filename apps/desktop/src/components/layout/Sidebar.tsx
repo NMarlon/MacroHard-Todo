@@ -22,6 +22,7 @@ import {
   activeGroups,
   activeLists,
   displayListName,
+  listAccentColor,
   profileDisplay,
   type MessageKey,
   type TaskGroup,
@@ -149,6 +150,14 @@ export function Sidebar({
     () => allLists.find((l) => l.id === DEFAULT_LIST_ID),
     [allLists],
   );
+  const isDark =
+    db.settings.theme === "dark" ||
+    (db.settings.theme === "system" &&
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const defaultListAccent = defaultList?.theme?.accent
+    ? listAccentColor(defaultList.theme, isDark)
+    : undefined;
   const groups = useMemo(() => activeGroups(db), [db]);
   const collapsedGroups = db.settings.collapsedGroups ?? [];
   const counts = useMemo(() => smartCounts(db), [db]);
@@ -590,7 +599,10 @@ export function Sidebar({
           }`}
           onClick={() => setView({ type: "list", id: DEFAULT_LIST_ID })}
         >
-          <span className="nav-icon">
+          <span
+            className="nav-icon"
+            style={defaultListAccent ? { color: defaultListAccent } : undefined}
+          >
             <HomeIcon size={16} strokeWidth={1.5} />
           </span>
           <span className="nav-label">
@@ -896,7 +908,12 @@ function SortableListRow({
           ) : (
             <span
               className="nav-list-glyph"
-              style={{ color: "var(--accent)" }}
+              style={{
+                color: listAccentColor(
+                  list.theme,
+                  document.documentElement.dataset.theme === "dark",
+                ),
+              }}
             >
               <ListLinesIcon size={16} strokeWidth={1.5} />
             </span>
@@ -925,6 +942,18 @@ function SortableListRow({
         ) : (
           <span className="nav-label">{label}</span>
         )}
+        {iconEmoji && list.theme?.accent ? (
+          <span
+            className="nav-accent-dot"
+            style={{
+              backgroundColor: listAccentColor(
+                list.theme,
+                document.documentElement.dataset.theme === "dark",
+              ),
+            }}
+            aria-hidden="true"
+          />
+        ) : null}
         {count > 0 ? <span className="nav-count">{count}</span> : null}
       </div>
 

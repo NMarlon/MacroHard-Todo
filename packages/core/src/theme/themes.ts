@@ -10,23 +10,43 @@ export interface ThemePreset {
   ext?: "jpg" | "webp" | "svg";
   /** 背景图的明暗基调，用于桌面文字配色与移动端 scrim 强度 */
   tone: "light" | "dark";
+  /** 该预置壁纸的主色调（hex），用于日历看板与侧栏清单色条推导 */
+  accent: string;
 }
 
+export interface ListAccentOption {
+  id: string;
+  hex: string;
+  labelKey: MessageKey;
+}
+
+/** 独立于背景主题的 8 色精选 Fluent 清单标识色板（日历色条 + 侧栏标识共用） */
+export const LIST_ACCENT_COLORS: readonly ListAccentOption[] = [
+  { id: "blue", hex: "#0f6cbd", labelKey: "theme.accent.blue" },
+  { id: "indigo", hex: "#6b5ce7", labelKey: "theme.accent.indigo" },
+  { id: "rose", hex: "#c2396a", labelKey: "theme.accent.rose" },
+  { id: "coral", hex: "#d83b01", labelKey: "theme.accent.coral" },
+  { id: "amber", hex: "#ca8a04", labelKey: "theme.accent.amber" },
+  { id: "emerald", hex: "#107c10", labelKey: "theme.accent.emerald" },
+  { id: "teal", hex: "#008272", labelKey: "theme.accent.teal" },
+  { id: "slate", hex: "#605e5c", labelKey: "theme.accent.slate" },
+] as const;
+
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: "dawn", name: "破晓", labelKey: "theme.preset.dawn", ext: "svg", tone: "dark" },
-  { id: "sea", name: "海面", labelKey: "theme.preset.sea", ext: "svg", tone: "light" },
-  { id: "forest", name: "森林", labelKey: "theme.preset.forest", ext: "svg", tone: "light" },
-  { id: "night", name: "星夜", labelKey: "theme.preset.night", ext: "svg", tone: "dark" },
-  { id: "desert", name: "沙丘", labelKey: "theme.preset.desert", ext: "svg", tone: "light" },
-  { id: "aurora", name: "极光", labelKey: "theme.preset.aurora", ext: "svg", tone: "dark" },
-  { id: "city", name: "城市", labelKey: "theme.preset.city", ext: "svg", tone: "light" },
-  { id: "bloom", name: "花园", labelKey: "theme.preset.bloom", ext: "svg", tone: "light" },
-  { id: "alpine", name: "雪山", labelKey: "theme.preset.alpine", ext: "svg", tone: "light" },
-  { id: "autumn", name: "秋林", labelKey: "theme.preset.autumn", ext: "svg", tone: "light" },
-  { id: "lake", name: "湖光", labelKey: "theme.preset.lake", ext: "svg", tone: "light" },
-  { id: "sakura", name: "樱暮", labelKey: "theme.preset.sakura", ext: "svg", tone: "dark" },
-  { id: "canyon", name: "峡谷", labelKey: "theme.preset.canyon", ext: "svg", tone: "dark" },
-  { id: "nebula", name: "星云", labelKey: "theme.preset.nebula", ext: "svg", tone: "dark" },
+  { id: "dawn", name: "破晓", labelKey: "theme.preset.dawn", ext: "svg", tone: "dark", accent: "#d97742" },
+  { id: "sea", name: "海面", labelKey: "theme.preset.sea", ext: "svg", tone: "light", accent: "#0e7490" },
+  { id: "forest", name: "森林", labelKey: "theme.preset.forest", ext: "svg", tone: "light", accent: "#2d7a4f" },
+  { id: "night", name: "星夜", labelKey: "theme.preset.night", ext: "svg", tone: "dark", accent: "#4f5bd5" },
+  { id: "desert", name: "沙丘", labelKey: "theme.preset.desert", ext: "svg", tone: "light", accent: "#c97b36" },
+  { id: "aurora", name: "极光", labelKey: "theme.preset.aurora", ext: "svg", tone: "dark", accent: "#0d9488" },
+  { id: "city", name: "城市", labelKey: "theme.preset.city", ext: "svg", tone: "light", accent: "#475569" },
+  { id: "bloom", name: "花园", labelKey: "theme.preset.bloom", ext: "svg", tone: "light", accent: "#c2396a" },
+  { id: "alpine", name: "雪山", labelKey: "theme.preset.alpine", ext: "svg", tone: "light", accent: "#2563eb" },
+  { id: "autumn", name: "秋林", labelKey: "theme.preset.autumn", ext: "svg", tone: "light", accent: "#c2571a" },
+  { id: "lake", name: "湖光", labelKey: "theme.preset.lake", ext: "svg", tone: "light", accent: "#0284c7" },
+  { id: "sakura", name: "樱暮", labelKey: "theme.preset.sakura", ext: "svg", tone: "dark", accent: "#d65a8a" },
+  { id: "canyon", name: "峡谷", labelKey: "theme.preset.canyon", ext: "svg", tone: "dark", accent: "#b45309" },
+  { id: "nebula", name: "星云", labelKey: "theme.preset.nebula", ext: "svg", tone: "dark", accent: "#7c3aed" },
 ];
 
 export function themePresetName(preset: ThemePreset, locale?: Locale): string {
@@ -117,13 +137,38 @@ export function themeAccent(
   };
 }
 
-/** 清单在日历看板等视图中的强调色（无主题时回退至默认蓝） */
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function resolveAccentShade(hex: string, dark: boolean): string {
+  if (!dark) return hex;
+  return hexLuminance(hex) < 0.52 ? lightenHex(hex, 0.36) : hex;
+}
+
+/**
+ * 清单在日历看板与侧栏中的标识色：
+ * 1. 优先使用显式设置的独立 `theme.accent`（与页面纯白/壁纸背景解耦）
+ * 2. 其次从纯色背景 `theme.color` 提取最深色标
+ * 3. 其次使用内置壁纸预设 `theme.preset` 对应的真实主色调
+ * 4. 自定义图片回退中性灰蓝；无主题回退系统蓝
+ */
 export function listAccentColor(
   theme: ListTheme | undefined,
   dark = false,
 ): string {
-  const accent = themeAccent(theme);
-  if (accent) return dark ? accent.darkBase : accent.base;
+  if (theme?.accent && HEX_COLOR_RE.test(theme.accent)) {
+    return resolveAccentShade(theme.accent, dark);
+  }
+  if (theme?.color) {
+    const accent = themeAccent(theme);
+    if (accent) return dark ? accent.darkBase : accent.base;
+  }
+  if (theme?.preset) {
+    const preset = THEME_PRESETS.find((p) => p.id === theme.preset);
+    if (preset) return resolveAccentShade(preset.accent, dark);
+  }
+  if (theme?.image) {
+    return dark ? "#94a1ac" : "#687681";
+  }
   return dark ? "#58a6ff" : "#0f6cbd";
 }
 

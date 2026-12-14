@@ -15,6 +15,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../../adapter/api";
 import {
   DEFAULT_LIST_ID,
+  LIST_ACCENT_COLORS,
   THEME_COLORS,
   displayListName,
   getSortOptions,
@@ -126,7 +127,8 @@ export function ViewMenu({
       (normalized.preset ||
         normalized.image ||
         normalized.emoji ||
-        normalized.color)
+        normalized.color ||
+        normalized.accent)
         ? normalized
         : undefined;
     if (isList && list) setListTheme(list.id, cleaned);
@@ -213,6 +215,49 @@ export function ViewMenu({
             {sortOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}
           </span>
         </button>
+
+        {isList ? (
+          <div className="menu-accent-section">
+            <div className="menu-section-head">
+              <span className="menu-section-title">{t("theme.listAccent")}</span>
+              {theme?.accent ? (
+                <button
+                  type="button"
+                  className="menu-accent-reset"
+                  onClick={() => applyTheme({ ...theme, accent: undefined })}
+                >
+                  {t("theme.listAccentAuto")}
+                </button>
+              ) : null}
+            </div>
+            <div className="menu-accent-row" role="radiogroup" aria-label={t("theme.listAccent")}>
+              {LIST_ACCENT_COLORS.map((opt) => {
+                const active = theme?.accent?.toLowerCase() === opt.hex.toLowerCase();
+                const label = t(opt.labelKey);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={label}
+                    title={label}
+                    className={`menu-accent-dot ${active ? "active" : ""}`}
+                    style={{ backgroundColor: opt.hex, color: opt.hex }}
+                    onClick={() =>
+                      applyTheme({
+                        ...theme,
+                        accent: active ? undefined : opt.hex,
+                      })
+                    }
+                  >
+                    {active ? <CheckIcon size={12} strokeWidth={2.5} color="#ffffff" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
 
         <div className="menu-theme-section">
           <div className="menu-section-title">{t("theme.mode")}</div>

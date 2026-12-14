@@ -17,6 +17,7 @@ import {
 } from "lucide-react-native";
 import {
   UNGROUPED_SECTION_KEY,
+  listAccentColor,
   splitLeadingEmoji,
   type ListSection,
   type TaskGroup,
@@ -600,7 +601,7 @@ export function DraggableListSection({
               ) : (
                 <ListTodo
                   size={dragging.nested ? 19 : 20}
-                  color={palette.accent}
+                  color={listAccentColor(dragging.list.theme, palette.dark)}
                 />
               )}
               <Text
@@ -865,7 +866,10 @@ function DraggableListRow({
             {emoji ? (
               <Text style={styles.listEmoji}>{emoji}</Text>
             ) : (
-              <ListTodo size={nested ? 19 : 20} color={palette.accent} />
+              <ListTodo
+                size={nested ? 19 : 20}
+                color={listAccentColor(list.theme, palette.dark)}
+              />
             )}
             <Text
               numberOfLines={1}
@@ -874,11 +878,26 @@ function DraggableListRow({
               {text || list.name}
             </Text>
           </View>
-          {count > 0 ? (
-            <Text style={[styles.countText, { color: palette.textMuted }]}>
-              {count}
-            </Text>
-          ) : null}
+          <View style={styles.rowRight}>
+            {emoji && list.theme?.accent ? (
+              <View
+                style={[
+                  styles.accentDot,
+                  {
+                    backgroundColor: listAccentColor(
+                      list.theme,
+                      palette.dark,
+                    ),
+                  },
+                ]}
+              />
+            ) : null}
+            {count > 0 ? (
+              <Text style={[styles.countText, { color: palette.textMuted }]}>
+                {count}
+              </Text>
+            ) : null}
+          </View>
         </Pressable>
       </Animated.View>
     </GestureDetector>
@@ -1225,5 +1244,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 9,
+  },
+  rowRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  accentDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
 });

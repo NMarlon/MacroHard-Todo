@@ -140,13 +140,15 @@ export interface ThemeImage {
   size: number;
 }
 
-/** 列表 / 我的一天的主题：预设背景、自定义图片、emoji */
+/** 列表 / 我的一天的主题：预设背景、自定义图片、emoji、独立标识色 */
 export interface ListTheme {
   preset?: string;
   image?: ThemeImage;
   emoji?: string;
   /** 渐变主题背景（CSS background 值） */
   color?: string;
+  /** 独立的清单标识色（hex，如 #c2396a），与背景主题解耦，用于日历色条与侧栏标识 */
+  accent?: string;
 }
 
 export interface TaskList {

@@ -38,6 +38,7 @@ import {
   activeLists,
   displayListName,
   isSmartViewVisible,
+  listAccentColor,
   listCounts,
   listSections,
   moveGroupId,
@@ -390,7 +391,14 @@ export default function ListsHomeScreen() {
             onPress={() => router.push(`/list/list:${defaultList.id}`)}
           >
             <View style={styles.navLeft}>
-              <Home size={21} color="#4f6bed" />
+              <Home
+                size={21}
+                color={
+                  defaultList.theme?.accent
+                    ? listAccentColor(defaultList.theme, palette.dark)
+                    : "#4f6bed"
+                }
+              />
               <Text style={[styles.navLabel, { color: palette.text }]}>
                 {displayListName(defaultList, locale)}
               </Text>
