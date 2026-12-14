@@ -312,6 +312,10 @@ export function createTodoStore(adapter: PlatformAdapter) {
     };
 
     const schedule = (db: DB, immediate = false) => {
+      if (!get().ready) {
+        log.warn("skip persist before store init completes");
+        return;
+      }
       if (saveTimer) clearTimeout(saveTimer);
       if (immediate) {
         void persist(db);

@@ -1794,18 +1794,6 @@ select {
   color: var(--text);
 }
 
-.cal-ended-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.cal-ended-btn.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 .task-scroll {
   flex: 1;
   min-height: 0;
@@ -5847,6 +5835,10 @@ button.detail-row:hover {
   border-color: var(--theme-accent, var(--accent));
   background: color-mix(in srgb, var(--theme-accent, var(--accent)) 12%, var(--task-card-bg));
   color: var(--theme-accent, var(--accent));
+}
+
+.cal-ended-btn {
+  gap: 5px;
 }
 
 .cal-filter-wrap {

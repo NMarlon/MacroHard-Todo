@@ -170,6 +170,21 @@ describe("packages/core: createTodoStore with custom PlatformAdapter", () => {
     expect(soundSpy).toHaveBeenCalledTimes(1);
     expect(store.getState().db.tasks.find((t) => t.id === taskId)?.completed).toBe(true);
   });
+
+  it("refuses to persist mutations before init() completes to protect existing data", async () => {
+    const adapter = createMemoryAdapter();
+    const saveSpy = vi.spyOn(adapter, "saveDb");
+    const store = createTodoStore(adapter);
+
+    expect(store.getState().ready).toBe(false);
+    store.getState().addTask({
+      listId: DEFAULT_LIST_ID,
+      title: "未初始化前写入不应落盘",
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe("packages/core: sync re-entrancy", () => {
