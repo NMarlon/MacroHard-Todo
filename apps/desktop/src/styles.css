@@ -7652,24 +7652,29 @@ html[data-window="widget"] #root {
 }
 
 .timeblock-picker-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   margin: 6px 0 12px;
-  padding-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--border);
 }
 
-.timeblock-picker-range {
-  display: flex;
-  align-items: center;
+.timeblock-picker-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-.timeblock-picker-sep {
+.timeblock-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.timeblock-field-label {
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--text-tertiary);
-  font-size: 13px;
-  flex-shrink: 0;
+  padding-left: 2px;
 }
 
 .timeblock-select-wrap {
@@ -7768,40 +7773,6 @@ html[data-window="widget"] #root {
 
 .timeblock-select-menu button.active .timeblock-select-opt-meta {
   color: var(--accent);
-}
-
-.timeblock-picker-presets {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px;
-  padding: 3px;
-  border-radius: 7px;
-  background: var(--hover);
-}
-
-.timeblock-picker-preset {
-  height: 30px;
-  padding: 0 4px;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
-}
-
-.timeblock-picker-preset:hover {
-  color: var(--text);
-}
-
-.timeblock-picker-preset.active {
-  background: var(--bg-input);
-  color: var(--accent);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .timeblock-picker .date-picker-btn {

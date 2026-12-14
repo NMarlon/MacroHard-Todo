@@ -3,7 +3,12 @@ import { DayPicker, type DropdownProps } from "react-day-picker";
 import { enUS } from "react-day-picker/locale/en-US";
 import { zhCN } from "react-day-picker/locale/zh-CN";
 import "react-day-picker/style.css";
-import { ChevronDownIcon, ChevronUpIcon, ClockIcon } from "./icons";
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ClockIcon,
+  HourglassIcon,
+} from "./icons";
 import {
   dateToISO,
   formatYearMonth,
@@ -347,14 +352,15 @@ export function DateTimePicker({
   );
 }
 
+const DURATION_PRESET_MINUTES = [15, 30, 45, 60, 90, 120, 150, 180, 240];
+
 function formatDurationShort(mins: number, isZh: boolean): string {
-  if (mins % 60 === 0) {
-    const h = mins / 60;
-    return isZh ? `${h}小时` : `${h}h`;
-  }
-  if (mins >= 60 && mins % 30 === 0) {
-    const h = mins / 60;
-    return isZh ? `${h}小时` : `${h}h`;
+  if (mins >= 60) {
+    const hours = Math.floor(mins / 60);
+    const rem = mins % 60;
+    if (rem === 0) return isZh ? `${hours}小时` : `${hours}h`;
+    if (rem === 30) return isZh ? `${hours}.5小时` : `${hours}.5h`;
+    return isZh ? `${hours}小时${rem}分` : `${hours}h ${rem}m`;
   }
   return isZh ? `${mins}分钟` : `${mins}m`;
 }
@@ -368,20 +374,26 @@ function buildQuarterHourTimes(minMinutes = 0, maxMinutes = 23 * 60 + 45): numbe
   return list;
 }
 
-function TimeSelectDropdown({
+interface SelectOption<T extends string | number> {
+  value: T;
+  label: string;
+  meta?: string;
+}
+
+function FluentSelectDropdown<T extends string | number>({
   value,
+  displayLabel,
   options,
-  leadingIcon = false,
+  icon,
   ariaLabel,
   onChange,
-  formatMeta,
 }: {
-  value: string;
-  options: number[];
-  leadingIcon?: boolean;
+  value: T;
+  displayLabel: string;
+  options: SelectOption<T>[];
+  icon?: "clock" | "hourglass";
   ariaLabel: string;
-  onChange: (next: string) => void;
-  formatMeta?: (mins: number) => string | undefined;
+  onChange: (next: T) => void;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -418,11 +430,6 @@ function TimeSelectDropdown({
     };
   }, [open]);
 
-  const currentMin = hhmmToMinutes(value);
-  const fullOptions = options.includes(currentMin)
-    ? options
-    : [...options, currentMin].sort((a, b) => a - b);
-
   return (
     <div ref={wrapRef} className="timeblock-select-wrap">
       <button
@@ -433,12 +440,16 @@ function TimeSelectDropdown({
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        {leadingIcon ? (
+        {icon ? (
           <span className="timeblock-select-icon" aria-hidden>
-            <ClockIcon size={14} strokeWidth={1.6} />
+            {icon === "clock" ? (
+              <ClockIcon size={14} strokeWidth={1.6} />
+            ) : (
+              <HourglassIcon size={14} strokeWidth={1.6} />
+            )}
           </span>
         ) : null}
-        <span className="timeblock-select-val">{value}</span>
+        <span className="timeblock-select-val">{displayLabel}</span>
         <span className="timeblock-select-chevron" aria-hidden>
           <ChevronDownIcon size={13} strokeWidth={1.6} />
         </span>
@@ -450,25 +461,23 @@ function TimeSelectDropdown({
           role="listbox"
           aria-label={ariaLabel}
         >
-          {fullOptions.map((mins) => {
-            const label = minutesToHHmm(mins);
-            const active = label === value;
-            const meta = formatMeta?.(mins);
+          {options.map((opt) => {
+            const active = opt.value === value;
             return (
               <button
-                key={mins}
+                key={String(opt.value)}
                 type="button"
                 role="option"
                 aria-selected={active}
                 className={active ? "active" : undefined}
                 onClick={() => {
-                  onChange(label);
+                  onChange(opt.value);
                   setOpen(false);
                 }}
               >
-                <span className="timeblock-select-opt-time">{label}</span>
-                {meta ? (
-                  <span className="timeblock-select-opt-meta">{meta}</span>
+                <span className="timeblock-select-opt-time">{opt.label}</span>
+                {opt.meta ? (
+                  <span className="timeblock-select-opt-meta">{opt.meta}</span>
                 ) : null}
               </button>
             );
@@ -479,7 +488,7 @@ function TimeSelectDropdown({
   );
 }
 
-/** 与 DateTimePicker 风格统一的浮层专注时段选择器（月历 + 双下拉时段选择 + 分段时长条） */
+/** 与 DateTimePicker 风格统一的浮层专注时段选择器（月历 + 开始时间 + 专注时长） */
 export function TimeblockPicker({
   initialDate,
   initialStartTime = "09:00",
@@ -500,7 +509,10 @@ export function TimeblockPicker({
   const initial = parseISO(initialDate) ?? new Date();
   const [selected, setSelected] = useState<Date>(initial);
   const [startTime, setStartTime] = useState(initialStartTime);
-  const [endTime, setEndTime] = useState(initialEndTime);
+  const [durationMinutes, setDurationMinutes] = useState(() => {
+    const diff = hhmmToMinutes(initialEndTime) - hhmmToMinutes(initialStartTime);
+    return diff >= 15 ? diff : 60;
+  });
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -522,11 +534,34 @@ export function TimeblockPicker({
   }, [onCancel]);
 
   const startMin = hhmmToMinutes(startTime);
-  const endMin = hhmmToMinutes(endTime);
-  const currentDuration = endMin - startMin;
-  const valid = endMin > startMin;
-  const startOptions = buildQuarterHourTimes(0, 23 * 60 + 30);
-  const endOptions = buildQuarterHourTimes(Math.min(23 * 60 + 45, startMin + 15), 23 * 60 + 45);
+  const maxAllowedDuration = Math.max(15, 23 * 60 + 59 - startMin);
+  const effectiveDuration = Math.min(durationMinutes, maxAllowedDuration);
+  const computedEndTime = minutesToHHmm(
+    Math.min(23 * 60 + 59, startMin + effectiveDuration),
+  );
+
+  const startMinValues = buildQuarterHourTimes(0, 23 * 60 + 30);
+  const fullStartValues = startMinValues.includes(startMin)
+    ? startMinValues
+    : [...startMinValues, startMin].sort((a, b) => a - b);
+  const startOptions: SelectOption<string>[] = fullStartValues.map((mins) => {
+    const label = minutesToHHmm(mins);
+    return { value: label, label };
+  });
+
+  const durationValues = DURATION_PRESET_MINUTES.filter(
+    (m) => m <= maxAllowedDuration,
+  );
+  const fullDurationValues = durationValues.includes(effectiveDuration)
+    ? durationValues
+    : [...durationValues, effectiveDuration].sort((a, b) => a - b);
+  const durationOptions: SelectOption<number>[] = fullDurationValues.map(
+    (mins) => ({
+      value: mins,
+      label: formatDurationShort(mins, isZh),
+      meta: minutesToHHmm(Math.min(23 * 60 + 59, startMin + mins)),
+    }),
+  );
 
   return (
     <div
@@ -577,58 +612,33 @@ export function TimeblockPicker({
         }}
       />
       <div className="timeblock-picker-section">
-        <div className="timeblock-picker-range">
-          <TimeSelectDropdown
-            value={startTime}
-            options={startOptions}
-            leadingIcon
-            ariaLabel={t("schedule.start")}
-            onChange={(nextStart) => {
-              setStartTime(nextStart);
-              const nextStartMin = hhmmToMinutes(nextStart);
-              const keepDuration =
-                currentDuration >= 15 ? currentDuration : 60;
-              setEndTime(
-                minutesToHHmm(Math.min(23 * 60 + 45, nextStartMin + keepDuration)),
-              );
-            }}
-          />
-          <span className="timeblock-picker-sep" aria-hidden>
-            –
-          </span>
-          <TimeSelectDropdown
-            value={endTime}
-            options={endOptions}
-            ariaLabel={t("schedule.end")}
-            onChange={(nextEnd) => setEndTime(nextEnd)}
-            formatMeta={(mins) => {
-              const diff = mins - startMin;
-              if (diff <= 0) return undefined;
-              return formatDurationShort(diff, isZh);
-            }}
-          />
-        </div>
-        <div
-          className="timeblock-picker-presets"
-          role="group"
-          aria-label={t("calendar.timeblockLabel")}
-        >
-          {[30, 60, 90, 120].map((mins) => (
-            <button
-              key={mins}
-              type="button"
-              className={`timeblock-picker-preset ${
-                currentDuration === mins ? "active" : ""
-              }`}
-              onClick={() => {
-                setEndTime(
-                  minutesToHHmm(Math.min(23 * 60 + 45, startMin + mins)),
-                );
-              }}
-            >
-              {mins === 90 && isZh ? "90分钟" : formatDurationShort(mins, isZh)}
-            </button>
-          ))}
+        <div className="timeblock-picker-fields">
+          <div className="timeblock-field">
+            <span className="timeblock-field-label">
+              {t("calendar.timeblockStartTime")}
+            </span>
+            <FluentSelectDropdown
+              value={startTime}
+              displayLabel={startTime}
+              options={startOptions}
+              icon="clock"
+              ariaLabel={t("calendar.timeblockStartTime")}
+              onChange={(nextStart) => setStartTime(nextStart)}
+            />
+          </div>
+          <div className="timeblock-field">
+            <span className="timeblock-field-label">
+              {t("calendar.timeblockFocusDuration")}
+            </span>
+            <FluentSelectDropdown
+              value={effectiveDuration}
+              displayLabel={formatDurationShort(effectiveDuration, isZh)}
+              options={durationOptions}
+              icon="hourglass"
+              ariaLabel={t("calendar.timeblockFocusDuration")}
+              onChange={(nextDur) => setDurationMinutes(nextDur)}
+            />
+          </div>
         </div>
       </div>
       <div className="date-picker-actions">
@@ -638,8 +648,7 @@ export function TimeblockPicker({
         <button
           type="button"
           className="date-picker-btn primary"
-          disabled={!valid}
-          onClick={() => onSave(dateToISO(selected), startTime, endTime)}
+          onClick={() => onSave(dateToISO(selected), startTime, computedEndTime)}
         >
           {t("common.save")}
         </button>

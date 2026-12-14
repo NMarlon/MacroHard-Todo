@@ -111,6 +111,8 @@ export const en: MessageDictionary = {
   "calendar.timeblockClear": "Remove timeblock",
   "calendar.timeblockResizeAria": "Drag to resize duration",
   "calendar.timeblockDuration": "{minutes} min",
+  "calendar.timeblockStartTime": "Start time",
+  "calendar.timeblockFocusDuration": "Focus duration",
   "calendar.moreCount": "+{count} more",
   "calendar.noTasksOnDay": "No scheduled tasks for this day",
   "calendar.noEventsOnDay": "No events for this day",

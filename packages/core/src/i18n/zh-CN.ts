@@ -109,6 +109,8 @@ export const zhCN = {
   "calendar.timeblockClear": "移出时间轴",
   "calendar.timeblockResizeAria": "拖拽调整时长",
   "calendar.timeblockDuration": "{minutes} 分钟",
+  "calendar.timeblockStartTime": "开始时间",
+  "calendar.timeblockFocusDuration": "专注时长",
   "calendar.moreCount": "+{count} 更多",
   "calendar.noTasksOnDay": "这一天暂无排期任务",
   "calendar.noEventsOnDay": "当天暂无日程",
