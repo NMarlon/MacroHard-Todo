@@ -485,15 +485,19 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     alignItems: "center",
     columnGap: 10,
-    rowGap: 3,
+    rowGap: 8,
+    maxHeight: 18,
+    overflow: "hidden",
   },
   metaChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
+    height: 17,
   },
   metaText: {
     fontSize: 12.5,
+    lineHeight: 17,
   },
   leftActions: {
     flexDirection: "row",

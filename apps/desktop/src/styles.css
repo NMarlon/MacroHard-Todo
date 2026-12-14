@@ -1992,7 +1992,9 @@ select {
   align-items: center;
   flex-wrap: wrap;
   column-gap: 10px;
-  row-gap: 3px;
+  row-gap: 8px;
+  max-height: 18px;
+  overflow: hidden;
   margin-top: 2px;
   font-size: 12px;
   line-height: 17px;
@@ -2002,6 +2004,9 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 17px;
 }
 .task-meta .meta-dot {
   color: var(--text-tertiary);
@@ -7904,8 +7909,12 @@ html[data-window="widget"] #root {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  column-gap: 5px;
+  row-gap: 8px;
+  max-height: 18px;
+  overflow: hidden;
   font-size: 12px;
+  line-height: 17px;
   color: var(--text-secondary);
 }
 

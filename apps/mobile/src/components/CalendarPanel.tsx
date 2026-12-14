@@ -1641,10 +1641,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 4,
+    columnGap: 4,
+    rowGap: 8,
+    maxHeight: 18,
+    overflow: "hidden",
   },
   agendaMeta: {
     fontSize: 12,
+    lineHeight: 17,
   },
   agendaStar: {
     alignSelf: "center",
