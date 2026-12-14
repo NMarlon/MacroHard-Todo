@@ -231,7 +231,7 @@ export function MainPane({
   const supportsKindSwitch = viewSupportsKindSwitch(view);
   const isEventTab = supportsKindSwitch && kindTab === "event";
   const canOpenWeekPlanner = !isCalendar && !isCompleted && !isEventTab;
-  const plannerVisible = weekPlannerOpen && canOpenWeekPlanner;
+  const plannerVisible = weekPlannerOpen && canOpenWeekPlanner && !selectedTaskId;
   const SmartTitleIcon =
     view.type === "smart" ? SMART_TITLE_ICONS[view.id] : null;
 
@@ -710,8 +710,7 @@ export function MainPane({
       ? { ...(mainStyle ?? {}), ...(accentStyle ?? {}) }
       : undefined;
 
-  return (
-    <>
+  const mainElement = (
     <main
       className={`main ${isCalendar ? "calendar-page" : ""} ${hasBanner ? "on-image" : ""} ${
         themePhoto ? "on-photo" : ""
@@ -1070,88 +1069,14 @@ export function MainPane({
         }
 
         return (
-          <DndContext
-            sensors={sensors}
-            collisionDetection={pointerWithin}
-            onDragStart={handlePlannerDragStart}
-            onDragOver={handlePlannerDragOver}
-            onDragEnd={handlePlannerDragEnd}
-            onDragCancel={handlePlannerDragCancel}
+          <PlannerListDropCol
+            draggingTimeblock={Boolean(
+              plannerDraggingTask && hasTaskTimeblock(plannerDraggingTask),
+            )}
           >
-            <div className="main-planner-split">
-              <PlannerListDropCol
-                draggingTimeblock={Boolean(
-                  plannerDraggingTask && hasTaskTimeblock(plannerDraggingTask),
-                )}
-              >
-                {listScroll}
-                {quickAddBar}
-              </PlannerListDropCol>
-              <div className="main-planner-week-col">
-                <WeekTimelinePanel
-                  cursorISO={plannerCursorISO}
-                  selectedDate={plannerSelectedDate}
-                  today={today}
-                  weekStartsOn={weekStartsOn}
-                  locale={locale}
-                  tasks={plannerTasks}
-                  selectedTaskId={selectedTaskId}
-                  listNames={listNames}
-                  listColorMap={listColorMap}
-                  dropPreview={plannerDropPreview}
-                  onSelectDate={setPlannerSelectedDate}
-                  onSelectTask={(taskId) => {
-                    setSkipSuggestAnim(false);
-                    setSuggestOpen(false);
-                    selectTask(taskId === selectedTaskId ? null : taskId);
-                  }}
-                  onToggleComplete={toggleComplete}
-                  onContextMenuTask={(task, event) => {
-                    setDatePickerTarget(null);
-                    setTaskMenu({
-                      taskId: task.id,
-                      x: event.clientX,
-                      y: event.clientY,
-                    });
-                  }}
-                  onResizeEnd={(block, nextEndMin) => {
-                    if (block.isTimeblock && block.task.timeblock) {
-                      setTaskTimeblock(
-                        block.task.id,
-                        resizeTaskTimeblock(block.task.timeblock, nextEndMin),
-                      );
-                    } else if (isEventTask(block.task)) {
-                      updateTask(block.task.id, {
-                        dueTime: minutesToHHmm(Math.min(1439, nextEndMin)),
-                      });
-                    }
-                  }}
-                  onClearTimeblock={(taskId) => setTaskTimeblock(taskId, null)}
-                  compactToolbar={{
-                    onStepWeek: (delta) => {
-                      const next = addDaysISO(plannerCursorISO, delta * 7);
-                      setPlannerCursorISO(next);
-                      setPlannerSelectedDate(next);
-                    },
-                    onJumpToday: () => {
-                      setPlannerCursorISO(today);
-                      setPlannerSelectedDate(today);
-                    },
-                    onClose: () => setWeekPlannerOpen(false),
-                  }}
-                />
-              </div>
-            </div>
-            <DragOverlay dropAnimation={null}>
-              {plannerDraggingTask ? (
-                <div className="cal-pill cal-pill-overlay">
-                  <span className="cal-pill-title">
-                    {plannerDraggingTask.title}
-                  </span>
-                </div>
-              ) : null}
-            </DragOverlay>
-          </DndContext>
+            {listScroll}
+            {quickAddBar}
+          </PlannerListDropCol>
         );
       })()}
 
@@ -1169,6 +1094,90 @@ export function MainPane({
         />
       ) : null}
     </main>
+  );
+
+  return (
+    <>
+    {plannerVisible ? (
+      <DndContext
+        sensors={sensors}
+        collisionDetection={pointerWithin}
+        onDragStart={handlePlannerDragStart}
+        onDragOver={handlePlannerDragOver}
+        onDragEnd={handlePlannerDragEnd}
+        onDragCancel={handlePlannerDragCancel}
+      >
+        {mainElement}
+        <aside
+          className="planner-panel"
+          aria-label={t("calendar.weekPlanner")}
+        >
+          <WeekTimelinePanel
+            cursorISO={plannerCursorISO}
+            selectedDate={plannerSelectedDate}
+            today={today}
+            weekStartsOn={weekStartsOn}
+            locale={locale}
+            tasks={plannerTasks}
+            selectedTaskId={selectedTaskId}
+            listNames={listNames}
+            listColorMap={listColorMap}
+            dropPreview={plannerDropPreview}
+            onSelectDate={setPlannerSelectedDate}
+            onSelectTask={(taskId) => {
+              setSkipSuggestAnim(false);
+              setSuggestOpen(false);
+              selectTask(taskId === selectedTaskId ? null : taskId);
+            }}
+            onToggleComplete={toggleComplete}
+            onContextMenuTask={(task, event) => {
+              setDatePickerTarget(null);
+              setTaskMenu({
+                taskId: task.id,
+                x: event.clientX,
+                y: event.clientY,
+              });
+            }}
+            onResizeEnd={(block, nextEndMin) => {
+              if (block.isTimeblock && block.task.timeblock) {
+                setTaskTimeblock(
+                  block.task.id,
+                  resizeTaskTimeblock(block.task.timeblock, nextEndMin),
+                );
+              } else if (isEventTask(block.task)) {
+                updateTask(block.task.id, {
+                  dueTime: minutesToHHmm(Math.min(1439, nextEndMin)),
+                });
+              }
+            }}
+            onClearTimeblock={(taskId) => setTaskTimeblock(taskId, null)}
+            compactToolbar={{
+              onStepWeek: (delta) => {
+                const next = addDaysISO(plannerCursorISO, delta * 7);
+                setPlannerCursorISO(next);
+                setPlannerSelectedDate(next);
+              },
+              onJumpToday: () => {
+                setPlannerCursorISO(today);
+                setPlannerSelectedDate(today);
+              },
+              onClose: () => setWeekPlannerOpen(false),
+            }}
+          />
+        </aside>
+        <DragOverlay dropAnimation={null}>
+          {plannerDraggingTask ? (
+            <div className="cal-pill cal-pill-overlay">
+              <span className="cal-pill-title">
+                {plannerDraggingTask.title}
+              </span>
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+    ) : (
+      mainElement
+    )}
 
     {suggestVisible ? (
       <SuggestionPanel
