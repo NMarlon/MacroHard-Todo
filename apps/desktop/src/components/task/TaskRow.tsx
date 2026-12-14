@@ -120,10 +120,9 @@ export function TaskRow({
           className={`meta ${overdue ? "overdue" : dueToday ? "due-today" : ""}`}
         >
           <CalendarIcon strokeWidth={1.6} />
-          <span>{scheduleLabel}</span>
-          {spanProgress ? (
-            <span className="meta-span-progress">{spanProgress}</span>
-          ) : null}
+          <span>
+            {spanProgress ? `${scheduleLabel} · ${spanProgress}` : scheduleLabel}
+          </span>
           {task.recurrence && !isEvent ? (
             <RepeatIcon
               className="meta-repeat"

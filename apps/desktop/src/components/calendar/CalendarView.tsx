@@ -1533,11 +1533,17 @@ function DesktopAgendaSection({
                   {scheduleLabel ? (
                     <>
                       {listName ? <span className="cal-agenda-dot">·</span> : null}
-                      <span>{scheduleLabel}</span>
+                      <span>
+                        {spanProgress
+                          ? `${scheduleLabel} · ${spanProgress}`
+                          : scheduleLabel}
+                      </span>
                     </>
-                  ) : null}
-                  {spanProgress ? (
-                    <span className="cal-agenda-progress-pill">{spanProgress}</span>
+                  ) : spanProgress ? (
+                    <>
+                      {listName ? <span className="cal-agenda-dot">·</span> : null}
+                      <span>{spanProgress}</span>
+                    </>
                   ) : null}
                   {task.recurrence ? (
                     <RepeatIcon size={12} className="cal-agenda-meta-icon" />
