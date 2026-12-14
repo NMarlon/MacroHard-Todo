@@ -6180,9 +6180,14 @@ button.detail-row:hover {
 }
 
 .cal-pill.done {
-  background: var(--cal-done-bg, #f3f2f1);
-  border-color: transparent;
-  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 45%, transparent);
+  background: var(--cal-todo-bg, var(--task-card-bg));
+  border-color: color-mix(in srgb, var(--cal-todo-border, var(--border)) 58%, transparent);
+  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 40%, transparent);
+}
+
+.cal-pill.done:hover {
+  background: var(--cal-todo-bg-hover, var(--hover));
+  border-color: var(--cal-todo-border, var(--border));
 }
 
 .cal-pill.done .cal-pill-title {
@@ -6190,8 +6195,15 @@ button.detail-row:hover {
   color: var(--text-tertiary);
 }
 
-.cal-pill.done .cal-pill-time {
+.cal-pill.done .cal-pill-time,
+.cal-pill.done .cal-pill-repeat {
   color: var(--text-tertiary);
+}
+
+.cal-pill.done .cal-pill-check.checked,
+.cal-span-bar.done .cal-pill-check.checked,
+.cal-time-block.done .cal-pill-check.checked {
+  opacity: 0.65;
 }
 
 .cal-pill.dragging {
@@ -7526,10 +7538,15 @@ html[data-window="widget"] #root {
 }
 
 .cal-span-bar.done {
-  background: var(--cal-done-bg, #f3f2f1);
-  border-color: transparent;
-  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 45%, transparent);
+  background: var(--cal-todo-bg, var(--task-card-bg));
+  border-color: color-mix(in srgb, var(--cal-todo-border, var(--border)) 58%, transparent);
+  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 40%, transparent);
   color: var(--text-tertiary);
+}
+
+.cal-span-bar.done:hover {
+  background: var(--cal-todo-bg-hover, var(--hover));
+  border-color: var(--cal-todo-border, var(--border));
 }
 
 .cal-span-bar.done .cal-span-title {
@@ -7537,7 +7554,8 @@ html[data-window="widget"] #root {
   color: var(--text-tertiary);
 }
 
-.cal-span-bar.done .cal-pill-time {
+.cal-span-bar.done .cal-pill-time,
+.cal-span-bar.done .cal-pill-repeat {
   color: var(--text-tertiary);
 }
 
@@ -8085,13 +8103,18 @@ html[data-window="widget"] #root {
 }
 
 .cal-time-block.done {
-  background: var(--cal-done-bg, #f3f2f1);
-  border-color: transparent;
+  background: var(--cal-todo-bg, var(--task-card-bg));
+  border-color: color-mix(in srgb, var(--cal-todo-border, var(--border)) 58%, transparent);
+  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 40%, transparent);
   color: var(--text-tertiary);
 }
 
 .cal-time-block.done .cal-time-block-title {
   text-decoration: line-through;
+  color: var(--text-tertiary);
+}
+
+.cal-time-block.done .cal-time-block-meta {
   color: var(--text-tertiary);
 }
 
@@ -8112,11 +8135,11 @@ html[data-window="widget"] #root {
     0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-/* 日程：Outlook / Fluent 纯实底浅色条 + 左侧 3px 实色竖线，清透不发灰 */
+/* 日程：Fluent 2 柔和浅彩面（11%）+ 左侧 3px 实色竖条，透气不压抑 */
 .cal-pill.event,
 .cal-span-bar.event,
 .cal-time-block.event {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-accent, #0f6cbd)) 13%, var(--task-card-bg, #ffffff));
+  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-accent, #0f6cbd)) 11%, var(--task-card-bg, #ffffff));
   border-color: transparent;
   box-shadow: inset 3px 0 0 0 var(--cal-item-accent, var(--cal-event-accent, #0f6cbd));
   padding-left: 8px;
@@ -8132,7 +8155,7 @@ html[data-window="widget"] #root {
 .cal-pill.event:hover,
 .cal-span-bar.event:hover,
 .cal-time-block.event:hover {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-accent, #0f6cbd)) 20%, var(--task-card-bg, #ffffff));
+  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-accent, #0f6cbd)) 17%, var(--task-card-bg, #ffffff));
 }
 
 .cal-pill.event .cal-pill-time,
@@ -8141,23 +8164,31 @@ html[data-window="widget"] #root {
   color: var(--text-secondary);
 }
 
+/* 已过去日程：褪至极淡 5% 水彩影 + 45% 淡色条 + 标题删除线，视觉退居二线 */
 .cal-pill.event-past,
 .cal-span-bar.event-past,
 .cal-time-block.event-past {
-  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 8%, var(--task-card-bg, #ffffff));
-  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 55%, transparent);
-  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 5%, var(--task-card-bg, #ffffff));
+  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 45%, transparent);
+  color: var(--text-tertiary);
+}
+
+.cal-pill.event-past:hover,
+.cal-span-bar.event-past:hover,
+.cal-time-block.event-past:hover {
+  background: color-mix(in srgb, var(--cal-item-accent, var(--cal-event-past-accent, #8abce6)) 10%, var(--task-card-bg, #ffffff));
 }
 
 .cal-pill.event-past .cal-pill-title,
 .cal-span-bar.event-past .cal-span-title,
 .cal-time-block.event-past .cal-time-block-title {
   text-decoration: line-through;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 
 .cal-pill.event-past .cal-pill-time,
-.cal-span-bar.event-past .cal-pill-time {
+.cal-span-bar.event-past .cal-pill-time,
+.cal-time-block.event-past .cal-time-block-meta {
   color: var(--text-tertiary);
 }
 
@@ -8171,9 +8202,15 @@ html[data-window="widget"] #root {
 
 .cal-time-block.is-timeblock.done,
 .cal-pill.is-timeblock.done {
-  background: var(--cal-done-bg, #f3f2f1);
-  border-color: transparent;
-  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 45%, transparent);
+  background: var(--task-card-bg, #ffffff);
+  border-color: color-mix(in srgb, var(--border) 58%, transparent);
+  box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--cal-item-accent, var(--accent)) 40%, transparent);
+}
+
+.cal-time-block.is-timeblock.done:hover,
+.cal-pill.is-timeblock.done:hover {
+  background: var(--cal-todo-bg-hover, #f5f5f5);
+  border-color: var(--border);
 }
 
 .cal-time-block.is-timeblock:hover,

@@ -119,47 +119,31 @@ function resolveAgendaColors(
     const endDate = task.dueDate ?? task.startDate;
     const past = Boolean(endDate && endDate < today);
     const barColor = listAccent ?? (palette.dark ? "#479ef5" : "#0f6cbd");
-    if (palette.dark) {
-      return past
-        ? {
-            titleColor: palette.textSecondary,
-            subColor: palette.textMuted,
-            bgColor: "#232c35",
-            borderColor: "transparent",
-            leftBarColor: `${barColor}88`,
-          }
-        : {
-            titleColor: palette.text,
-            subColor: palette.textSecondary,
-            bgColor: "#1c3144",
-            borderColor: "transparent",
-            leftBarColor: barColor,
-          };
+    if (past) {
+      return {
+        titleColor: palette.textMuted,
+        subColor: palette.textMuted,
+        bgColor: alpha(barColor, palette.dark ? "14" : "0d"),
+        borderColor: "transparent",
+        leftBarColor: alpha(barColor, "73"),
+      };
     }
-    return past
-      ? {
-          titleColor: palette.textSecondary,
-          subColor: palette.textMuted,
-          bgColor: "#f0f6fc",
-          borderColor: "transparent",
-          leftBarColor: `${barColor}88`,
-        }
-      : {
-          titleColor: palette.text,
-          subColor: palette.textSecondary,
-          bgColor: "#e1effa",
-          borderColor: "transparent",
-          leftBarColor: barColor,
-        };
+    return {
+      titleColor: palette.text,
+      subColor: palette.textSecondary,
+      bgColor: alpha(barColor, palette.dark ? "26" : "1c"),
+      borderColor: "transparent",
+      leftBarColor: barColor,
+    };
   }
   const hasTb = Boolean(sanitizeTaskTimeblock(task.timeblock));
   if (task.completed) {
     return {
       titleColor: palette.textMuted,
       subColor: palette.textMuted,
-      bgColor: palette.dark ? "#282726" : "#f3f2f1",
-      borderColor: "transparent",
-      leftBarColor: `${listAccent ?? palette.accent}70`,
+      bgColor: palette.card,
+      borderColor: alpha(palette.border, "94"),
+      leftBarColor: alpha(listAccent ?? palette.accent, "66"),
     };
   }
   if (!hasTb && isTaskOverdueOnDate(task, today)) {
