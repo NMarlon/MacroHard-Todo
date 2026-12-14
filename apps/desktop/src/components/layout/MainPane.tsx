@@ -712,7 +712,9 @@ export function MainPane({
 
   const mainElement = (
     <main
-      className={`main ${isCalendar ? "calendar-page" : ""} ${hasBanner ? "on-image" : ""} ${
+      className={`main ${isCalendar ? "calendar-page" : ""} ${
+        plannerVisible ? "planner-open" : ""
+      } ${hasBanner ? "on-image" : ""} ${
         themePhoto ? "on-photo" : ""
       } ${theme?.color ? "on-color" : ""} ${
         themeColorLight ? "on-light" : ""

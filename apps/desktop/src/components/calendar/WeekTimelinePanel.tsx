@@ -165,36 +165,33 @@ export function WeekTimelinePanel({
     <div className={`cal-week-shell ${compactToolbar ? "compact-planner" : ""}`}>
       {compactToolbar ? (
         <div className="cal-planner-bar">
-          <div className="cal-planner-bar-left">
-            <button
-              type="button"
-              className="cal-tool-btn"
-              onClick={compactToolbar.onJumpToday}
-            >
-              {t("calendar.today")}
-            </button>
-            <button
-              type="button"
-              className="cal-tool-btn cal-nav-arrow"
-              aria-label={t("calendar.prev")}
-              onClick={() => compactToolbar.onStepWeek(-1)}
-            >
-              <ChevronLeftIcon size={15} />
-            </button>
-            <button
-              type="button"
-              className="cal-tool-btn cal-nav-arrow"
-              aria-label={t("calendar.next")}
-              onClick={() => compactToolbar.onStepWeek(1)}
-            >
-              <ChevronRightIcon size={15} />
-            </button>
-            <span className="cal-planner-title">{periodTitle}</span>
-          </div>
+          <span className="cal-planner-title">{periodTitle}</span>
           <div className="cal-planner-bar-right">
-            <span className="cal-planner-hint">
-              {t("calendar.weekPlannerHint")}
-            </span>
+            <div className="cal-planner-nav-group">
+              <button
+                type="button"
+                className="cal-tool-btn cal-nav-arrow"
+                aria-label={t("calendar.prev")}
+                onClick={() => compactToolbar.onStepWeek(-1)}
+              >
+                <ChevronLeftIcon size={15} />
+              </button>
+              <button
+                type="button"
+                className="cal-tool-btn"
+                onClick={compactToolbar.onJumpToday}
+              >
+                {t("calendar.today")}
+              </button>
+              <button
+                type="button"
+                className="cal-tool-btn cal-nav-arrow"
+                aria-label={t("calendar.next")}
+                onClick={() => compactToolbar.onStepWeek(1)}
+              >
+                <ChevronRightIcon size={15} />
+              </button>
+            </div>
             <button
               type="button"
               className="icon-btn cal-planner-close"
@@ -230,7 +227,7 @@ export function WeekTimelinePanel({
             >
               <div className="cal-week-head-top">
                 <span className="cal-week-wd">{entry?.label ?? ""}</span>
-                {subLabel ? (
+                {!compactToolbar && subLabel ? (
                   <span className={`cal-lunar-label ${subLabel.kind}`}>
                     {subLabel.text}
                   </span>
@@ -649,6 +646,21 @@ function CalendarTimeBlockCard({
         onContextMenu(e);
       }}
     >
+      {onClearTimeblock ? (
+        <button
+          type="button"
+          className="cal-time-block-clear"
+          title={t("calendar.timeblockClear")}
+          aria-label={t("calendar.timeblockClear")}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onClearTimeblock();
+          }}
+        >
+          <CloseSmallIcon size={11} strokeWidth={2.2} />
+        </button>
+      ) : null}
       <div className="cal-time-block-head">
         {!isEvent ? (
           <button
@@ -664,7 +676,11 @@ function CalendarTimeBlockCard({
             {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
           </button>
         ) : null}
-        <span className="cal-time-block-title">{task.title}</span>
+        <span
+          className={`cal-time-block-title ${height >= 54 ? "multiline" : ""}`}
+        >
+          {task.title}
+        </span>
         {task.recurrence && !isEvent ? (
           <span
             className="cal-time-block-repeat"
@@ -674,21 +690,6 @@ function CalendarTimeBlockCard({
           >
             <RepeatIcon size={11} strokeWidth={2.2} />
           </span>
-        ) : null}
-        {onClearTimeblock ? (
-          <button
-            type="button"
-            className="cal-time-block-clear"
-            title={t("calendar.timeblockClear")}
-            aria-label={t("calendar.timeblockClear")}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onClearTimeblock();
-            }}
-          >
-            <CloseSmallIcon size={11} strokeWidth={2.2} />
-          </button>
         ) : null}
       </div>
       {height >= 36 ? (
