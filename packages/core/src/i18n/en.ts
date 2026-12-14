@@ -640,6 +640,8 @@ export const en: MessageDictionary = {
   "empty.plannedTitle": "Nothing planned yet",
   "empty.completedTitle": "No completed tasks yet",
   "empty.completedHint": "Completed tasks will appear here.",
+  "empty.completedEventsTitle": "No past events yet",
+  "empty.completedEventsHint": "Events past their end date will appear here.",
   "empty.allTitle": "No tasks yet",
   "empty.allHint": "All your incomplete tasks appear here.",
   "empty.listTitle": "This list is empty",

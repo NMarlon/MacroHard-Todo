@@ -383,8 +383,8 @@ export default function TaskListScreen() {
   const vKey = viewKey(view);
   const today = todayISO();
   const viewEvents = useMemo(
-    () => (supportsKindSwitch ? eventsForView(db, view) : []),
-    [db, view, supportsKindSwitch],
+    () => (supportsKindSwitch ? eventsForView(db, view, today) : []),
+    [db, view, supportsKindSwitch, today],
   );
   const eventAgenda = useMemo(
     () => (isEventTab ? buildCalendarAgendaSections(viewEvents, today) : null),
@@ -694,8 +694,12 @@ export default function TaskListScreen() {
   const listRows = useMemo<ListRowItem[]>(() => {
     const out: ListRowItem[] = [];
     if (isEventTab && eventAgenda) {
+      const isCompletedView = view.type === "smart" && view.id === "completed";
+      const primarySections = isCompletedView
+        ? eventAgenda.past
+        : eventAgenda.upcoming;
       const todayYear = isoToDate(today).getFullYear();
-      for (const section of eventAgenda.upcoming) {
+      for (const section of primarySections) {
         const dateObj = isoToDate(section.date);
         const baseDate = formatShortMonthDayWeekday(dateObj.getTime(), locale);
         const dateLabel =
@@ -727,7 +731,7 @@ export default function TaskListScreen() {
           }
         }
       }
-      if (eventAgenda.pastCount > 0) {
+      if (!isCompletedView && eventAgenda.pastCount > 0) {
         const pastCollapsed = !showPastEvents && eventAgenda.upcomingCount > 0;
         out.push({
           kind: "section-header",
@@ -981,6 +985,13 @@ export default function TaskListScreen() {
     description: string;
   }>(() => {
     if (isEventTab) {
+      if (view.type === "smart" && view.id === "completed") {
+        return {
+          kind: "completed",
+          title: t("empty.completedEventsTitle"),
+          description: t("empty.completedEventsHint"),
+        };
+      }
       return {
         kind: "calendar",
         title: t("calendar.noUpcomingEvents"),
@@ -1297,7 +1308,7 @@ export default function TaskListScreen() {
             </View>
           </View>
         ) : null}
-        {view.type === "smart" && view.id === "planned" ? (
+        {view.type === "smart" && view.id === "planned" && !isEventTab ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}

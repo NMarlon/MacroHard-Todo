@@ -638,6 +638,8 @@ export const zhCN = {
   "empty.plannedTitle": "还没有计划",
   "empty.completedTitle": "还没有已完成的任务",
   "empty.completedHint": "完成的任务会保留在这里",
+  "empty.completedEventsTitle": "还没有已过去的日程",
+  "empty.completedEventsHint": "已过结束日期的日程会自动归档到这里",
   "empty.allTitle": "还没有任务",
   "empty.allHint": "所有未完成的任务都会显示在此处。",
   "empty.listTitle": "这个列表还是空的",

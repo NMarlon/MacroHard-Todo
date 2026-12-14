@@ -349,18 +349,34 @@ describe("Calendar domain helpers & view integration (#9)", () => {
     expect(result.past.map((s) => s.date)).toEqual(["2026-12-10", "2026-12-05"]);
   });
 
-  it("exposes viewSupportsKindSwitch and eventsForView for list, important, and all views", () => {
+  it("exposes viewSupportsKindSwitch and eventsForView for list, important, planned, all, and completed views", () => {
     expect(viewSupportsKindSwitch({ type: "list", id: DEFAULT_LIST_ID })).toBe(true);
     expect(viewSupportsKindSwitch({ type: "list", id: "list_work" })).toBe(true);
     expect(viewSupportsKindSwitch({ type: "smart", id: "important" })).toBe(true);
+    expect(viewSupportsKindSwitch({ type: "smart", id: "planned" })).toBe(true);
     expect(viewSupportsKindSwitch({ type: "smart", id: "all" })).toBe(true);
+    expect(viewSupportsKindSwitch({ type: "smart", id: "completed" })).toBe(true);
     expect(viewSupportsKindSwitch({ type: "smart", id: "myday" })).toBe(false);
     expect(viewSupportsKindSwitch({ type: "smart", id: "tomorrow" })).toBe(false);
-    expect(viewSupportsKindSwitch({ type: "smart", id: "planned" })).toBe(false);
-    expect(viewSupportsKindSwitch({ type: "smart", id: "completed" })).toBe(false);
     expect(viewSupportsKindSwitch({ type: "smart", id: "calendar" })).toBe(false);
 
     const db = createDB("dev_1");
+    const pastEvOld = createTask("dev_1", {
+      listId: "list_work",
+      kind: "event",
+      title: "Kickoff",
+      startDate: "2026-12-08",
+      dueDate: "2026-12-09",
+      order: 0,
+    });
+    const pastEvRecent = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Retro",
+      startDate: "2026-12-14",
+      dueDate: "2026-12-14",
+      order: 1,
+    });
     const workEv = createTask("dev_1", {
       listId: "list_work",
       kind: "event",
@@ -368,7 +384,7 @@ describe("Calendar domain helpers & view integration (#9)", () => {
       startDate: "2026-12-20",
       dueDate: "2026-12-21",
       importance: "high",
-      order: 0,
+      order: 2,
     });
     const defaultEv = createTask("dev_1", {
       listId: DEFAULT_LIST_ID,
@@ -379,28 +395,33 @@ describe("Calendar domain helpers & view integration (#9)", () => {
       dueDate: "2026-12-15",
       dueTime: "11:00",
       isAllDay: false,
-      order: 1,
+      order: 3,
     });
     const workTodo = createTask("dev_1", {
       listId: "list_work",
       kind: "todo",
       title: "Prepare slides",
       importance: "high",
-      order: 2,
+      order: 4,
     });
-    db.tasks.push(workEv, defaultEv, workTodo);
+    db.tasks.push(pastEvOld, pastEvRecent, workEv, defaultEv, workTodo);
 
-    expect(eventsForView(db, { type: "list", id: "list_work" }).map((t) => t.id)).toEqual([
-      workEv.id,
-    ]);
-    expect(eventsForView(db, { type: "smart", id: "important" }).map((t) => t.id)).toEqual([
-      workEv.id,
-    ]);
-    expect(eventsForView(db, { type: "smart", id: "all" }).map((t) => t.id)).toEqual([
-      defaultEv.id,
-      workEv.id,
-    ]);
-    expect(eventsForView(db, { type: "smart", id: "myday" })).toEqual([]);
+    expect(
+      eventsForView(db, { type: "list", id: "list_work" }, "2026-12-15").map((t) => t.id),
+    ).toEqual([pastEvOld.id, workEv.id]);
+    expect(
+      eventsForView(db, { type: "smart", id: "important" }, "2026-12-15").map((t) => t.id),
+    ).toEqual([workEv.id]);
+    expect(
+      eventsForView(db, { type: "smart", id: "planned" }, "2026-12-15").map((t) => t.id),
+    ).toEqual([defaultEv.id, workEv.id]);
+    expect(
+      eventsForView(db, { type: "smart", id: "completed" }, "2026-12-15").map((t) => t.id),
+    ).toEqual([pastEvRecent.id, pastEvOld.id]);
+    expect(
+      eventsForView(db, { type: "smart", id: "all" }, "2026-12-15").map((t) => t.id),
+    ).toEqual([pastEvOld.id, pastEvRecent.id, defaultEv.id, workEv.id]);
+    expect(eventsForView(db, { type: "smart", id: "myday" }, "2026-12-15")).toEqual([]);
   });
 
   it("never hides calendar events when includeCompleted is false even with stale completed flag", () => {

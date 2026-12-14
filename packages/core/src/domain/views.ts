@@ -253,17 +253,26 @@ export function searchTasks(tasks: Task[], query: string): Task[] {
 
 /**
  * 判断视图是否支持「待办 | 日程」并排切换：
- * - 自定义清单与默认「任务」清单、`smart:important`、`smart:all` 支持；
+ * - 自定义清单与默认「任务」清单、`smart:important`、`smart:planned`、`smart:all`、`smart:completed` 均支持；
  * - 「我的一天 / 明天」已内置对称「今日日程 / 今日任务」分组与今天/明天切换；
- * - 「计划内」「已完成」「日历」各有独立语义，不叠加切换。
+ * - 「日历」本身是时间看板，底部快捷添加已提供「待办 | 日程」切换。
  */
 export function viewSupportsKindSwitch(view: View): boolean {
   if (view.type === "list") return true;
-  return view.id === "important" || view.id === "all";
+  return (
+    view.id === "important" ||
+    view.id === "planned" ||
+    view.id === "all" ||
+    view.id === "completed"
+  );
 }
 
-/** 返回指定视图下可见的日程（`kind === "event"`），按开始日期升序排列 */
-export function eventsForView(db: DB, view: View): Task[] {
+/** 返回指定视图下可见的日程（`kind === "event"`）；「计划内」返回未结束日程，「已完成」返回已过去日程（按结束日降序） */
+export function eventsForView(
+  db: DB,
+  view: View,
+  today = todayISO(),
+): Task[] {
   if (!viewSupportsKindSwitch(view)) return [];
   const allEvents = activeTasks(db).filter(isEventTask);
   let filtered: Task[];
@@ -271,6 +280,28 @@ export function eventsForView(db: DB, view: View): Task[] {
     filtered = allEvents.filter((t) => t.listId === view.id);
   } else if (view.id === "important") {
     filtered = allEvents.filter((t) => t.importance === "high");
+  } else if (view.id === "planned") {
+    filtered = allEvents.filter((t) => {
+      const endDate = t.dueDate ?? t.startDate;
+      return Boolean(endDate && endDate >= today);
+    });
+  } else if (view.id === "completed") {
+    filtered = allEvents.filter((t) => {
+      const endDate = t.dueDate ?? t.startDate;
+      return Boolean(endDate && endDate < today);
+    });
+    return filtered.sort((a, b) => {
+      const endA = a.dueDate ?? a.startDate ?? "";
+      const endB = b.dueDate ?? b.startDate ?? "";
+      if (endA !== endB) return endB.localeCompare(endA);
+      const startA = a.startDate ?? "";
+      const startB = b.startDate ?? "";
+      if (startA !== startB) return startB.localeCompare(startA);
+      const timeA = isTaskAllDay(a) ? "99:99" : (a.startTime ?? a.dueTime ?? "99:99");
+      const timeB = isTaskAllDay(b) ? "99:99" : (b.startTime ?? b.dueTime ?? "99:99");
+      if (timeA !== timeB) return timeA < timeB ? -1 : 1;
+      return a.order - b.order;
+    });
   } else {
     filtered = allEvents;
   }

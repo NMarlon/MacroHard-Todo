@@ -388,14 +388,14 @@ export function MainPane({
     }
   };
 
+  const today = todayISO();
   const viewEvents = useMemo(
     () =>
       supportsKindSwitch
-        ? searchTasks(eventsForView(db, view), query)
+        ? searchTasks(eventsForView(db, view, today), query)
         : [],
-    [db, view, supportsKindSwitch, query],
+    [db, view, supportsKindSwitch, today, query],
   );
-  const today = todayISO();
   const eventAgenda = useMemo(
     () =>
       isEventTab ? buildCalendarAgendaSections(viewEvents, today) : null,
@@ -894,59 +894,80 @@ export function MainPane({
                 <div className="empty-state">
                   <div className="empty-inner">
                     <div className="empty-art" aria-hidden>
-                      <EmptyIllustration view={{ type: "smart", id: "calendar" }} />
+                      <EmptyIllustration
+                        view={{
+                          type: "smart",
+                          id: isCompleted ? "completed" : "calendar",
+                        }}
+                      />
                     </div>
-                    <div className="big">{t("calendar.noUpcomingEvents")}</div>
-                    <div>{t("task.addEventPlaceholder")}</div>
+                    <div className="big">
+                      {t(
+                        isCompleted
+                          ? "empty.completedEventsTitle"
+                          : "calendar.noUpcomingEvents",
+                      )}
+                    </div>
+                    <div>
+                      {t(
+                        isCompleted
+                          ? "empty.completedEventsHint"
+                          : "task.addEventPlaceholder",
+                      )}
+                    </div>
                   </div>
                 </div>
               ) : (
                 <>
-                  {eventAgenda.upcoming.map((section) => {
-                    const dateObj = isoToDate(section.date);
-                    const todayYear = isoToDate(today).getFullYear();
-                    const baseDate = formatShortMonthDayWeekday(
-                      dateObj.getTime(),
-                      locale,
-                    );
-                    const dateLabel =
-                      dateObj.getFullYear() !== todayYear
-                        ? locale === "zh-CN"
-                          ? `${dateObj.getFullYear()}年${baseDate}`
-                          : `${baseDate}, ${dateObj.getFullYear()}`
-                        : baseDate;
-                    const prefix = section.isToday
-                      ? `${t("calendar.today")} · `
-                      : section.isTomorrow
-                        ? `${t("date.tomorrow")} · `
-                        : "";
-                    const lunar =
-                      locale === "zh-CN" ? getChineseDaySubLabel(section.date) : null;
-                    const sectionTitle = `${prefix}${dateLabel}${
-                      lunar ? ` · ${lunar.text}` : ""
-                    }`;
-                    const secKey = `ev:${section.date}`;
-                    const isCollapsed = collapsed.includes(secKey);
-                    return (
-                      <div key={section.date} className="section-block">
-                        <SectionHeader
-                          title={sectionTitle}
-                          count={section.tasks.length}
-                          collapsed={isCollapsed}
-                          onToggle={() => toggleSection(viewKey(view), secKey)}
-                        />
-                        {!isCollapsed
-                          ? section.tasks.map((task) => (
-                              <TaskRow
-                                key={task.id}
-                                {...rowProps(task, view.type === "smart")}
-                              />
-                            ))
-                          : null}
-                      </div>
-                    );
-                  })}
-                  {eventAgenda.pastCount > 0 ? (
+                  {(isCompleted ? eventAgenda.past : eventAgenda.upcoming).map(
+                    (section) => {
+                      const dateObj = isoToDate(section.date);
+                      const todayYear = isoToDate(today).getFullYear();
+                      const baseDate = formatShortMonthDayWeekday(
+                        dateObj.getTime(),
+                        locale,
+                      );
+                      const dateLabel =
+                        dateObj.getFullYear() !== todayYear
+                          ? locale === "zh-CN"
+                            ? `${dateObj.getFullYear()}年${baseDate}`
+                            : `${baseDate}, ${dateObj.getFullYear()}`
+                          : baseDate;
+                      const prefix = section.isToday
+                        ? `${t("calendar.today")} · `
+                        : section.isTomorrow
+                          ? `${t("date.tomorrow")} · `
+                          : "";
+                      const lunar =
+                        locale === "zh-CN"
+                          ? getChineseDaySubLabel(section.date)
+                          : null;
+                      const sectionTitle = `${prefix}${dateLabel}${
+                        lunar ? ` · ${lunar.text}` : ""
+                      }`;
+                      const secKey = `ev:${section.date}`;
+                      const isCollapsed = collapsed.includes(secKey);
+                      return (
+                        <div key={section.date} className="section-block">
+                          <SectionHeader
+                            title={sectionTitle}
+                            count={section.tasks.length}
+                            collapsed={isCollapsed}
+                            onToggle={() => toggleSection(viewKey(view), secKey)}
+                          />
+                          {!isCollapsed
+                            ? section.tasks.map((task) => (
+                                <TaskRow
+                                  key={task.id}
+                                  {...rowProps(task, view.type === "smart")}
+                                />
+                              ))
+                            : null}
+                        </div>
+                      );
+                    },
+                  )}
+                  {!isCompleted && eventAgenda.pastCount > 0 ? (
                     <div className="section-block">
                       <SectionHeader
                         title={t("calendar.pastSection")}
