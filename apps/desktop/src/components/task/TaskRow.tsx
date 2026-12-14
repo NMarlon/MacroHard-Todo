@@ -23,6 +23,7 @@ import { useI18n } from "../../hooks/useI18n";
 import {
   AttachIcon,
   BellIcon,
+  CalendarCheckIcon,
   CalendarIcon,
   CheckIcon,
   CheckSmallIcon,
@@ -69,6 +70,8 @@ export function TaskRow({
   const tomorrow = tomorrowISO(today);
   const { done, total } = stepProgress(task);
   const isEvent = isEventTask(task);
+  const eventEnd = task.dueDate ?? task.startDate;
+  const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
   const dueToday =
     !isEvent && !task.completed && !overdue && isTaskActiveOnDate(task, today);
@@ -240,7 +243,11 @@ export function TaskRow({
       </div>
       {isEvent ? (
         <span className="task-event-icon" aria-hidden>
-          <CalendarIcon strokeWidth={1.6} />
+          {isPastEvent ? (
+            <CalendarCheckIcon strokeWidth={1.6} />
+          ) : (
+            <CalendarIcon strokeWidth={1.6} />
+          )}
         </span>
       ) : (
         <button

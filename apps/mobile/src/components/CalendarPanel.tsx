@@ -14,6 +14,7 @@ import {
 import {
   Bell,
   Calendar as CalendarIcon,
+  CalendarCheck,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -1188,6 +1189,8 @@ function AgendaCard({
   const palette = usePalette();
   const { locale, t } = useI18n();
   const isEvent = isEventTask(task);
+  const eventEnd = task.dueDate ?? task.startDate;
+  const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
   const recurringOverdue = !isEvent && isRecurringOverdueOnDate(task, today);
   const { titleColor, subColor, bgColor, borderColor, leftBarColor } =
     resolveAgendaColors(task, today, palette);
@@ -1232,7 +1235,11 @@ function AgendaCard({
       ) : null}
       {isEvent ? (
         <View style={styles.agendaLead}>
-          <CalendarIcon size={16} color={leftBarColor ?? palette.accent} />
+          {isPastEvent ? (
+            <CalendarCheck size={16} color={leftBarColor ?? palette.accent} />
+          ) : (
+            <CalendarIcon size={16} color={leftBarColor ?? palette.accent} />
+          )}
         </View>
       ) : (
         <Pressable

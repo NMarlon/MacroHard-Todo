@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Bell,
   Calendar,
+  CalendarCheck,
   Camera,
   Check,
   ChevronDown,
@@ -206,6 +207,8 @@ export default function TaskDetailScreen() {
   );
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
   const isEvent = isEventTask(task);
+  const eventEnd = task.dueDate ?? task.startDate;
+  const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
   const allDay = isTaskAllDay(task);
   const scheduleSummary = formatTaskScheduleLabel(task, locale, today);
   const spanProgress =
@@ -507,7 +510,11 @@ export default function TaskDetailScreen() {
         <View style={styles.titleRow}>
           {isEvent ? (
             <View style={styles.eventIcon}>
-              <Calendar size={20} color={palette.textMuted} />
+              {isPastEvent ? (
+                <CalendarCheck size={20} color={palette.textMuted} />
+              ) : (
+                <Calendar size={20} color={palette.textMuted} />
+              )}
             </View>
           ) : (
             <Pressable

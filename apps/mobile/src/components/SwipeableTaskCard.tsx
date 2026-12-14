@@ -8,6 +8,7 @@ import ReanimatedSwipeable, {
 import {
   Bell,
   Calendar,
+  CalendarCheck,
   Check,
   FileText,
   Hourglass,
@@ -118,6 +119,8 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   );
   const overdue = !task.completed && pastDue;
   const isEvent = isEventTask(task);
+  const eventEnd = task.dueDate ?? task.startDate;
+  const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
   const isDueToday = !task.completed && !isEvent && task.dueDate === today;
   const recurringOverdue = overdue && Boolean(task.recurrence);
   const manuallyInMyDay = task.myDay === today;
@@ -419,7 +422,11 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
         >
           {isEvent ? (
             <View style={styles.eventIcon}>
-              <Calendar size={20} color={palette.textMuted} />
+              {isPastEvent ? (
+                <CalendarCheck size={20} color={palette.textMuted} />
+              ) : (
+                <Calendar size={20} color={palette.textMuted} />
+              )}
             </View>
           ) : (
             <Pressable

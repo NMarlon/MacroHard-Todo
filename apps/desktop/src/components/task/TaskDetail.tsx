@@ -370,6 +370,8 @@ export function TaskDetail() {
   const allDay = isTaskAllDay(task);
   const scheduleOverdue = !task.completed && isTaskOverdueOnDate(task, today);
   const isEvent = isEventTask(task);
+  const eventEnd = task.dueDate ?? task.startDate;
+  const isPastEvent = isEvent && Boolean(eventEnd && eventEnd < today);
   const spanProgress =
     isEvent || !task.completed
       ? formatSpanProgressLabel(task, today, locale)
@@ -504,7 +506,7 @@ export function TaskDetail() {
           <div className="detail-title-row">
             {isEvent ? (
               <span className="detail-event-icon" aria-hidden>
-                <CalendarIcon />
+                {isPastEvent ? <CalendarCheckIcon /> : <CalendarIcon />}
               </span>
             ) : (
               <button
