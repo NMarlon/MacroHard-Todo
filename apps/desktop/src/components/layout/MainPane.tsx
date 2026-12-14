@@ -396,6 +396,13 @@ export function MainPane({
         : [],
     [db, view, supportsKindSwitch, today, query],
   );
+  const eventTabCount = useMemo(() => {
+    if (isCompleted) return viewEvents.length;
+    return viewEvents.filter((t) => {
+      const endDate = t.dueDate ?? t.startDate;
+      return Boolean(endDate && endDate >= today);
+    }).length;
+  }, [isCompleted, viewEvents, today]);
   const eventAgenda = useMemo(
     () =>
       isEventTab ? buildCalendarAgendaSections(viewEvents, today) : null,
@@ -645,8 +652,8 @@ export function MainPane({
             onClick={() => setKindTab("event")}
           >
             <span>{t("task.kind.event")}</span>
-            {viewEvents.length > 0 ? (
-              <span className="kind-tab-count">{viewEvents.length}</span>
+            {eventTabCount > 0 ? (
+              <span className="kind-tab-count">{eventTabCount}</span>
             ) : null}
           </button>
         </div>

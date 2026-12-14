@@ -386,6 +386,15 @@ export default function TaskListScreen() {
     () => (supportsKindSwitch ? eventsForView(db, view, today) : []),
     [db, view, supportsKindSwitch, today],
   );
+  const eventTabCount = useMemo(() => {
+    if (view.type === "smart" && view.id === "completed") {
+      return viewEvents.length;
+    }
+    return viewEvents.filter((t) => {
+      const endDate = t.dueDate ?? t.startDate;
+      return Boolean(endDate && endDate >= today);
+    }).length;
+  }, [view, viewEvents, today]);
   const eventAgenda = useMemo(
     () => (isEventTab ? buildCalendarAgendaSections(viewEvents, today) : null),
     [isEventTab, viewEvents, today],
@@ -1184,8 +1193,8 @@ export default function TaskListScreen() {
                     { color: isEventTab ? palette.text : headerFg },
                   ]}
                 >
-                  {viewEvents.length > 0
-                    ? `${t("task.kind.event")} ${viewEvents.length}`
+                  {eventTabCount > 0
+                    ? `${t("task.kind.event")} ${eventTabCount}`
                     : t("task.kind.event")}
                 </Text>
               </Pressable>

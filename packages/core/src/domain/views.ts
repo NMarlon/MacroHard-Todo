@@ -618,6 +618,18 @@ export function widgetTaskSections(
   return sections;
 }
 
+function isUpcomingEvent(task: Task, today: string): boolean {
+  if (!isEventTask(task)) return false;
+  const endDate = task.dueDate ?? task.startDate;
+  return Boolean(endDate && endDate >= today);
+}
+
+function isPastEvent(task: Task, today: string): boolean {
+  if (!isEventTask(task)) return false;
+  const endDate = task.dueDate ?? task.startDate;
+  return Boolean(endDate && endDate < today);
+}
+
 export function smartCounts(db: DB): Record<SmartViewId, number> {
   const all = activeTasks(db);
   const today = todayISO();
@@ -631,27 +643,32 @@ export function smartCounts(db: DB): Record<SmartViewId, number> {
       (t) => !t.completed && isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
     ).length,
     important: all.filter(
-      (t) => !isEventTask(t) && !t.completed && t.importance === "high",
+      (t) =>
+        t.importance === "high" &&
+        (isEventTask(t) ? isUpcomingEvent(t, today) : !t.completed),
     ).length,
     planned: all.filter(
       (t) =>
-        !isEventTask(t) &&
-        !t.completed &&
-        (t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0),
+        isUpcomingEvent(t, today) ||
+        (!isEventTask(t) &&
+          !t.completed &&
+          Boolean(t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0)),
     ).length,
-    calendar: all.filter(
-      (t) =>
-        isEventTask(t) && (t.dueDate ?? t.startDate ?? "") >= today,
+    calendar: all.filter((t) => isUpcomingEvent(t, today)).length,
+    all: all.filter(
+      (t) => isUpcomingEvent(t, today) || (!isEventTask(t) && !t.completed),
     ).length,
-    all: all.filter((t) => !isEventTask(t) && !t.completed).length,
-    completed: all.filter((t) => !isEventTask(t) && t.completed).length,
+    completed: all.filter(
+      (t) => isPastEvent(t, today) || (!isEventTask(t) && t.completed),
+    ).length,
   };
 }
 
 export function listCounts(db: DB): Record<string, number> {
   const counts: Record<string, number> = {};
+  const today = todayISO();
   for (const t of activeTasks(db)) {
-    if (!isEventTask(t) && !t.completed) {
+    if (isUpcomingEvent(t, today) || (!isEventTask(t) && !t.completed)) {
       counts[t.listId] = (counts[t.listId] ?? 0) + 1;
     }
   }
