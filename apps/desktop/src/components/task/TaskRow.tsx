@@ -23,7 +23,7 @@ import {
   BellIcon,
   CalendarIcon,
   CheckIcon,
-  ClockIcon,
+  HourglassIcon,
   NoteIcon,
   RepeatIcon,
   StarFilledIcon,
@@ -147,7 +147,7 @@ export function TaskRow({
       key: "spanProgress",
       node: (
         <span className="meta">
-          <ClockIcon strokeWidth={1.6} />
+          <HourglassIcon strokeWidth={1.6} />
           <span>{spanProgress}</span>
         </span>
       ),

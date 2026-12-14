@@ -66,8 +66,8 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  ClockIcon,
   FilterIcon,
+  HourglassIcon,
   NoteIcon,
   RepeatIcon,
   StarFilledIcon,
@@ -1539,7 +1539,7 @@ function DesktopAgendaSection({
                   ) : null}
                   {spanProgress ? (
                     <span className="cal-agenda-progress-meta">
-                      <ClockIcon size={12} className="cal-agenda-meta-icon" />
+                      <HourglassIcon size={12} className="cal-agenda-meta-icon" />
                       <span>{spanProgress}</span>
                     </span>
                   ) : null}

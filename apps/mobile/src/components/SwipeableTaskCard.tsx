@@ -9,8 +9,8 @@ import {
   Bell,
   Calendar,
   Check,
-  Clock,
   FileText,
+  Hourglass,
   FolderInput,
   Paperclip,
   Repeat,
@@ -295,7 +295,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
       key: "spanProgress",
       node: (
         <View style={styles.metaChip}>
-          <Clock size={12} color={palette.textSecondary} />
+          <Hourglass size={12} color={palette.textSecondary} />
           <Text style={[styles.metaText, { color: palette.textSecondary }]}>
             {spanProgress}
           </Text>

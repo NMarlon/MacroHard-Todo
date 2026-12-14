@@ -21,6 +21,7 @@ export {
   CalendarArrowUp as CalendarArrowUpIcon,
   ListStart as MoveToListIcon,
   Clock as ClockIcon,
+  Hourglass as HourglassIcon,
   ArrowRight as ArrowRightIcon,
   ChevronsRight as ChevronsRightIcon,
   Sparkles as SparklesIcon,
