@@ -31,6 +31,7 @@ import {
   primaryReminderAt,
   resolveTaskReminderTimestamps,
   selectPendingReminders,
+  shiftEventStartDate,
   switchScheduleMode,
   toRRule,
   toggleScheduleAllDay,
@@ -667,5 +668,38 @@ describe("recurring overdue marker", () => {
         "10:00",
       ),
     ).toBe(true);
+  });
+
+  it("shifts event startDate while preserving multi-day span duration", () => {
+    expect(
+      shiftEventStartDate(
+        { startDate: "2026-12-11", dueDate: "2026-12-14", isAllDay: true },
+        "2026-12-15",
+      ),
+    ).toEqual({
+      startDate: "2026-12-15",
+      dueDate: "2026-12-18",
+    });
+
+    expect(
+      shiftEventStartDate(
+        {
+          startDate: "2026-12-09",
+          startTime: "19:00",
+          dueDate: "2026-12-09",
+          dueTime: "20:15",
+          isAllDay: false,
+        },
+        "2026-12-14",
+      ),
+    ).toEqual({
+      startDate: "2026-12-14",
+      dueDate: "2026-12-14",
+    });
+
+    expect(shiftEventStartDate({}, "2026-12-14")).toEqual({
+      startDate: "2026-12-14",
+      dueDate: "2026-12-14",
+    });
   });
 });

@@ -1743,15 +1743,22 @@ export function TaskDetail() {
           className="icon-btn detail-delete-btn"
           onClick={() =>
             confirmDelete({
-              title: t("task.deleteConfirmTitle"),
-              message: t("task.deleteConfirmMessage", { title: task.title }),
+              title: t(
+                isEvent ? "event.deleteConfirmTitle" : "task.deleteConfirmTitle",
+              ),
+              message: t(
+                isEvent
+                  ? "event.deleteConfirmMessage"
+                  : "task.deleteConfirmMessage",
+                { title: task.title },
+              ),
               confirmLabel: t("common.delete"),
               danger: true,
               onConfirm: () => deleteTask(task.id),
             })
           }
-          title={t("task.delete")}
-          aria-label={t("task.delete")}
+          title={t(isEvent ? "event.delete" : "task.delete")}
+          aria-label={t(isEvent ? "event.delete" : "task.delete")}
         >
           <TrashIcon size={16} strokeWidth={1.5} />
         </button>

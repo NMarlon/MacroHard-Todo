@@ -221,13 +221,13 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
           { backgroundColor: palette.swipeDelete },
         ]}
         onPress={handleSwipeDelete}
-        accessibilityLabel={t("task.delete")}
+        accessibilityLabel={t(isEvent ? "event.delete" : "task.delete")}
       >
         <Trash2 size={20} color="#ffffff" />
         <Text style={styles.actionLabel}>{t("common.delete")}</Text>
       </RectButton>
     ),
-    [palette.swipeDelete, handleSwipeDelete, t],
+    [isEvent, palette.swipeDelete, handleSwipeDelete, t],
   );
 
   const metaItems: { key: string; node: ReactNode }[] = [];

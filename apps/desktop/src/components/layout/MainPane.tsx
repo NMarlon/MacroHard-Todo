@@ -37,6 +37,7 @@ import {
   isEventTask,
   isoToDate,
   presetTone,
+  shiftEventStartDate,
   THEME_COLORS,
   todayISO,
   tomorrowISO,
@@ -886,14 +887,23 @@ export function MainPane({
         8,
         Math.min(datePickerTarget.y, window.innerHeight - 360),
       );
+      const targetIsEvent = isEventTask(target);
       return createPortal(
         <div className="date-picker-portal" style={{ left, top }}>
           <DateTimePicker
-            initialDate={target.dueDate}
+            initialDate={
+              targetIsEvent
+                ? (target.startDate ?? target.dueDate)
+                : target.dueDate
+            }
             withTime={false}
             onCancel={() => setDatePickerTarget(null)}
             onSave={(date) => {
-              updateTask(target.id, { dueDate: date, dueTime: undefined });
+              if (targetIsEvent) {
+                updateTask(target.id, shiftEventStartDate(target, date));
+              } else {
+                updateTask(target.id, { dueDate: date, dueTime: undefined });
+              }
               setDatePickerTarget(null);
             }}
           />

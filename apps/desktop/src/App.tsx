@@ -21,6 +21,7 @@ import {
   displayListName,
   dueLabel,
   formatLogError,
+  isEventTask,
   isVersionSkipped,
   matchDesktopWidgetSizePreset,
   normalizeDesktopWidgetSettings,
@@ -298,9 +299,17 @@ export default function App() {
         st.toggleComplete(task.id);
       } else if (e.key === "Delete") {
         e.preventDefault();
+        const taskIsEvent = isEventTask(task);
         st.confirmDelete({
-          title: coreT("task.deleteConfirmTitle"),
-          message: coreT("task.deleteConfirmMessage", { title: task.title }),
+          title: coreT(
+            taskIsEvent ? "event.deleteConfirmTitle" : "task.deleteConfirmTitle",
+          ),
+          message: coreT(
+            taskIsEvent
+              ? "event.deleteConfirmMessage"
+              : "task.deleteConfirmMessage",
+            { title: task.title },
+          ),
           confirmLabel: coreT("common.delete"),
           danger: true,
           onConfirm: () => st.deleteTask(task.id),

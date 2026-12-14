@@ -872,6 +872,28 @@ export function taskToScheduleFields(task: Task): TaskScheduleFields {
   };
 }
 
+/** 将日程整体平移到新的开始日期，保持原有跨天长度与起止时间不变 */
+export function shiftEventStartDate(
+  task: Pick<Task, "startDate" | "dueDate" | "startTime" | "dueTime" | "isAllDay">,
+  targetStartDate: string,
+): { startDate: string; dueDate: string } {
+  const start = isValidISODate(task.startDate)
+    ? task.startDate
+    : isValidISODate(task.dueDate)
+      ? task.dueDate
+      : targetStartDate;
+  const end =
+    isValidISODate(task.dueDate) && task.dueDate >= start
+      ? task.dueDate
+      : start;
+  const spanDays = Math.max(0, daysBetweenISO(start, end));
+  return {
+    startDate: targetStartDate,
+    dueDate:
+      spanDays > 0 ? addDaysISO(targetStartDate, spanDays) : targetStartDate,
+  };
+}
+
 /** 计算给定日期所在本地日期的 ISO（用于将 completedAt 转成按完成日期重复的基准日） */
 export function timestampToLocalISO(ts: number): string {
   return dateToISO(new Date(ts));

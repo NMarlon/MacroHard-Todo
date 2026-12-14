@@ -55,8 +55,30 @@ export function TaskActionSheet({
 
   const items: ActionSheetItem[] = task
     ? [
-        ...(!isEvent
+        ...(isEvent
           ? [
+              {
+                key: "event-today",
+                label: t("event.moveTodayAction"),
+                sublabel: today,
+                icon: <Calendar size={19} color={palette.textSecondary} />,
+                onPress: () => onSetDueDate(task, today),
+              },
+              {
+                key: "event-tomorrow",
+                label: t("event.moveTomorrowAction"),
+                sublabel: tomorrow,
+                icon: <Calendar size={19} color={palette.textSecondary} />,
+                onPress: () => onSetDueDate(task, tomorrow),
+              },
+              {
+                key: "event-pick",
+                label: t("date.pickDate"),
+                icon: <Calendar size={19} color={palette.textSecondary} />,
+                onPress: () => onPickDueDate(task),
+              },
+            ]
+          : [
               {
                 key: "myday",
                 label:
@@ -143,8 +165,7 @@ export function TaskActionSheet({
                     },
                   ]
                 : []),
-            ]
-          : []),
+            ]),
         {
           key: "star",
           label:
@@ -165,12 +186,12 @@ export function TaskActionSheet({
             />
           ),
           accent: task.importance === "high",
-          dividerBefore: !isEvent,
+          dividerBefore: true,
           onPress: () => onToggleStar(task),
         },
         {
           key: "move",
-          label: t("task.moveToEllipsis"),
+          label: t(isEvent ? "event.moveToEllipsis" : "task.moveToEllipsis"),
           icon: <FolderInput size={19} color={palette.textSecondary} />,
           dividerBefore: isEvent,
           onPress: () => onMoveToList(task),
@@ -183,7 +204,7 @@ export function TaskActionSheet({
         },
         {
           key: "delete",
-          label: t("task.delete"),
+          label: t(isEvent ? "event.delete" : "task.delete"),
           icon: <Trash2 size={19} color={palette.danger} />,
           danger: true,
           dividerBefore: true,

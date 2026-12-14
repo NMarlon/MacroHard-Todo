@@ -248,8 +248,10 @@ export default function TaskDetailScreen() {
       return;
     }
     Alert.alert(
-      t("task.deleteConfirmTitle"),
-      t("task.deleteConfirmMessage", { title: task.title }),
+      t(isEvent ? "event.deleteConfirmTitle" : "task.deleteConfirmTitle"),
+      t(isEvent ? "event.deleteConfirmMessage" : "task.deleteConfirmMessage", {
+        title: task.title,
+      }),
       [
         { text: t("common.cancel"), style: "cancel" },
         { text: t("common.delete"), style: "destructive", onPress: perform },
@@ -1054,7 +1056,7 @@ export default function TaskDetailScreen() {
         <Pressable
           onPress={handleDelete}
           hitSlop={10}
-          accessibilityLabel={t("task.delete")}
+          accessibilityLabel={t(isEvent ? "event.delete" : "task.delete")}
         >
           <Trash2 size={20} color={palette.textSecondary} />
         </Pressable>

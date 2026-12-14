@@ -56,6 +56,7 @@ import {
   presetTone,
   resolveThemeBackgroundWith,
   sectionsForView,
+  shiftEventStartDate,
   smartTheme,
   smartThemeKey,
   sortTasks,
@@ -572,9 +573,15 @@ export default function TaskListScreen() {
         deleteTask(task.id);
         return;
       }
+      const targetIsEvent = isEventTask(task);
       Alert.alert(
-        t("task.deleteConfirmTitle"),
-        t("task.deleteConfirmMessage", { title: task.title }),
+        t(targetIsEvent ? "event.deleteConfirmTitle" : "task.deleteConfirmTitle"),
+        t(
+          targetIsEvent
+            ? "event.deleteConfirmMessage"
+            : "task.deleteConfirmMessage",
+          { title: task.title },
+        ),
         [
           { text: t("common.cancel"), style: "cancel" },
           {
@@ -1449,7 +1456,14 @@ export default function TaskListScreen() {
         onToggleTomorrow={handleToggleTomorrow}
         onToggleStar={(target) => toggleImportance(target.id)}
         onToggleComplete={(target) => toggleComplete(target.id)}
-        onSetDueDate={(target, dueDate) => updateTask(target.id, { dueDate })}
+        onSetDueDate={(target, dueDate) =>
+          updateTask(
+            target.id,
+            isEventTask(target)
+              ? shiftEventStartDate(target, dueDate)
+              : { dueDate },
+          )
+        }
         onPickDueDate={(target) => setDueEditTask(target)}
         onClearDueDate={(target) =>
           updateTask(target.id, { dueDate: undefined, dueTime: undefined })
@@ -1460,12 +1474,29 @@ export default function TaskListScreen() {
       />
       <DatePickerSheet
         visible={Boolean(dueEditTask)}
-        value={dueEditTask?.dueDate}
-        timeValue={dueEditTask?.dueTime}
+        value={
+          dueEditTask
+            ? isEventTask(dueEditTask)
+              ? (dueEditTask.startDate ?? dueEditTask.dueDate)
+              : dueEditTask.dueDate
+            : undefined
+        }
+        timeValue={
+          dueEditTask && !isEventTask(dueEditTask)
+            ? dueEditTask.dueTime
+            : undefined
+        }
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setDueEditTask(null)}
         onConfirm={(dueDate, dueTime) => {
-          if (dueEditTask) updateTask(dueEditTask.id, { dueDate, dueTime });
+          if (!dueEditTask) return;
+          if (isEventTask(dueEditTask)) {
+            if (dueDate) {
+              updateTask(dueEditTask.id, shiftEventStartDate(dueEditTask, dueDate));
+            }
+          } else {
+            updateTask(dueEditTask.id, { dueDate, dueTime });
+          }
         }}
       />
       {isMyDay || isTomorrow ? (

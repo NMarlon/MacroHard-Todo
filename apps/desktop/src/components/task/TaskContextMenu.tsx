@@ -6,6 +6,7 @@ import {
   activeLists,
   displayListName,
   isEventTask,
+  shiftEventStartDate,
   type Task,
   type TaskList,
 } from "@macrohard-todo/core";
@@ -90,10 +91,15 @@ export function TaskContextMenu({
     setSubmenuTop(clampedTop - flyRect.top);
   }, [moveOpen, orderedLists.length]);
 
+  const isEvent = isEventTask(task);
+
   const requestDelete = () => {
     confirmDelete({
-      title: t("task.deleteConfirmTitle"),
-      message: t("task.deleteConfirmMessage", { title: task.title }),
+      title: t(isEvent ? "event.deleteConfirmTitle" : "task.deleteConfirmTitle"),
+      message: t(
+        isEvent ? "event.deleteConfirmMessage" : "task.deleteConfirmMessage",
+        { title: task.title },
+      ),
       confirmLabel: t("common.delete"),
       danger: true,
       onConfirm: () => deleteTask(task.id),
@@ -126,9 +132,8 @@ export function TaskContextMenu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose, task.id, task.title]);
 
-  const isEvent = isEventTask(task);
   const menuWidth = 264;
-  const estHeight = isEvent ? 168 : task.dueDate ? 468 : 430;
+  const estHeight = isEvent ? 290 : task.dueDate ? 468 : 430;
   const left = Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8));
   const top = Math.max(8, Math.min(y, window.innerHeight - estHeight - 8));
   const flipLeft = left + menuWidth + 216 > window.innerWidth;
@@ -144,14 +149,51 @@ export function TaskContextMenu({
       ref={menuRef}
       className="menu task-context-menu"
       role="menu"
-      aria-label={t("task.menuAria")}
+      aria-label={t(isEvent ? "event.menuAria" : "task.menuAria")}
       style={{ position: "fixed", left, top }}
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
       }}
     >
-      {!isEvent ? (
+      {isEvent ? (
+        <>
+          <button
+            role="menuitem"
+            onClick={() => {
+              updateTask(task.id, shiftEventStartDate(task, today));
+              onClose();
+            }}
+          >
+            <CalendarTodayIcon size={18} strokeWidth={1.4} />
+            <span>{t("event.moveTodayAction")}</span>
+          </button>
+
+          <button
+            role="menuitem"
+            onClick={() => {
+              updateTask(task.id, shiftEventStartDate(task, tomorrow));
+              onClose();
+            }}
+          >
+            <CalendarArrowUpIcon size={18} strokeWidth={1.4} />
+            <span>{t("event.moveTomorrowAction")}</span>
+          </button>
+
+          <button
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              onPickDate(task, left, top);
+            }}
+          >
+            <CalendarDaysIcon size={18} strokeWidth={1.4} />
+            <span>{t("date.pickDate")}</span>
+          </button>
+
+          <div className="sep" />
+        </>
+      ) : (
         <>
           <button
             role="menuitem"
@@ -243,7 +285,7 @@ export function TaskContextMenu({
 
           <div className="sep" />
         </>
-      ) : null}
+      )}
 
       <button
         role="menuitem"
@@ -274,7 +316,7 @@ export function TaskContextMenu({
           onClick={() => setMoveOpen((open) => !open)}
         >
           <MoveToListIcon size={18} strokeWidth={1.4} />
-          <span>{t("task.moveToEllipsis")}</span>
+          <span>{t(isEvent ? "event.moveToEllipsis" : "task.moveToEllipsis")}</span>
           <span className="menu-caret">
             <ChevronRightIcon size={15} strokeWidth={1.4} />
           </span>
@@ -340,7 +382,7 @@ export function TaskContextMenu({
         }}
       >
         <TrashIcon size={18} strokeWidth={1.4} />
-        <span>{t("task.delete")}</span>
+        <span>{t(isEvent ? "event.delete" : "task.delete")}</span>
         <span className="menu-hint">Delete</span>
       </button>
     </div>,
