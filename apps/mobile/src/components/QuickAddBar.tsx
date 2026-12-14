@@ -249,7 +249,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
           : view.type === "smart" && view.id === "tomorrow"
             ? tomorrowISO()
             : quickMyDay,
-        importance: isEvent ? "normal" : quickImportant ? "high" : "normal",
+        importance: quickImportant ? "high" : "normal",
         // 日程：开始日期必填，结束由 normalizeTaskSchedule 按时间补全；
         // 待办：只写截止日期（可选时间）
         startDate: isEvent ? eventDate : undefined,
@@ -519,7 +519,9 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
             >
               <Plus size={22} color={headerFg} />
               <Text style={[styles.addBarPlaceholder, { color: headerFg }]}>
-                {t("task.addPlaceholder")}
+                {quickKind === "event"
+                  ? t("task.addEventPlaceholder")
+                  : t("task.addPlaceholder")}
               </Text>
             </Pressable>
           </View>

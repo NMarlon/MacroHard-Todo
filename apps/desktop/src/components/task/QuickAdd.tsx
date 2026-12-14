@@ -48,7 +48,7 @@ export function QuickAdd({
       title: value,
       kind,
       myDay: isEvent ? false : myDay,
-      importance: isEvent ? "normal" : important ? "high" : "normal",
+      importance: important ? "high" : "normal",
       startDate: isEvent ? (date ?? todayISO()) : undefined,
       dueDate: isEvent ? undefined : date,
     });

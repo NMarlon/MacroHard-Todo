@@ -26,19 +26,25 @@ import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import {
   activeLists,
+  buildCalendarAgendaSections,
   DEFAULT_LIST_ID,
   displayListName,
   dueDateLabel,
+  eventsForView,
   formatDateHeader,
+  formatShortMonthDayWeekday,
+  getChineseDaySubLabel,
   isEventTask,
   isoToDate,
   presetTone,
   THEME_COLORS,
   todayISO,
   tomorrowISO,
+  viewSupportsKindSwitch,
   type ListTheme,
   type MessageKey,
   type Task,
+  type TaskKind,
 } from "@macrohard-todo/core";
 import {
   completedTasksForView,
@@ -127,6 +133,8 @@ export function MainPane({
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [calendarDate, setCalendarDate] = useState(() => todayISO());
+  const [kindTab, setKindTab] = useState<TaskKind>("todo");
+  const [showPastEvents, setShowPastEvents] = useState(false);
   const [taskMenu, setTaskMenu] = useState<{
     taskId: string;
     x: number;
@@ -167,8 +175,24 @@ export function MainPane({
   const isMyDay = view.type === "smart" && view.id === "myday";
   const isTomorrow = view.type === "smart" && view.id === "tomorrow";
   const isCalendar = view.type === "smart" && view.id === "calendar";
+  const supportsKindSwitch = viewSupportsKindSwitch(view);
+  const isEventTab = supportsKindSwitch && kindTab === "event";
   const SmartTitleIcon =
     view.type === "smart" ? SMART_TITLE_ICONS[view.id] : null;
+
+  const viewEvents = useMemo(
+    () =>
+      supportsKindSwitch
+        ? searchTasks(eventsForView(db, view), query)
+        : [],
+    [db, view, supportsKindSwitch, query],
+  );
+  const today = todayISO();
+  const eventAgenda = useMemo(
+    () =>
+      isEventTab ? buildCalendarAgendaSections(viewEvents, today) : null,
+    [isEventTab, viewEvents, today],
+  );
 
   const groupedView =
     view.type === "smart" &&
@@ -291,6 +315,8 @@ export function MainPane({
     setRenaming(false);
     setTaskMenu(null);
     setDatePickerTarget(null);
+    setKindTab("todo");
+    setShowPastEvents(false);
   }, [view, isMyDay, isTomorrow, narrow]);
 
   const startRename = () => {
@@ -343,6 +369,37 @@ export function MainPane({
             onClick={() => setView({ type: "smart", id: "tomorrow" })}
           >
             {t("view.tomorrow")}
+          </button>
+        </div>
+      ) : supportsKindSwitch ? (
+        <div
+          className="myday-day-switch"
+          role="tablist"
+          aria-label={t("task.kind.todo")}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isEventTab}
+            className={`myday-day-tab ${!isEventTab ? "active" : ""}`}
+            onClick={() => setKindTab("todo")}
+          >
+            <span>{t("task.kind.todo")}</span>
+            {visible.length > 0 ? (
+              <span className="kind-tab-count">{visible.length}</span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isEventTab}
+            className={`myday-day-tab ${isEventTab ? "active" : ""}`}
+            onClick={() => setKindTab("event")}
+          >
+            <span>{t("task.kind.event")}</span>
+            {viewEvents.length > 0 ? (
+              <span className="kind-tab-count">{viewEvents.length}</span>
+            ) : null}
           </button>
         </div>
       ) : null}
@@ -553,7 +610,86 @@ export function MainPane({
             </div>
           </div>
         ) : null}
-        {groupedView ? (
+        {isEventTab && eventAgenda ? (
+          eventAgenda.upcomingCount === 0 && eventAgenda.pastCount === 0 ? (
+            <div className="empty-state">
+              <div className="empty-inner">
+                <div className="empty-art" aria-hidden>
+                  <EmptyIllustration view={{ type: "smart", id: "calendar" }} />
+                </div>
+                <div className="big">{t("calendar.noUpcomingEvents")}</div>
+                <div>{t("task.addEventPlaceholder")}</div>
+              </div>
+            </div>
+          ) : (
+            <>
+              {eventAgenda.upcoming.map((section) => {
+                const dateObj = isoToDate(section.date);
+                const todayYear = isoToDate(today).getFullYear();
+                const baseDate = formatShortMonthDayWeekday(
+                  dateObj.getTime(),
+                  locale,
+                );
+                const dateLabel =
+                  dateObj.getFullYear() !== todayYear
+                    ? locale === "zh-CN"
+                      ? `${dateObj.getFullYear()}年${baseDate}`
+                      : `${baseDate}, ${dateObj.getFullYear()}`
+                    : baseDate;
+                const prefix = section.isToday
+                  ? `${t("calendar.today")} · `
+                  : section.isTomorrow
+                    ? `${t("date.tomorrow")} · `
+                    : "";
+                const lunar =
+                  locale === "zh-CN" ? getChineseDaySubLabel(section.date) : null;
+                const sectionTitle = `${prefix}${dateLabel}${
+                  lunar ? ` · ${lunar.text}` : ""
+                }`;
+                const secKey = `ev:${section.date}`;
+                const isCollapsed = collapsed.includes(secKey);
+                return (
+                  <div key={section.date} className="section-block">
+                    <SectionHeader
+                      title={sectionTitle}
+                      count={section.tasks.length}
+                      collapsed={isCollapsed}
+                      onToggle={() => toggleSection(viewKey(view), secKey)}
+                    />
+                    {!isCollapsed
+                      ? section.tasks.map((task) => (
+                          <TaskRow
+                            key={task.id}
+                            {...rowProps(task, view.type === "smart")}
+                          />
+                        ))
+                      : null}
+                  </div>
+                );
+              })}
+              {eventAgenda.pastCount > 0 ? (
+                <div className="section-block">
+                  <SectionHeader
+                    title={t("calendar.pastSection")}
+                    count={eventAgenda.pastCount}
+                    collapsed={!showPastEvents && eventAgenda.upcomingCount > 0}
+                    onToggle={() => setShowPastEvents((v) => !v)}
+                  />
+                  {showPastEvents || eventAgenda.upcomingCount === 0
+                    ? eventAgenda.past.flatMap((section) =>
+                        section.tasks.map((task) => (
+                          <TaskRow
+                            key={task.id}
+                            {...rowProps(task, view.type === "smart")}
+                          />
+                        )),
+                      )
+                    : null}
+                </div>
+              ) : null}
+            </>
+          )
+        ) : groupedView ? (
           sections.map((section) => {
             const isCollapsed = collapsed.includes(section.key);
             return (
@@ -647,9 +783,9 @@ export function MainPane({
           })()
         )}
 
-        {isMyDay && visible.length === 0 && !query.trim() ? (
+        {!isEventTab && isMyDay && visible.length === 0 && !query.trim() ? (
           <WelcomeCard onAdd={() => focusQuickAdd()} />
-        ) : visible.length === 0 ? (
+        ) : !isEventTab && visible.length === 0 ? (
           <div className="empty-state">
             <div className="empty-inner">
               <div className="empty-art" aria-hidden>
@@ -661,7 +797,7 @@ export function MainPane({
           </div>
         ) : null}
 
-        {completedTasks.length > 0 ? (
+        {!isEventTab && completedTasks.length > 0 ? (
           <div className="section-block">
             <SectionHeader
               title={t("section.completed")}
@@ -682,7 +818,7 @@ export function MainPane({
       {!(view.type === "smart" && view.id === "completed") ? (
         <QuickAdd
           listId={targetListId}
-          kind={isCalendar ? "event" : "todo"}
+          kind={isCalendar || isEventTab ? "event" : "todo"}
           myDay={
             isTomorrow
               ? tomorrowISO()

@@ -251,6 +251,39 @@ export function searchTasks(tasks: Task[], query: string): Task[] {
   return tasks.filter((t) => matchesQuery(t, query));
 }
 
+/**
+ * 判断视图是否支持「待办 | 日程」并排切换：
+ * - 自定义清单与默认「任务」清单、`smart:important`、`smart:all` 支持；
+ * - 「我的一天 / 明天」已内置对称「今日日程 / 今日任务」分组与今天/明天切换；
+ * - 「计划内」「已完成」「日历」各有独立语义，不叠加切换。
+ */
+export function viewSupportsKindSwitch(view: View): boolean {
+  if (view.type === "list") return true;
+  return view.id === "important" || view.id === "all";
+}
+
+/** 返回指定视图下可见的日程（`kind === "event"`），按开始日期升序排列 */
+export function eventsForView(db: DB, view: View): Task[] {
+  if (!viewSupportsKindSwitch(view)) return [];
+  const allEvents = activeTasks(db).filter(isEventTask);
+  let filtered: Task[];
+  if (view.type === "list") {
+    filtered = allEvents.filter((t) => t.listId === view.id);
+  } else if (view.id === "important") {
+    filtered = allEvents.filter((t) => t.importance === "high");
+  } else {
+    filtered = allEvents;
+  }
+  return filtered.sort((a, b) => {
+    const byDate = compareDueDate(a, b);
+    if (byDate !== 0) return byDate;
+    const timeA = isTaskAllDay(a) ? "99:99" : (a.startTime ?? a.dueTime ?? "99:99");
+    const timeB = isTaskAllDay(b) ? "99:99" : (b.startTime ?? b.dueTime ?? "99:99");
+    if (timeA !== timeB) return timeA < timeB ? -1 : 1;
+    return a.order - b.order;
+  });
+}
+
 /** 视图内的任务分组（计划内日期桶 / 全部与已完成按列表分组） */
 export interface TaskSection {
   /** list:<id> | overdue | today | tomorrow | next5 | later */

@@ -8,6 +8,7 @@ import {
   calendarWeekDays,
   createDB,
   createTask,
+  eventsForView,
   formatCalendarWeekRange,
   getChineseDayBadge,
   groupTasksByCalendarDate,
@@ -18,6 +19,7 @@ import {
   smartCounts,
   taskCalendarDate,
   tasksForView,
+  viewSupportsKindSwitch,
 } from "../src";
 
 describe("Calendar domain helpers & view integration (#9)", () => {
@@ -343,5 +345,59 @@ describe("Calendar domain helpers & view integration (#9)", () => {
     expect(result.upcoming[1].tasks.map((t) => t.id)).toEqual([tomorrowEvent.id]);
     // Past sorted newest first
     expect(result.past.map((s) => s.date)).toEqual(["2026-12-10", "2026-12-05"]);
+  });
+
+  it("exposes viewSupportsKindSwitch and eventsForView for list, important, and all views", () => {
+    expect(viewSupportsKindSwitch({ type: "list", id: DEFAULT_LIST_ID })).toBe(true);
+    expect(viewSupportsKindSwitch({ type: "list", id: "list_work" })).toBe(true);
+    expect(viewSupportsKindSwitch({ type: "smart", id: "important" })).toBe(true);
+    expect(viewSupportsKindSwitch({ type: "smart", id: "all" })).toBe(true);
+    expect(viewSupportsKindSwitch({ type: "smart", id: "myday" })).toBe(false);
+    expect(viewSupportsKindSwitch({ type: "smart", id: "tomorrow" })).toBe(false);
+    expect(viewSupportsKindSwitch({ type: "smart", id: "planned" })).toBe(false);
+    expect(viewSupportsKindSwitch({ type: "smart", id: "completed" })).toBe(false);
+    expect(viewSupportsKindSwitch({ type: "smart", id: "calendar" })).toBe(false);
+
+    const db = createDB("dev_1");
+    const workEv = createTask("dev_1", {
+      listId: "list_work",
+      kind: "event",
+      title: "Work Summit",
+      startDate: "2026-12-20",
+      dueDate: "2026-12-21",
+      importance: "high",
+      order: 0,
+    });
+    const defaultEv = createTask("dev_1", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Dentist",
+      startDate: "2026-12-15",
+      startTime: "10:00",
+      dueDate: "2026-12-15",
+      dueTime: "11:00",
+      isAllDay: false,
+      order: 1,
+    });
+    const workTodo = createTask("dev_1", {
+      listId: "list_work",
+      kind: "todo",
+      title: "Prepare slides",
+      importance: "high",
+      order: 2,
+    });
+    db.tasks.push(workEv, defaultEv, workTodo);
+
+    expect(eventsForView(db, { type: "list", id: "list_work" }).map((t) => t.id)).toEqual([
+      workEv.id,
+    ]);
+    expect(eventsForView(db, { type: "smart", id: "important" }).map((t) => t.id)).toEqual([
+      workEv.id,
+    ]);
+    expect(eventsForView(db, { type: "smart", id: "all" }).map((t) => t.id)).toEqual([
+      defaultEv.id,
+      workEv.id,
+    ]);
+    expect(eventsForView(db, { type: "smart", id: "myday" })).toEqual([]);
   });
 });
