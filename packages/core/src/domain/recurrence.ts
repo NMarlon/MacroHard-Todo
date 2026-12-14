@@ -180,6 +180,8 @@ export function buildNextTask(deviceId: string, task: Task, nextISO: string): Ta
     updatedBy: deviceId,
     startDate: nextStartDate,
     dueDate: nextDueDate,
+    // 专注时段是单次执行的临时排块，新周期不继承旧日期的时间块（避免重复实例堆叠在旧时段）
+    timeblock: undefined,
     reminders: nextReminders,
     reminderAt,
     myDay: null,

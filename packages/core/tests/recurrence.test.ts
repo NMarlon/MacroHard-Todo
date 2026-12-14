@@ -172,6 +172,27 @@ describe("buildNextTask", () => {
     expect(next.steps[0].completed).toBe(false);
     expect(next.steps[0].id).not.toBe("s1");
   });
+
+  it("生成下一次实例时清空旧周期的专注时段 timeblock，避免新旧实例堆叠在同一天", () => {
+    const src = task({
+      seriesId: "series_tb",
+      dueDate: "2026-12-16",
+      timeblock: {
+        date: "2026-12-16",
+        startTime: "17:30",
+        endTime: "19:00",
+      },
+      recurrence: { freq: "monthly", interval: 1, occurrenceIndex: 1 },
+    });
+    const next = buildNextTask("B", src, "2027-01-16");
+    expect(next.dueDate).toBe("2027-01-16");
+    expect(next.timeblock).toBeUndefined();
+    expect(src.timeblock).toEqual({
+      date: "2026-12-16",
+      startTime: "17:30",
+      endTime: "19:00",
+    });
+  });
 });
 
 describe("describeRecurrence", () => {
