@@ -7651,69 +7651,54 @@ html[data-window="widget"] #root {
   white-space: nowrap;
 }
 
-.detail-timeblock-editor {
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.06));
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.detail-tb-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.detail-tb-time-row {
+.timeblock-picker-range {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 0 4px;
 }
 
-.detail-tb-dash {
+.timeblock-picker-sep {
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: 13px;
 }
 
-.detail-tb-input {
-  flex: 1;
-  min-width: 0;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background: var(--bg-input);
-  color: var(--text-primary);
-  font-size: 12.5px;
-  font-family: inherit;
-}
-
-.detail-tb-presets {
-  display: flex;
+.timeblock-picker-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  flex-wrap: wrap;
+  margin-bottom: 10px;
 }
 
-.detail-tb-preset {
+.timeblock-picker-preset {
+  height: 26px;
+  padding: 0 4px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 4px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
-  padding: 2px 8px;
+  font-size: 11.5px;
+  white-space: nowrap;
   cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
 
-.detail-tb-preset:hover {
+.timeblock-picker-preset:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.timeblock-picker-preset.active {
   border-color: var(--accent);
+  background: var(--accent-soft);
   color: var(--accent);
+  font-weight: 600;
 }
 
-.detail-tb-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+.date-picker-btn.primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .cal-week-top-header {

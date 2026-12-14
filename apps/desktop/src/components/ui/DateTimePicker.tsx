@@ -4,7 +4,13 @@ import { enUS } from "react-day-picker/locale/en-US";
 import { zhCN } from "react-day-picker/locale/zh-CN";
 import "react-day-picker/style.css";
 import { ChevronDownIcon, ChevronUpIcon } from "./icons";
-import { dateToISO, formatYearMonth, resolveWeekStartsOn } from "@macrohard-todo/core";
+import {
+  dateToISO,
+  formatYearMonth,
+  hhmmToMinutes,
+  minutesToHHmm,
+  resolveWeekStartsOn,
+} from "@macrohard-todo/core";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 
@@ -333,6 +339,157 @@ export function DateTimePicker({
                 : "",
             )
           }
+        >
+          {t("common.save")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** 与 DateTimePicker 完全一致的浮层专注时段选择器（日历 + FluentTimeInput 起止时刻 + 快捷时长） */
+export function TimeblockPicker({
+  initialDate,
+  initialStartTime = "09:00",
+  initialEndTime = "10:00",
+  onCancel,
+  onSave,
+}: {
+  initialDate?: string;
+  initialStartTime?: string;
+  initialEndTime?: string;
+  onCancel: () => void;
+  onSave: (date: string, startTime: string, endTime: string) => void;
+}) {
+  const { locale, t } = useI18n();
+  const isZh = locale === "zh-CN";
+  const weekStartsOnPref = useStore((s) => s.db.settings.weekStartsOn);
+  const weekStartsOn = resolveWeekStartsOn(weekStartsOnPref);
+  const initial = parseISO(initialDate) ?? new Date();
+  const [selected, setSelected] = useState<Date>(initial);
+  const [startTime, setStartTime] = useState(initialStartTime);
+  const [endTime, setEndTime] = useState(initialEndTime);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onCancel();
+      }
+    };
+    const onPointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) onCancel();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [onCancel]);
+
+  const startMin = hhmmToMinutes(startTime);
+  const endMin = hhmmToMinutes(endTime);
+  const currentDuration = endMin - startMin;
+  const valid = endMin > startMin;
+
+  return (
+    <div
+      ref={rootRef}
+      className="date-picker timeblock-picker"
+      role="dialog"
+      aria-label={t("calendar.timeblockLabel")}
+    >
+      <DayPicker
+        mode="single"
+        selected={selected}
+        onSelect={(date) => {
+          if (date) setSelected(date);
+        }}
+        defaultMonth={initial}
+        startMonth={new Date(1900, 0, 1)}
+        endMonth={new Date(2100, 11, 31)}
+        weekStartsOn={weekStartsOn}
+        showOutsideDays
+        fixedWeeks
+        captionLayout="dropdown"
+        locale={isZh ? zhCN : enUS}
+        formatters={
+          isZh
+            ? {
+                formatCaption: (month) =>
+                  formatYearMonth(month.getFullYear(), month.getMonth(), "zh-CN"),
+                formatWeekdayName: (weekday) =>
+                  "日一二三四五六"[weekday.getDay()],
+                formatMonthDropdown: (month) => `${month.getMonth() + 1}月`,
+                formatYearDropdown: (year) => `${year.getFullYear()}年`,
+              }
+            : {
+                formatCaption: (month) =>
+                  formatYearMonth(month.getFullYear(), month.getMonth(), "en"),
+                formatWeekdayName: (weekday) =>
+                  ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][weekday.getDay()],
+              }
+        }
+        components={{
+          Chevron: ({ orientation }) =>
+            orientation === "left" ? (
+              <ChevronUpIcon size={14} strokeWidth={1.5} />
+            ) : (
+              <ChevronDownIcon size={14} strokeWidth={1.5} />
+            ),
+          Dropdown: CalendarDropdown,
+        }}
+      />
+      <div className="timeblock-picker-range">
+        <FluentTimeInput
+          compact
+          value={startTime}
+          onChange={(nextStart) => {
+            setStartTime(nextStart);
+            const nextStartMin = hhmmToMinutes(nextStart);
+            if (hhmmToMinutes(endTime) <= nextStartMin) {
+              const keepDuration =
+                currentDuration >= 15 ? currentDuration : 60;
+              setEndTime(
+                minutesToHHmm(Math.min(1439, nextStartMin + keepDuration)),
+              );
+            }
+          }}
+        />
+        <span className="timeblock-picker-sep">–</span>
+        <FluentTimeInput
+          compact
+          value={endTime}
+          onChange={(nextEnd) => setEndTime(nextEnd)}
+        />
+      </div>
+      <div className="timeblock-picker-presets">
+        {[30, 60, 90, 120].map((mins) => (
+          <button
+            key={mins}
+            type="button"
+            className={`timeblock-picker-preset ${
+              currentDuration === mins ? "active" : ""
+            }`}
+            onClick={() => {
+              setEndTime(minutesToHHmm(Math.min(1439, startMin + mins)));
+            }}
+          >
+            {t("calendar.timeblockDuration", { minutes: mins })}
+          </button>
+        ))}
+      </div>
+      <div className="date-picker-actions">
+        <button type="button" className="date-picker-btn" onClick={onCancel}>
+          {t("common.cancel")}
+        </button>
+        <button
+          type="button"
+          className="date-picker-btn primary"
+          disabled={!valid}
+          onClick={() => onSave(dateToISO(selected), startTime, endTime)}
         >
           {t("common.save")}
         </button>
