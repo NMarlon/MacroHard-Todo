@@ -960,7 +960,8 @@ export function MainPane({
             ) : (
               (() => {
                 const isDayView = isMyDay || isTomorrow;
-                const dayEvents = isDayView ? visible.filter(isEventTask) : [];
+                const dayEvents =
+                  isDayView && !plannerVisible ? visible.filter(isEventTask) : [];
                 const flatTodos = isDayView
                   ? visible.filter((item) => !isEventTask(item))
                   : visible;
@@ -1038,19 +1039,33 @@ export function MainPane({
               })()
             )}
 
-            {!isEventTab && isMyDay && visible.length === 0 && !query.trim() ? (
-              <WelcomeCard onAdd={() => focusQuickAdd()} />
-            ) : !isEventTab && visible.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-inner">
-                  <div className="empty-art" aria-hidden>
-                    <EmptyIllustration view={view} />
+            {(() => {
+              const displayedCount =
+                plannerVisible && (isMyDay || isTomorrow)
+                  ? visible.filter((item) => !isEventTask(item)).length
+                  : visible.length;
+              if (!isEventTab && isMyDay && displayedCount === 0 && !query.trim()) {
+                return <WelcomeCard onAdd={() => focusQuickAdd()} />;
+              }
+              if (!isEventTab && displayedCount === 0) {
+                return (
+                  <div className="empty-state">
+                    <div className="empty-inner">
+                      <div className="empty-art" aria-hidden>
+                        <EmptyIllustration view={view} />
+                      </div>
+                      <div className="big">
+                        {t(emptyTitleKey(view.type === "smart" ? view.id : "list"))}
+                      </div>
+                      <div>
+                        {t(emptyHintKey(view.type === "smart" ? view.id : "list"))}
+                      </div>
+                    </div>
                   </div>
-                  <div className="big">{t(emptyTitleKey(view.type === "smart" ? view.id : "list"))}</div>
-                  <div>{t(emptyHintKey(view.type === "smart" ? view.id : "list"))}</div>
-                </div>
-              </div>
-            ) : null}
+                );
+              }
+              return null;
+            })()}
 
             {!isEventTab && completedTasks.length > 0 ? (
               <div className="section-block">
