@@ -447,6 +447,7 @@ export function MainPane({
     onSelect: () => {
       setSkipSuggestAnim(false);
       setSuggestOpen(false);
+      setWeekPlannerOpen(false);
       selectTask(task.id === selectedTaskId ? null : task.id);
     },
     onToggle: () => toggleComplete(task.id),
@@ -504,6 +505,18 @@ export function MainPane({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [themeKey, ensureAttachment]);
+
+  useEffect(() => {
+    if (selectedTaskId) {
+      setWeekPlannerOpen(false);
+    }
+  }, [selectedTaskId]);
+
+  useEffect(() => {
+    if (!canOpenWeekPlanner) {
+      setWeekPlannerOpen(false);
+    }
+  }, [canOpenWeekPlanner]);
 
   useEffect(() => {
     setSkipSuggestAnim(false);
@@ -790,6 +803,7 @@ export function MainPane({
           onSelectTask={(taskId) => {
             setSkipSuggestAnim(false);
             setSuggestOpen(false);
+            setWeekPlannerOpen(false);
             selectTask(taskId === selectedTaskId ? null : taskId);
           }}
           onContextMenuTask={(task, event) => {
@@ -1134,6 +1148,7 @@ export function MainPane({
             onSelectTask={(taskId) => {
               setSkipSuggestAnim(false);
               setSuggestOpen(false);
+              setWeekPlannerOpen(false);
               selectTask(taskId === selectedTaskId ? null : taskId);
             }}
             onToggleComplete={toggleComplete}
