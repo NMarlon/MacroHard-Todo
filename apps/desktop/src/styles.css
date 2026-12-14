@@ -7505,6 +7505,10 @@ html[data-window="widget"] #root {
   animation: slideIn 0.18s ease-out;
 }
 
+.planner-panel.no-anim {
+  animation: none;
+}
+
 .cal-planner-bar {
   display: flex;
   align-items: center;

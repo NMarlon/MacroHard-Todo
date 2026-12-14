@@ -169,6 +169,7 @@ export function MainPane({
   const [kindTab, setKindTab] = useState<TaskKind>("todo");
   const [showPastEvents, setShowPastEvents] = useState(false);
   const [weekPlannerOpen, setWeekPlannerOpen] = useState(false);
+  const [skipPlannerAnim, setSkipPlannerAnim] = useState(false);
   const weekPlannerOpenRef = useRef(false);
   weekPlannerOpenRef.current = weekPlannerOpen;
   const returnToPlannerRef = useRef(false);
@@ -460,7 +461,13 @@ export function MainPane({
     onSelect: () => {
       setSkipSuggestAnim(false);
       setSuggestOpen(false);
-      returnToPlannerRef.current = false;
+      if (plannerVisible) {
+        setSkipPlannerAnim(true);
+        returnToPlannerRef.current = true;
+      } else {
+        setSkipPlannerAnim(false);
+        returnToPlannerRef.current = false;
+      }
       setWeekPlannerOpen(false);
       selectTask(task.id === selectedTaskId ? null : task.id);
     },
@@ -550,6 +557,7 @@ export function MainPane({
 
   useEffect(() => {
     setSkipSuggestAnim(false);
+    setSkipPlannerAnim(false);
     setSuggestOpen(
       (isMyDay || isTomorrow) && !narrow && !weekPlannerOpenRef.current,
     );
@@ -652,6 +660,7 @@ export function MainPane({
           className={`icon-btn ${plannerVisible ? "active" : ""}`}
           onClick={() => {
             returnToPlannerRef.current = false;
+            setSkipPlannerAnim(false);
             if (plannerVisible) {
               setWeekPlannerOpen(false);
             } else {
@@ -674,6 +683,7 @@ export function MainPane({
           className={`icon-btn ${suggestVisible ? "active" : ""}`}
           onClick={() => {
             setSkipSuggestAnim(false);
+            setSkipPlannerAnim(false);
             returnToPlannerRef.current = false;
             if (suggestVisible) {
               setSuggestOpen(false);
@@ -1178,7 +1188,7 @@ export function MainPane({
       >
         {mainElement}
         <aside
-          className="planner-panel"
+          className={`planner-panel ${skipPlannerAnim ? "no-anim" : ""}`}
           aria-label={t("calendar.weekPlanner")}
         >
           <WeekTimelinePanel
@@ -1196,6 +1206,7 @@ export function MainPane({
             onSelectTask={(taskId) => {
               setSkipSuggestAnim(false);
               setSuggestOpen(false);
+              setSkipPlannerAnim(true);
               returnToPlannerRef.current = true;
               setWeekPlannerOpen(false);
               selectTask(taskId === selectedTaskId ? null : taskId);
@@ -1232,7 +1243,10 @@ export function MainPane({
                 setPlannerCursorISO(today);
                 setPlannerSelectedDate(today);
               },
-              onClose: () => setWeekPlannerOpen(false),
+              onClose: () => {
+                setSkipPlannerAnim(false);
+                setWeekPlannerOpen(false);
+              },
             }}
           />
         </aside>
