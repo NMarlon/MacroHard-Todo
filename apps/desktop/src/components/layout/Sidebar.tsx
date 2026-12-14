@@ -155,9 +155,12 @@ export function Sidebar({
     (db.settings.theme === "system" &&
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-color-scheme: dark)").matches);
-  const defaultListAccent = defaultList?.theme?.accent
-    ? listAccentColor(defaultList.theme, isDark)
-    : undefined;
+  const defaultListAccent =
+    defaultList?.theme?.accent ||
+    defaultList?.theme?.color ||
+    defaultList?.theme?.preset
+      ? listAccentColor(defaultList.theme, isDark)
+      : undefined;
   const groups = useMemo(() => activeGroups(db), [db]);
   const collapsedGroups = db.settings.collapsedGroups ?? [];
   const counts = useMemo(() => smartCounts(db), [db]);
@@ -942,25 +945,21 @@ function SortableListRow({
         ) : (
           <span className="nav-label">{label}</span>
         )}
-        {iconEmoji && list.theme?.accent ? (
-          <span className="nav-trailing">
-            <span
-              className="nav-accent-dot"
-              style={{
-                backgroundColor: listAccentColor(
-                  list.theme,
-                  document.documentElement.dataset.theme === "dark",
-                ),
-              }}
-              aria-hidden="true"
-            />
-            <span className="nav-count-slot">
-              {count > 0 ? <span className="nav-count">{count}</span> : null}
-            </span>
+        <span className="nav-trailing">
+          <span
+            className="nav-accent-dot"
+            style={{
+              backgroundColor: listAccentColor(
+                list.theme,
+                document.documentElement.dataset.theme === "dark",
+              ),
+            }}
+            aria-hidden="true"
+          />
+          <span className="nav-count-slot">
+            {count > 0 ? <span className="nav-count">{count}</span> : null}
           </span>
-        ) : count > 0 ? (
-          <span className="nav-count">{count}</span>
-        ) : null}
+        </span>
       </div>
 
       {menuPos

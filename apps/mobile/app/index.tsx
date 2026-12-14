@@ -394,7 +394,9 @@ export default function ListsHomeScreen() {
               <Home
                 size={21}
                 color={
-                  defaultList.theme?.accent
+                  defaultList.theme?.accent ||
+                  defaultList.theme?.color ||
+                  defaultList.theme?.preset
                     ? listAccentColor(defaultList.theme, palette.dark)
                     : "#4f6bed"
                 }

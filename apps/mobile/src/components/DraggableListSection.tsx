@@ -879,19 +879,17 @@ function DraggableListRow({
             </Text>
           </View>
           <View style={styles.rowRight}>
-            {emoji && list.theme?.accent ? (
-              <View
-                style={[
-                  styles.accentDot,
-                  {
-                    backgroundColor: listAccentColor(
-                      list.theme,
-                      palette.dark,
-                    ),
-                  },
-                ]}
-              />
-            ) : null}
+            <View
+              style={[
+                styles.accentDot,
+                {
+                  backgroundColor: listAccentColor(
+                    list.theme,
+                    palette.dark,
+                  ),
+                },
+              ]}
+            />
             <View style={styles.countSlot}>
               {count > 0 ? (
                 <Text style={[styles.countText, { color: palette.textMuted }]}>
