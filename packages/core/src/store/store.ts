@@ -977,11 +977,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
       toggleImportance: (id) => {
         const beforeDb = get().db;
         const before = beforeDb.tasks.find((t) => t.id === id && !t.deletedAt);
-        if (!before || isEventTask(before)) return;
+        if (!before) return;
         const nextImportance = before.importance === "high" ? "normal" : "high";
         commit((db) => {
           const target = db.tasks.find((t) => t.id === id && !t.deletedAt);
-          if (!target || isEventTask(target)) return db;
+          if (!target) return db;
           let nextOrder = target.order;
           if (nextImportance === "high" && db.settings.moveStarredToTop) {
             const siblingOrders = activeTasks(db)

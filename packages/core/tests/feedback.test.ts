@@ -170,6 +170,39 @@ describe("completion sound and tiered feedback adapter contract", () => {
     ]);
   });
 
+  it("allows starring and unstarring events via toggleImportance", async () => {
+    const db = createDB("dev_ev_star");
+    const ev = createTask("dev_ev_star", {
+      listId: DEFAULT_LIST_ID,
+      kind: "event",
+      title: "Team Summit",
+      startDate: todayISO(),
+      dueDate: todayISO(),
+      isAllDay: true,
+      order: 0,
+    });
+    db.tasks.push(ev);
+    const { adapter, feedbackEvents } = createFeedbackTestAdapter(db);
+    const store = createTodoStore(adapter);
+    await store.getState().init();
+    expect(ev.importance).toBe("normal");
+
+    store.getState().toggleImportance(ev.id);
+    expect(
+      store.getState().db.tasks.find((t) => t.id === ev.id)?.importance,
+    ).toBe("high");
+
+    store.getState().toggleImportance(ev.id);
+    expect(
+      store.getState().db.tasks.find((t) => t.id === ev.id)?.importance,
+    ).toBe("normal");
+
+    expect(feedbackEvents.map((e) => e.event)).toEqual([
+      "task-star",
+      "task-unstar",
+    ]);
+  });
+
   it("defaults settings.hapticsEnabled to true for legacy DBs and preserves explicit false", () => {
     const legacy = {
       schemaVersion: 1 as const,
