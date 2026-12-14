@@ -1,6 +1,6 @@
 [package]
 name = "macrohard-todo"
-version = "0.2.3"
+version = "0.3.0"
 description = "MacroHard Todo - a local-first task manager"
 authors = ["MacroHard Todo"]
 license = "MIT"
