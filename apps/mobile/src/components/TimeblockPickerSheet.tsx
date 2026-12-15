@@ -18,7 +18,6 @@ import {
   Hourglass,
 } from "lucide-react-native";
 import {
-  buildTaskTimeblock,
   calendarMonthGrid,
   formatYearMonth,
   hhmmToMinutes,
@@ -34,7 +33,12 @@ import {
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { getLunarDayLabel } from "../utils/lunar";
-import { TimeWheelPicker, YearMonthWheelPicker } from "./TimeWheelPicker";
+import { YearMonthWheelPicker } from "./TimeWheelPicker";
+import {
+  WheelColumn,
+  WheelPickerContainer,
+  type WheelOption,
+} from "./WheelPicker";
 
 interface TimeblockPickerSheetProps {
   visible: boolean;
@@ -46,12 +50,24 @@ interface TimeblockPickerSheetProps {
   onConfirm: (next: TaskTimeblock | null) => void;
 }
 
-const DURATION_OPTIONS = [30, 60, 90, 120] as const;
+/** 与 PC 端 TimeblockPicker 完全对齐的时长档位（15 分钟 ~ 4 小时） */
+const DURATION_PRESET_MINUTES = [15, 30, 45, 60, 90, 120, 150, 180, 240] as const;
+const MAX_START_MINUTES = 23 * 60 + 30;
+const END_OF_DAY_MINUTES = 23 * 60 + 59;
 
-function formatDurationLabel(mins: number, isZh: boolean): string {
-  if (mins < 60) return isZh ? `${mins} 分钟` : `${mins} min`;
-  const hrs = mins / 60;
-  return isZh ? `${hrs} 小时` : `${hrs} hr`;
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function formatDurationShort(mins: number, isZh: boolean): string {
+  if (mins >= 60) {
+    const hours = Math.floor(mins / 60);
+    const rem = mins % 60;
+    if (rem === 0) return isZh ? `${hours} 小时` : `${hours}h`;
+    if (rem === 30) return isZh ? `${hours}.5 小时` : `${hours}.5h`;
+    return isZh ? `${hours} 小时 ${rem} 分` : `${hours}h ${rem}m`;
+  }
+  return isZh ? `${mins} 分钟` : `${mins}m`;
 }
 
 export function TimeblockPickerSheet({
@@ -75,7 +91,7 @@ export function TimeblockPickerSheet({
   const [cursorYear, setCursorYear] = useState(() => isoToDate(today).getFullYear());
   const [cursorMonth, setCursorMonth] = useState(() => isoToDate(today).getMonth());
   const [yearMonthOpen, setYearMonthOpen] = useState(false);
-  const [timeOpen, setTimeOpen] = useState(false);
+  const [openPanel, setOpenPanel] = useState<"start" | "duration" | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -83,7 +99,7 @@ export function TimeblockPickerSheet({
     const anchor = tb?.date ?? (defaultDate && defaultDate >= today ? defaultDate : today);
     setSelectedDate(anchor);
     if (tb) {
-      const s = hhmmToMinutes(tb.startTime);
+      const s = Math.min(MAX_START_MINUTES, hhmmToMinutes(tb.startTime));
       const e = hhmmToMinutes(tb.endTime);
       setStartMin(s);
       setDuration(Math.max(15, e - s));
@@ -97,7 +113,7 @@ export function TimeblockPickerSheet({
     setCursorYear(d.getFullYear());
     setCursorMonth(d.getMonth());
     setYearMonthOpen(false);
-    setTimeOpen(false);
+    setOpenPanel(null);
   }, [visible, value, defaultDate, today]);
 
   const firstDay = useMemo(
@@ -138,10 +154,57 @@ export function TimeblockPickerSheet({
     }
   };
 
+  // 与 PC 端 TimeblockPicker 完全一致的开始时间 / 时长联动约束
   const startHour = Math.floor(startMin / 60);
   const startMinute = startMin % 60;
+  const maxAllowedDuration = Math.max(15, END_OF_DAY_MINUTES - startMin);
+  const effectiveDuration = Math.min(duration, maxAllowedDuration);
   const startLabel = minutesToHHmm(startMin);
-  const endLabel = minutesToHHmm(Math.min(1439, startMin + duration));
+  const endLabel = minutesToHHmm(
+    Math.min(END_OF_DAY_MINUTES, startMin + effectiveDuration),
+  );
+
+  const hourOptions = useMemo<WheelOption<number>[]>(
+    () => Array.from({ length: 24 }, (_, i) => ({ value: i, label: pad2(i) })),
+    [],
+  );
+
+  const minuteOptions = useMemo<WheelOption<number>[]>(() => {
+    const base = startHour >= 23 ? [0, 15, 30] : [0, 15, 30, 45];
+    const values = base.includes(startMinute)
+      ? base
+      : [...base, startMinute].sort((a, b) => a - b);
+    return values.map((m) => ({ value: m, label: pad2(m) }));
+  }, [startHour, startMinute]);
+
+  const durationOptions = useMemo<WheelOption<number>[]>(() => {
+    const filtered: number[] = DURATION_PRESET_MINUTES.filter(
+      (m) => m <= maxAllowedDuration,
+    );
+    const values = filtered.includes(effectiveDuration)
+      ? filtered
+      : [...filtered, effectiveDuration].sort((a, b) => a - b);
+    return values.map((mins) => {
+      const endPreview = minutesToHHmm(
+        Math.min(END_OF_DAY_MINUTES, startMin + mins),
+      );
+      return {
+        value: mins,
+        label: `${formatDurationShort(mins, isZh)}  ·  ${endPreview}`,
+      };
+    });
+  }, [effectiveDuration, isZh, maxAllowedDuration, startMin]);
+
+  const handleChangeHour = (nextHour: number) => {
+    const maxMinuteForHour = nextHour >= 23 ? 30 : 45;
+    const clampedMinute =
+      nextHour >= 23 && startMinute > maxMinuteForHour ? 30 : startMinute;
+    setStartMin(Math.min(MAX_START_MINUTES, nextHour * 60 + clampedMinute));
+  };
+
+  const handleChangeMinute = (nextMinute: number) => {
+    setStartMin(Math.min(MAX_START_MINUTES, startHour * 60 + nextMinute));
+  };
 
   return (
     <Modal
@@ -179,7 +242,11 @@ export function TimeblockPickerSheet({
           <Pressable
             style={[styles.headerSide, styles.headerRight]}
             onPress={() => {
-              onConfirm(buildTaskTimeblock(selectedDate || today, startMin, duration));
+              onConfirm({
+                date: selectedDate || today,
+                startTime: startLabel,
+                endTime: endLabel,
+              });
               onClose();
             }}
             hitSlop={10}
@@ -203,7 +270,7 @@ export function TimeblockPickerSheet({
             <Pressable
               style={styles.monthTitleBtn}
               onPress={() => {
-                setTimeOpen(false);
+                setOpenPanel(null);
                 setYearMonthOpen((v) => !v);
               }}
               hitSlop={8}
@@ -277,7 +344,7 @@ export function TimeblockPickerSheet({
                           },
                         ]}
                         onPress={() => {
-                          setTimeOpen(false);
+                          setOpenPanel(null);
                           setSelectedDate(cell.iso);
                         }}
                       >
@@ -321,13 +388,13 @@ export function TimeblockPickerSheet({
             )}
           </View>
 
-          {/* 与 SchedulePickerSheet 完全一致的 Fluent 表单区 */}
+          {/* 与 SchedulePickerSheet 视觉一致、与 PC TimeblockPicker 逻辑一致的表单区 */}
           <View style={[styles.formSection, { borderTopColor: palette.border }]}>
             <Pressable
               style={[styles.row, { borderBottomColor: palette.border }]}
               onPress={() => {
                 setYearMonthOpen(false);
-                setTimeOpen((v) => !v);
+                setOpenPanel((v) => (v === "start" ? null : "start"));
               }}
             >
               <View style={styles.rowIconLabel}>
@@ -344,16 +411,15 @@ export function TimeblockPickerSheet({
                   style={[
                     styles.timePill,
                     {
-                      backgroundColor: timeOpen
-                        ? palette.accent
-                        : palette.bgGrouped,
+                      backgroundColor:
+                        openPanel === "start" ? palette.accent : palette.bgGrouped,
                     },
                   ]}
                 >
                   <Text
                     style={[
                       styles.timePillText,
-                      { color: timeOpen ? "#ffffff" : palette.accent },
+                      { color: openPanel === "start" ? "#ffffff" : palette.accent },
                     ]}
                   >
                     {startLabel}
@@ -362,7 +428,7 @@ export function TimeblockPickerSheet({
               </View>
             </Pressable>
 
-            {timeOpen ? (
+            {openPanel === "start" ? (
               <View
                 style={[
                   styles.wheelWrap,
@@ -372,66 +438,87 @@ export function TimeblockPickerSheet({
                   },
                 ]}
               >
-                <TimeWheelPicker
-                  hour={startHour}
-                  minute={startMinute}
-                  onChangeHour={(h) => setStartMin(h * 60 + startMinute)}
-                  onChangeMinute={(m) => setStartMin(startHour * 60 + m)}
-                />
+                <WheelPickerContainer gap={18}>
+                  <WheelColumn
+                    options={hourOptions}
+                    value={startHour}
+                    onChange={handleChangeHour}
+                    loop
+                    width={68}
+                  />
+                  <WheelColumn
+                    options={minuteOptions}
+                    value={startMinute}
+                    onChange={handleChangeMinute}
+                    width={68}
+                  />
+                </WheelPickerContainer>
               </View>
             ) : null}
 
-            <View style={[styles.durationBlock, { borderBottomColor: palette.border }]}>
-              <View style={styles.durationHead}>
-                <View style={styles.rowIconLabel}>
-                  <Hourglass size={18} color={palette.textSecondary} />
-                  <Text style={[styles.rowLabel, { color: palette.text }]}>
-                    {t("calendar.timeblockFocusDuration")}
-                  </Text>
-                </View>
-                <Text style={[styles.rangePreview, { color: palette.accent }]}>
-                  {startLabel} – {endLabel}
+            <Pressable
+              style={[styles.row, { borderBottomColor: palette.border }]}
+              onPress={() => {
+                setYearMonthOpen(false);
+                setOpenPanel((v) => (v === "duration" ? null : "duration"));
+              }}
+            >
+              <View style={styles.rowIconLabel}>
+                <Hourglass size={18} color={palette.textSecondary} />
+                <Text style={[styles.rowLabel, { color: palette.text }]}>
+                  {t("calendar.timeblockFocusDuration")}
                 </Text>
               </View>
+              <View style={styles.rowRightGroup}>
+                <Text style={[styles.rowVal, { color: palette.textSecondary }]}>
+                  {startLabel} – {endLabel}
+                </Text>
+                <View
+                  style={[
+                    styles.timePill,
+                    {
+                      backgroundColor:
+                        openPanel === "duration"
+                          ? palette.accent
+                          : palette.bgGrouped,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.timePillText,
+                      {
+                        color:
+                          openPanel === "duration" ? "#ffffff" : palette.accent,
+                      },
+                    ]}
+                  >
+                    {formatDurationShort(effectiveDuration, isZh)}
+                  </Text>
+                </View>
+              </View>
+            </Pressable>
+
+            {openPanel === "duration" ? (
               <View
                 style={[
-                  styles.segmentedTrack,
-                  { backgroundColor: palette.bgGrouped },
+                  styles.wheelWrap,
+                  {
+                    borderBottomColor: palette.border,
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                  },
                 ]}
               >
-                {DURATION_OPTIONS.map((mins) => {
-                  const active = duration === mins;
-                  return (
-                    <Pressable
-                      key={mins}
-                      style={[
-                        styles.segmentedTab,
-                        active && {
-                          backgroundColor: palette.card,
-                          borderColor: palette.border,
-                          borderWidth: StyleSheet.hairlineWidth,
-                        },
-                      ]}
-                      onPress={() => setDuration(mins)}
-                    >
-                      <Text
-                        style={[
-                          styles.segmentedText,
-                          {
-                            color: active
-                              ? palette.text
-                              : palette.textSecondary,
-                            fontWeight: active ? "600" : "400",
-                          },
-                        ]}
-                      >
-                        {formatDurationLabel(mins, isZh)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                <WheelPickerContainer>
+                  <WheelColumn
+                    options={durationOptions}
+                    value={effectiveDuration}
+                    onChange={setDuration}
+                    width={220}
+                  />
+                </WheelPickerContainer>
               </View>
-            </View>
+            ) : null}
           </View>
 
           {existing ? (
@@ -601,38 +688,6 @@ const styles = StyleSheet.create({
   },
   wheelWrap: {
     paddingVertical: 4,
-  },
-  durationBlock: {
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    gap: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  durationHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  rangePreview: {
-    fontSize: 14,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
-  },
-  segmentedTrack: {
-    flexDirection: "row",
-    padding: 3,
-    borderRadius: 6,
-    gap: 3,
-  },
-  segmentedTab: {
-    flex: 1,
-    height: 34,
-    borderRadius: 4,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  segmentedText: {
-    fontSize: 13,
   },
   clearBtn: {
     height: 44,
