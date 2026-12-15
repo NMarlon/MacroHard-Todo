@@ -1,0 +1,30 @@
+{
+  "id": "widgets-v6",
+  "name": "widgets-v6",
+  "title": "Windows 与 Android 小组件改版（第六版）",
+  "description": "按已确认设计稿提供日、周、月和清单四类独立组件，统一日程、待办、时间块及清单标识色，支持多实例和单独配置。",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "zhanglei",
+  "assignee": "zhanglei",
+  "createdAt": "2026-12-15",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "master",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-15-widgets-v6-core",
+    "12-15-widgets-v6-windows",
+    "12-15-widgets-v6-android"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
