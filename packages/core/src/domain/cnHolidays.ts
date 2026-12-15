@@ -285,28 +285,101 @@ const MINOR_LUNAR_FESTIVALS: Readonly<Record<string, string>> = {
   "腊月-8": "腊八",
 };
 
-let cnLunarFormatter: Intl.DateTimeFormat | null | undefined;
+const LUNAR_MONTH_NAMES = [
+  "",
+  "正月",
+  "二月",
+  "三月",
+  "四月",
+  "五月",
+  "六月",
+  "七月",
+  "八月",
+  "九月",
+  "十月",
+  "冬月",
+  "腊月",
+];
+
+/**
+ * 1900–2100 农历编码表（不依赖平台 Intl/ICU，修复 Android Hermes 缺少 zh-CN-u-ca-chinese 数据导致农历错位与 31 日空白的问题）。
+ * 每项 20 位：bits 0..3 为闰月月序（0 无闰月）；bit 16 为闰月大小月（1=30天，0=29天）；
+ * bits 4..15 对应 1..12 月大小月（第 m 月为 0x10000 >> m，1=30天，0=29天）。
+ * 基准历元：1900-01-31（农历 1900 年正月初一，UTC 天序号 -25537）。
+ */
+const LUNAR_BASE_UTC_DAY = -25537;
+const LUNAR_INFO: readonly number[] = [
+  0x04bd8, 0x04ae0, 0x0a570, 0x054d5, 0x0d260, 0x0d950, 0x16554, 0x056a0, 0x09ad0, 0x055d2,
+  0x04ae0, 0x0a5b6, 0x0a4d0, 0x0d250, 0x1d255, 0x0b540, 0x0d6a0, 0x18da3, 0x095b0, 0x14977,
+  0x04970, 0x0a4b0, 0x1b0b6, 0x06a50, 0x06d40, 0x1ab54, 0x02b60, 0x09570, 0x052f2, 0x04970,
+  0x06566, 0x0d4a0, 0x0ea50, 0x16a95, 0x05ad0, 0x02b60, 0x186e3, 0x092e0, 0x1c8d7, 0x0c950,
+  0x0d4a0, 0x1d8a6, 0x0b550, 0x056a0, 0x1a5b4, 0x025d0, 0x092d0, 0x0d2b2, 0x0a950, 0x0b557,
+  0x06ca0, 0x0b550, 0x15355, 0x04db0, 0x025b0, 0x18573, 0x052b0, 0x0a9a8, 0x0e950, 0x06aa0,
+  0x0aea6, 0x0ab50, 0x04b60, 0x0aae4, 0x0a570, 0x05260, 0x0f263, 0x0d950, 0x05b57, 0x056a0,
+  0x096d0, 0x04dd5, 0x04ad0, 0x0a4d0, 0x0d4d4, 0x0d250, 0x0d558, 0x0b540, 0x0b6a0, 0x195a6,
+  0x095b0, 0x049b0, 0x0a974, 0x0a4b0, 0x0b27a, 0x06a50, 0x06d40, 0x1ad47, 0x0ab60, 0x09570,
+  0x04af5, 0x04970, 0x064b0, 0x074a3, 0x0ea50, 0x06b58, 0x05ac0, 0x0ab60, 0x096e5, 0x092e0,
+  0x0c960, 0x0d954, 0x0d4a0, 0x0da50, 0x07552, 0x056a0, 0x0abb7, 0x025d0, 0x092d0, 0x0cab5,
+  0x0a950, 0x0b4a0, 0x0bca4, 0x0ad50, 0x055d9, 0x04ba0, 0x0a5b0, 0x15176, 0x05270, 0x0a930,
+  0x07954, 0x06aa0, 0x0ad50, 0x05b52, 0x04b60, 0x0a6e6, 0x0a4e0, 0x0d260, 0x0ea65, 0x0d520,
+  0x0daa0, 0x076a3, 0x096d0, 0x04afb, 0x04ad0, 0x0a4d0, 0x1d0b6, 0x0d250, 0x0d520, 0x0dd45,
+  0x0b5a0, 0x056d0, 0x055b2, 0x049b0, 0x0a577, 0x0a4b0, 0x0aa50, 0x1b255, 0x06d20, 0x0ada0,
+  0x14b63, 0x09370, 0x049f8, 0x04970, 0x064b0, 0x168a6, 0x0ea50, 0x06b20, 0x1a6c4, 0x0aae0,
+  0x092e0, 0x0d2e3, 0x0c960, 0x0d557, 0x0d4a0, 0x0da50, 0x05d55, 0x056a0, 0x0a6d0, 0x055d4,
+  0x092d0, 0x0a9b8, 0x0a950, 0x0b4a0, 0x0b6a6, 0x0ad50, 0x055a0, 0x0aba4, 0x0a5b0, 0x052b0,
+  0x0b273, 0x06930, 0x07337, 0x06aa0, 0x0ad50, 0x14b55, 0x04b60, 0x0a570, 0x054e4, 0x0d160,
+  0x0e968, 0x0d520, 0x0daa0, 0x16aa6, 0x056d0, 0x04ae0, 0x0a9d4, 0x0a2d0, 0x0d150, 0x0f252,
+  0x0d520,
+];
+
+function lunarYearDays(code: number): number {
+  let sum = 348;
+  for (let bit = 0x8000; bit > 0x8; bit >>= 1) {
+    if (code & bit) sum += 1;
+  }
+  if (code & 0xf) {
+    sum += code & 0x10000 ? 30 : 29;
+  }
+  return sum;
+}
+
 const subLabelCache = new Map<string, ChineseDaySubLabel | null>();
 
 function getLunarParts(iso: string): { month: string; day: number } | null {
-  try {
-    if (cnLunarFormatter === undefined) {
-      cnLunarFormatter = new Intl.DateTimeFormat("zh-CN-u-ca-chinese", {
-        month: "long",
-        day: "numeric",
-      });
-    }
-    if (!cnLunarFormatter) return null;
-    const parts = cnLunarFormatter.formatToParts(isoToDate(iso));
-    const month = parts.find((p) => p.type === "month")?.value ?? "";
-    const dayRaw = parts.find((p) => p.type === "day")?.value ?? "";
-    const day = Number(dayRaw.replace(/[^\d]/g, ""));
-    if (!month || !Number.isInteger(day) || day < 1 || day > 30) return null;
-    return { month, day };
-  } catch {
-    cnLunarFormatter = null;
-    return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const year = Number(iso.slice(0, 4));
+  const month = Number(iso.slice(5, 7));
+  const day = Number(iso.slice(8, 10));
+  const utcDay = Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
+  let offset = utcDay - LUNAR_BASE_UTC_DAY;
+  if (offset < 0) return null;
+
+  let yearIdx = 0;
+  while (yearIdx < LUNAR_INFO.length) {
+    const yd = lunarYearDays(LUNAR_INFO[yearIdx]);
+    if (offset < yd) break;
+    offset -= yd;
+    yearIdx += 1;
   }
+  if (yearIdx >= LUNAR_INFO.length) return null;
+
+  const code = LUNAR_INFO[yearIdx];
+  const leapMonth = code & 0xf;
+  for (let m = 1; m <= 12; m += 1) {
+    const mDays = code & (0x10000 >> m) ? 30 : 29;
+    if (offset < mDays) {
+      return { month: LUNAR_MONTH_NAMES[m], day: offset + 1 };
+    }
+    offset -= mDays;
+    if (leapMonth === m) {
+      const lDays = code & 0x10000 ? 30 : 29;
+      if (offset < lDays) {
+        return { month: `闰${LUNAR_MONTH_NAMES[m]}`, day: offset + 1 };
+      }
+      offset -= lDays;
+    }
+  }
+  return null;
 }
 
 function qingmingDayInApril(year: number): number {

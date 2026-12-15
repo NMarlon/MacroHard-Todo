@@ -388,18 +388,45 @@ export function TimeblockPickerSheet({
             )}
           </View>
 
-          {/* 与 SchedulePickerSheet 视觉一致、与 PC TimeblockPicker 逻辑一致的表单区 */}
+          {/* 与 SchedulePickerSheet 视觉一致、与 PC TimeblockPicker 逻辑与下拉控件一致的表单区 */}
           <View style={[styles.formSection, { borderTopColor: palette.border }]}>
             <Pressable
-              style={[styles.row, { borderBottomColor: palette.border }]}
+              style={[
+                styles.row,
+                { borderBottomColor: palette.border },
+                openPanel === "start" && {
+                  backgroundColor: palette.dark ? "#1c3144" : "#f0f6fc",
+                },
+              ]}
               onPress={() => {
                 setYearMonthOpen(false);
                 setOpenPanel((v) => (v === "start" ? null : "start"));
               }}
             >
+              {openPanel === "start" ? (
+                <View
+                  style={[
+                    styles.activeBar,
+                    { backgroundColor: palette.accent },
+                  ]}
+                />
+              ) : null}
               <View style={styles.rowIconLabel}>
-                <Clock size={18} color={palette.textSecondary} />
-                <Text style={[styles.rowLabel, { color: palette.text }]}>
+                <Clock
+                  size={18}
+                  color={
+                    openPanel === "start" ? palette.accent : palette.textSecondary
+                  }
+                />
+                <Text
+                  style={[
+                    styles.rowLabel,
+                    {
+                      color: openPanel === "start" ? palette.accent : palette.text,
+                      fontWeight: openPanel === "start" ? "600" : "400",
+                    },
+                  ]}
+                >
                   {t("calendar.timeblockStartTime")}
                 </Text>
               </View>
@@ -409,21 +436,29 @@ export function TimeblockPickerSheet({
                 </Text>
                 <View
                   style={[
-                    styles.timePill,
+                    styles.selectBox,
                     {
                       backgroundColor:
                         openPanel === "start" ? palette.accent : palette.bgGrouped,
+                      borderColor:
+                        openPanel === "start" ? palette.accent : palette.border,
                     },
                   ]}
                 >
                   <Text
+                    numberOfLines={1}
                     style={[
-                      styles.timePillText,
-                      { color: openPanel === "start" ? "#ffffff" : palette.accent },
+                      styles.selectBoxText,
+                      { color: openPanel === "start" ? "#ffffff" : palette.text },
                     ]}
                   >
                     {startLabel}
                   </Text>
+                  {openPanel === "start" ? (
+                    <ChevronUp size={13} color="#ffffff" />
+                  ) : (
+                    <ChevronDown size={13} color={palette.textSecondary} />
+                  )}
                 </View>
               </View>
             </Pressable>
@@ -457,15 +492,45 @@ export function TimeblockPickerSheet({
             ) : null}
 
             <Pressable
-              style={[styles.row, { borderBottomColor: palette.border }]}
+              style={[
+                styles.row,
+                { borderBottomColor: palette.border },
+                openPanel === "duration" && {
+                  backgroundColor: palette.dark ? "#1c3144" : "#f0f6fc",
+                },
+              ]}
               onPress={() => {
                 setYearMonthOpen(false);
                 setOpenPanel((v) => (v === "duration" ? null : "duration"));
               }}
             >
+              {openPanel === "duration" ? (
+                <View
+                  style={[
+                    styles.activeBar,
+                    { backgroundColor: palette.accent },
+                  ]}
+                />
+              ) : null}
               <View style={styles.rowIconLabel}>
-                <Hourglass size={18} color={palette.textSecondary} />
-                <Text style={[styles.rowLabel, { color: palette.text }]}>
+                <Hourglass
+                  size={18}
+                  color={
+                    openPanel === "duration"
+                      ? palette.accent
+                      : palette.textSecondary
+                  }
+                />
+                <Text
+                  style={[
+                    styles.rowLabel,
+                    {
+                      color:
+                        openPanel === "duration" ? palette.accent : palette.text,
+                      fontWeight: openPanel === "duration" ? "600" : "400",
+                    },
+                  ]}
+                >
                   {t("calendar.timeblockFocusDuration")}
                 </Text>
               </View>
@@ -475,26 +540,34 @@ export function TimeblockPickerSheet({
                 </Text>
                 <View
                   style={[
-                    styles.timePill,
+                    styles.selectBox,
                     {
                       backgroundColor:
                         openPanel === "duration"
                           ? palette.accent
                           : palette.bgGrouped,
+                      borderColor:
+                        openPanel === "duration" ? palette.accent : palette.border,
                     },
                   ]}
                 >
                   <Text
+                    numberOfLines={1}
                     style={[
-                      styles.timePillText,
+                      styles.selectBoxText,
                       {
                         color:
-                          openPanel === "duration" ? "#ffffff" : palette.accent,
+                          openPanel === "duration" ? "#ffffff" : palette.text,
                       },
                     ]}
                   >
                     {formatDurationShort(effectiveDuration, isZh)}
                   </Text>
+                  {openPanel === "duration" ? (
+                    <ChevronUp size={13} color="#ffffff" />
+                  ) : (
+                    <ChevronDown size={13} color={palette.textSecondary} />
+                  )}
                 </View>
               </View>
             </Pressable>
@@ -650,12 +723,22 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   row: {
+    position: "relative",
     height: 50,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 18,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  activeBar: {
+    position: "absolute",
+    left: 0,
+    top: 8,
+    bottom: 8,
+    width: 3,
+    borderTopRightRadius: 2,
+    borderBottomRightRadius: 2,
   },
   rowIconLabel: {
     flexDirection: "row",
@@ -671,17 +754,21 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   rowVal: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontVariant: ["tabular-nums"],
   },
-  timePill: {
-    height: 30,
+  selectBox: {
+    width: 98,
+    height: 32,
     paddingHorizontal: 10,
-    borderRadius: 4,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
+    gap: 4,
   },
-  timePillText: {
+  selectBoxText: {
     fontSize: 13.5,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],

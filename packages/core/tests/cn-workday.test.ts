@@ -202,13 +202,46 @@ describe("Chinese statutory workday recurrence (#7)", () => {
       text: "圣诞",
       kind: "festival",
     });
-    // Regular lunar day & lunar month first day
+    // Regular lunar day & lunar month first day (including 31st & cross-year dates)
     expect(getChineseDaySubLabel("2026-12-08")).toEqual({
       text: "三十",
       kind: "lunar",
     });
     expect(getChineseDaySubLabel("2026-12-09")).toEqual({
       text: "冬月",
+      kind: "lunar",
+    });
+    expect(getChineseDaySubLabel("2026-12-15")).toEqual({
+      text: "初七",
+      kind: "lunar",
+    });
+    expect(getChineseDaySubLabel("2026-12-31")).toEqual({
+      text: "廿三",
+      kind: "lunar",
+    });
+    expect(getChineseDaySubLabel("2027-01-08")).toEqual({
+      text: "腊月",
+      kind: "lunar",
+    });
+    expect(getChineseDaySubLabel("2027-02-05")).toEqual({
+      text: "除夕",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2027-02-06")).toEqual({
+      text: "春节",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2027-06-09")).toEqual({
+      text: "端午",
+      kind: "festival",
+    });
+    expect(getChineseDaySubLabel("2027-09-15")).toEqual({
+      text: "中秋",
+      kind: "festival",
+    });
+    // Leap month first day (2025 闰六月)
+    expect(getChineseDaySubLabel("2025-07-25")).toEqual({
+      text: "闰六月",
       kind: "lunar",
     });
   });
