@@ -1450,7 +1450,7 @@ export default function TaskListScreen() {
                   />
                 </Pressable>
               </View>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <EmptyStateView

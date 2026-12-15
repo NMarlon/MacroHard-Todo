@@ -10,7 +10,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -103,6 +102,7 @@ import { RepeatPickerSheet } from "../../src/components/RepeatPickerSheet";
 import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { usePalette } from "../../src/theme/colors";
+import { SwitchRow } from "../../src/components/PickerValueRow";
 
 function formatFileSize(bytes: number): string {
   if (!bytes || bytes <= 0) return "";
@@ -661,29 +661,18 @@ export default function TaskDetailScreen() {
 
         {/* 日程全天行：标准原生 Switch 开关（对齐 PC 端 Fluent 规范） */}
         {isEvent ? (
-          <View
-            style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          >
-            <Clock size={20} color={palette.textSecondary} />
-            <Text style={[styles.attrText, { color: palette.text }]}>
-              {t("schedule.allDay")}
-            </Text>
-            <Switch
-              value={allDay}
-              onValueChange={(next) =>
-                updateTask(
-                  task.id,
-                  toggleScheduleAllDay(taskToScheduleFields(task), next, today),
-                )
-              }
-              trackColor={{
-                false: palette.dark ? "#48484c" : "#c7c7cc",
-                true: palette.accent,
-              }}
-              thumbColor="#ffffff"
-              accessibilityLabel={t("schedule.allDay")}
-            />
-          </View>
+          <SwitchRow
+            inset
+            icon={<Clock size={20} color={palette.textSecondary} />}
+            label={t("schedule.allDay")}
+            value={allDay}
+            onValueChange={(next) =>
+              updateTask(
+                task.id,
+                toggleScheduleAllDay(taskToScheduleFields(task), next, today),
+              )
+            }
+          />
         ) : null}
 
         {/* 日期与时间段 */}
@@ -1521,14 +1510,15 @@ const styles = StyleSheet.create({
   attrRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
-    paddingVertical: 16,
+    gap: 12,
+    minHeight: 52,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
 
   attrText: {
     flex: 1,
-    fontSize: 15.5,
+    fontSize: 16,
   },
   tagsSection: {
     paddingVertical: 14,

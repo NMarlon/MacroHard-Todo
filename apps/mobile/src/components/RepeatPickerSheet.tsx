@@ -30,6 +30,7 @@ import {
 } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
+import { PickerValueRow } from "./PickerValueRow";
 import { BottomSheetOverlay } from "./BottomSheetOverlay";
 import {
   WheelColumn,
@@ -452,41 +453,26 @@ export function RepeatPickerSheet({
           ) : null}
 
           {/* 可选结束日期 */}
-          <Pressable
-            style={[styles.endDateRow, { borderTopColor: palette.border }]}
+          <PickerValueRow
+            mode="navigate"
+            divider="top"
+            label={t("repeat.endDate")}
+            value={endDate ? dueDateLabel(endDate, locale) : "—"}
             onPress={() => {
               setEndMonthCursor(endDate ?? todayISO());
               setMode("endDate");
             }}
-          >
-            <Text style={[styles.basisLabel, { color: palette.textSecondary }]}>
-              {t("repeat.endDate")}
-            </Text>
-            <View style={styles.endDateRight}>
-              <Text
-                style={{
-                  fontSize: 14,
-                  fontWeight: endDate ? "600" : "400",
-                  color: endDate ? palette.accent : palette.textMuted,
-                }}
+            trailingAction={endDate ? (
+              <Pressable
+                style={styles.clearDate}
+                accessibilityRole="button"
+                accessibilityLabel={`${t("common.clear")} ${t("repeat.endDate")}`}
+                onPress={() => setEndDate(undefined)}
               >
-                {endDate ? dueDateLabel(endDate, locale) : "—"}
-              </Text>
-              {endDate ? (
-                <Pressable
-                  hitSlop={8}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    setEndDate(undefined);
-                  }}
-                >
-                  <X size={15} color={palette.textMuted} />
-                </Pressable>
-              ) : (
-                <ChevronRight size={16} color={palette.textMuted} />
-              )}
-            </View>
-          </Pressable>
+                <X size={15} color={palette.textMuted} />
+              </Pressable>
+            ) : null}
+          />
         </>
       ) : null}
 
@@ -682,19 +668,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 6,
   },
-  endDateRow: {
-    flexDirection: "row",
+  clearDate: {
+    width: 48,
+    minHeight: 52,
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 14,
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  endDateRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
+    justifyContent: "center",
   },
   endCalHead: {
     flexDirection: "row",

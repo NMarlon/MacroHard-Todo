@@ -1,39 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { Clock, Hourglass } from "lucide-react-native";
 import {
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Clock,
-  Hourglass,
-} from "lucide-react-native";
-import {
-  calendarMonthGrid,
-  formatYearMonth,
   hhmmToMinutes,
   isoToDate,
   minutesToHHmm,
-  resolveWeekStartsOn,
   sanitizeTaskTimeblock,
   todayISO,
-  type MessageKey,
   type TaskTimeblock,
   type WeekStartsOnSetting,
 } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
-import { getLunarDayLabel } from "../utils/lunar";
-import { YearMonthWheelPicker } from "./TimeWheelPicker";
+import { PickerValueRow } from "./PickerValueRow";
+import { CalendarEditor } from "./CalendarEditor";
+import { TimeWheelPicker } from "./TimeWheelPicker";
 import {
   WheelColumn,
   WheelPickerContainer,
@@ -78,7 +59,6 @@ export function TimeblockPickerSheet({
   onClose,
   onConfirm,
 }: TimeblockPickerSheetProps) {
-  const insets = useSafeAreaInsets();
   const palette = usePalette();
   const { locale, t } = useI18n();
   const isZh = locale === "zh-CN";
@@ -116,44 +96,6 @@ export function TimeblockPickerSheet({
     setOpenPanel(null);
   }, [visible, value, defaultDate, today]);
 
-  const firstDay = useMemo(
-    () => resolveWeekStartsOn(weekStartsOn),
-    [weekStartsOn],
-  );
-
-  const weekdayHeaders = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, i) =>
-        t(`weekday.short.${(firstDay + i) % 7}` as MessageKey),
-      ),
-    [firstDay, t],
-  );
-
-  const monthCells = useMemo(
-    () => calendarMonthGrid(cursorYear, cursorMonth, firstDay),
-    [cursorYear, cursorMonth, firstDay],
-  );
-
-  const stepMonth = (delta: number) => {
-    const next = new Date(cursorYear, cursorMonth + delta, 1);
-    setCursorYear(next.getFullYear());
-    setCursorMonth(next.getMonth());
-  };
-
-  const jumpToToday = () => {
-    const d = isoToDate(today);
-    const alreadyInTodayMonth =
-      cursorYear === d.getFullYear() &&
-      cursorMonth === d.getMonth() &&
-      !yearMonthOpen;
-    setCursorYear(d.getFullYear());
-    setCursorMonth(d.getMonth());
-    setYearMonthOpen(false);
-    if (alreadyInTodayMonth) {
-      setSelectedDate(today);
-    }
-  };
-
   // 与 PC 端 TimeblockPicker 完全一致的开始时间 / 时长联动约束
   const startHour = Math.floor(startMin / 60);
   const startMinute = startMin % 60;
@@ -162,11 +104,6 @@ export function TimeblockPickerSheet({
   const startLabel = minutesToHHmm(startMin);
   const endLabel = minutesToHHmm(
     Math.min(END_OF_DAY_MINUTES, startMin + effectiveDuration),
-  );
-
-  const hourOptions = useMemo<WheelOption<number>[]>(
-    () => Array.from({ length: 24 }, (_, i) => ({ value: i, label: pad2(i) })),
-    [],
   );
 
   const minuteOptions = useMemo<WheelOption<number>[]>(() => {
@@ -207,581 +144,86 @@ export function TimeblockPickerSheet({
   };
 
   return (
-    <Modal
+    <CalendarEditor
       visible={visible}
-      animationType="slide"
-      presentationStyle={Platform.OS === "ios" ? "pageSheet" : "fullScreen"}
-      onRequestClose={onClose}
+      today={today}
+      weekStartsOn={weekStartsOn}
+      cursorYear={cursorYear}
+      cursorMonth={cursorMonth}
+      setCursorYear={setCursorYear}
+      setCursorMonth={setCursorMonth}
+      yearMonthOpen={yearMonthOpen}
+      setYearMonthOpen={setYearMonthOpen}
+      onClose={onClose}
+      title={t("calendar.timeblockAdd")}
+      startDate={selectedDate}
+      onSelect={(iso) => {
+        setOpenPanel(null);
+        setSelectedDate(iso);
+      }}
+      onToggleMonth={() => {
+        setOpenPanel(null);
+        setYearMonthOpen((v) => !v);
+      }}
+      onDone={() => onConfirm({
+        date: selectedDate || today,
+        startTime: startLabel,
+        endTime: endLabel,
+      })}
+      clearLabel={t("calendar.timeblockClear")}
+      onClear={existing ? () => onConfirm(null) : undefined}
     >
-      <View
-        style={[
-          styles.fullPage,
-          {
-            backgroundColor: palette.card,
-            paddingTop: Platform.OS === "ios" ? 18 : insets.top + 12,
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.headerRow,
-            {
-              borderBottomColor: palette.border,
-              borderBottomWidth: StyleSheet.hairlineWidth,
-            },
-          ]}
-        >
-          <Pressable style={styles.headerSide} onPress={onClose} hitSlop={10}>
-            <Text style={{ color: palette.textSecondary, fontSize: 16 }}>
-              {t("common.cancel")}
-            </Text>
-          </Pressable>
-          <Text style={[styles.headerTitle, { color: palette.text }]}>
-            {t("calendar.timeblockAdd")}
-          </Text>
-          <Pressable
-            style={[styles.headerSide, styles.headerRight]}
-            onPress={() => {
-              onConfirm({
-                date: selectedDate || today,
-                startTime: startLabel,
-                endTime: endLabel,
-              });
-              onClose();
-            }}
-            hitSlop={10}
-          >
-            <Text style={{ color: palette.accent, fontSize: 16, fontWeight: "600" }}>
-              {t("common.done")}
-            </Text>
-          </Pressable>
+      <PickerValueRow
+        mode="inline"
+        icon={<Clock size={20} color={palette.textSecondary} />}
+        label={t("calendar.timeblockStartTime")}
+        hint={selectedDate}
+        value={startLabel}
+        expanded={openPanel === "start"}
+        onPress={() => {
+          setYearMonthOpen(false);
+          setOpenPanel((v) => v === "start" ? null : "start");
+        }}
+      />
+      {openPanel === "start" ? (
+        <View style={[styles.wheelWrap, { borderBottomColor: palette.border }]}>
+          <TimeWheelPicker
+            hour={startHour}
+            minute={startMinute}
+            minuteOptions={minuteOptions}
+            onChangeHour={handleChangeHour}
+            onChangeMinute={handleChangeMinute}
+          />
         </View>
-
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom, 20) + 12 },
-          ]}
-          showsVerticalScrollIndicator={false}
-          nestedScrollEnabled
-        >
-          <View style={styles.monthHeader}>
-            <Pressable
-              style={styles.monthTitleBtn}
-              onPress={() => {
-                setOpenPanel(null);
-                setYearMonthOpen((v) => !v);
-              }}
-              hitSlop={8}
-            >
-              <Text style={[styles.monthTitle, { color: palette.text }]}>
-                {formatYearMonth(cursorYear, cursorMonth, locale)}
-              </Text>
-              {yearMonthOpen ? (
-                <ChevronUp size={16} color={palette.textSecondary} />
-              ) : (
-                <ChevronDown size={16} color={palette.textSecondary} />
-              )}
-            </Pressable>
-            <View style={styles.monthNavGroup}>
-              <Pressable onPress={() => stepMonth(-1)} hitSlop={10} style={styles.navBtn}>
-                <ChevronLeft size={18} color={palette.textSecondary} />
-              </Pressable>
-              <Pressable
-                onPress={jumpToToday}
-                hitSlop={8}
-                style={styles.todayBtn}
-                accessibilityRole="button"
-                accessibilityLabel={t("calendar.today")}
-              >
-                <Text style={[styles.todayBtnText, { color: palette.accent }]}>
-                  {t("calendar.today")}
-                </Text>
-              </Pressable>
-              <Pressable onPress={() => stepMonth(1)} hitSlop={10} style={styles.navBtn}>
-                <ChevronRight size={18} color={palette.textSecondary} />
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.calendarSlot}>
-            {yearMonthOpen ? (
-              <View style={styles.wheelCenter}>
-                <YearMonthWheelPicker
-                  year={cursorYear}
-                  month={cursorMonth}
-                  onChangeYear={setCursorYear}
-                  onChangeMonth={setCursorMonth}
-                />
-              </View>
-            ) : (
-              <View style={styles.calBody}>
-                <View style={styles.weekRow}>
-                  {weekdayHeaders.map((lbl, idx) => (
-                    <Text
-                      key={idx}
-                      style={[styles.weekCell, { color: palette.textMuted }]}
-                    >
-                      {lbl}
-                    </Text>
-                  ))}
-                </View>
-
-                <View style={styles.calGrid}>
-                  {monthCells.map((cell) => {
-                    const selected = selectedDate === cell.iso;
-                    const isToday = cell.iso === today;
-                    const lunar = isZh ? getLunarDayLabel(isoToDate(cell.iso)) : "";
-                    return (
-                      <Pressable
-                        key={cell.iso}
-                        style={[
-                          styles.dayCell,
-                          selected && {
-                            backgroundColor: palette.accent,
-                            borderRadius: 6,
-                          },
-                        ]}
-                        onPress={() => {
-                          setOpenPanel(null);
-                          setSelectedDate(cell.iso);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.dayText,
-                            {
-                              color: selected
-                                ? "#ffffff"
-                                : isToday
-                                  ? palette.accent
-                                  : cell.inMonth
-                                    ? palette.text
-                                    : palette.textMuted,
-                            },
-                            (selected || isToday) && { fontWeight: "700" },
-                          ]}
-                        >
-                          {cell.day}
-                        </Text>
-                        {lunar ? (
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.lunarText,
-                              {
-                                color: selected
-                                  ? "rgba(255,255,255,0.82)"
-                                  : palette.textMuted,
-                              },
-                            ]}
-                          >
-                            {lunar}
-                          </Text>
-                        ) : null}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-          </View>
-
-          {/* 与 SchedulePickerSheet 视觉一致、与 PC TimeblockPicker 逻辑与下拉控件一致的表单区 */}
-          <View style={[styles.formSection, { borderTopColor: palette.border }]}>
-            <Pressable
-              style={[
-                styles.row,
-                { borderBottomColor: palette.border },
-                openPanel === "start" && {
-                  backgroundColor: palette.dark ? "#1c3144" : "#f0f6fc",
-                },
-              ]}
-              onPress={() => {
-                setYearMonthOpen(false);
-                setOpenPanel((v) => (v === "start" ? null : "start"));
-              }}
-            >
-              {openPanel === "start" ? (
-                <View
-                  style={[
-                    styles.activeBar,
-                    { backgroundColor: palette.accent },
-                  ]}
-                />
-              ) : null}
-              <View style={styles.rowIconLabel}>
-                <Clock
-                  size={18}
-                  color={
-                    openPanel === "start" ? palette.accent : palette.textSecondary
-                  }
-                />
-                <Text
-                  style={[
-                    styles.rowLabel,
-                    {
-                      color: openPanel === "start" ? palette.accent : palette.text,
-                      fontWeight: openPanel === "start" ? "600" : "400",
-                    },
-                  ]}
-                >
-                  {t("calendar.timeblockStartTime")}
-                </Text>
-              </View>
-              <View style={styles.rowRightGroup}>
-                <Text style={[styles.rowVal, { color: palette.textSecondary }]}>
-                  {selectedDate}
-                </Text>
-                <View
-                  style={[
-                    styles.selectBox,
-                    {
-                      backgroundColor:
-                        openPanel === "start" ? palette.accent : palette.bgGrouped,
-                      borderColor:
-                        openPanel === "start" ? palette.accent : palette.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.selectBoxText,
-                      { color: openPanel === "start" ? "#ffffff" : palette.text },
-                    ]}
-                  >
-                    {startLabel}
-                  </Text>
-                  {openPanel === "start" ? (
-                    <ChevronUp size={13} color="#ffffff" />
-                  ) : (
-                    <ChevronDown size={13} color={palette.textSecondary} />
-                  )}
-                </View>
-              </View>
-            </Pressable>
-
-            {openPanel === "start" ? (
-              <View
-                style={[
-                  styles.wheelWrap,
-                  {
-                    borderBottomColor: palette.border,
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                  },
-                ]}
-              >
-                <WheelPickerContainer gap={18}>
-                  <WheelColumn
-                    options={hourOptions}
-                    value={startHour}
-                    onChange={handleChangeHour}
-                    loop
-                    width={68}
-                  />
-                  <WheelColumn
-                    options={minuteOptions}
-                    value={startMinute}
-                    onChange={handleChangeMinute}
-                    width={68}
-                  />
-                </WheelPickerContainer>
-              </View>
-            ) : null}
-
-            <Pressable
-              style={[
-                styles.row,
-                { borderBottomColor: palette.border },
-                openPanel === "duration" && {
-                  backgroundColor: palette.dark ? "#1c3144" : "#f0f6fc",
-                },
-              ]}
-              onPress={() => {
-                setYearMonthOpen(false);
-                setOpenPanel((v) => (v === "duration" ? null : "duration"));
-              }}
-            >
-              {openPanel === "duration" ? (
-                <View
-                  style={[
-                    styles.activeBar,
-                    { backgroundColor: palette.accent },
-                  ]}
-                />
-              ) : null}
-              <View style={styles.rowIconLabel}>
-                <Hourglass
-                  size={18}
-                  color={
-                    openPanel === "duration"
-                      ? palette.accent
-                      : palette.textSecondary
-                  }
-                />
-                <Text
-                  style={[
-                    styles.rowLabel,
-                    {
-                      color:
-                        openPanel === "duration" ? palette.accent : palette.text,
-                      fontWeight: openPanel === "duration" ? "600" : "400",
-                    },
-                  ]}
-                >
-                  {t("calendar.timeblockFocusDuration")}
-                </Text>
-              </View>
-              <View style={styles.rowRightGroup}>
-                <Text style={[styles.rowVal, { color: palette.textSecondary }]}>
-                  {startLabel} – {endLabel}
-                </Text>
-                <View
-                  style={[
-                    styles.selectBox,
-                    {
-                      backgroundColor:
-                        openPanel === "duration"
-                          ? palette.accent
-                          : palette.bgGrouped,
-                      borderColor:
-                        openPanel === "duration" ? palette.accent : palette.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.selectBoxText,
-                      {
-                        color:
-                          openPanel === "duration" ? "#ffffff" : palette.text,
-                      },
-                    ]}
-                  >
-                    {formatDurationShort(effectiveDuration, isZh)}
-                  </Text>
-                  {openPanel === "duration" ? (
-                    <ChevronUp size={13} color="#ffffff" />
-                  ) : (
-                    <ChevronDown size={13} color={palette.textSecondary} />
-                  )}
-                </View>
-              </View>
-            </Pressable>
-
-            {openPanel === "duration" ? (
-              <View
-                style={[
-                  styles.wheelWrap,
-                  {
-                    borderBottomColor: palette.border,
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                  },
-                ]}
-              >
-                <WheelPickerContainer>
-                  <WheelColumn
-                    options={durationOptions}
-                    value={effectiveDuration}
-                    onChange={setDuration}
-                    width={220}
-                  />
-                </WheelPickerContainer>
-              </View>
-            ) : null}
-          </View>
-
-          {existing ? (
-            <Pressable
-              style={[
-                styles.clearBtn,
-                {
-                  borderColor: palette.border,
-                  backgroundColor: palette.bgGrouped,
-                },
-              ]}
-              onPress={() => {
-                onConfirm(null);
-                onClose();
-              }}
-            >
-              <Text style={{ color: palette.danger, fontSize: 15, fontWeight: "500" }}>
-                {t("calendar.timeblockClear")}
-              </Text>
-            </Pressable>
-          ) : null}
-        </ScrollView>
-      </View>
-    </Modal>
+      ) : null}
+      <PickerValueRow
+        mode="inline"
+        icon={<Hourglass size={20} color={palette.textSecondary} />}
+        label={t("calendar.timeblockFocusDuration")}
+        hint={`${startLabel} – ${endLabel}`}
+        value={formatDurationShort(effectiveDuration, isZh)}
+        expanded={openPanel === "duration"}
+        onPress={() => {
+          setYearMonthOpen(false);
+          setOpenPanel((v) => v === "duration" ? null : "duration");
+        }}
+      />
+      {openPanel === "duration" ? (
+        <View style={[styles.wheelWrap, { borderBottomColor: palette.border }]}>
+          <WheelPickerContainer>
+            <WheelColumn
+              options={durationOptions}
+              value={effectiveDuration}
+              onChange={setDuration}
+              width={220}
+            />
+          </WheelPickerContainer>
+        </View>
+      ) : null}
+    </CalendarEditor>
   );
 }
 
 const styles = StyleSheet.create({
-  fullPage: {
-    flex: 1,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 18,
-    paddingBottom: 14,
-  },
-  headerSide: {
-    minWidth: 56,
-  },
-  headerRight: {
-    alignItems: "flex-end",
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "600",
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    gap: 12,
-  },
-  monthHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 4,
-  },
-  monthTitleBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 4,
-  },
-  monthNavGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  todayBtn: {
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
-  todayBtnText: {
-    fontSize: 13.5,
-    fontWeight: "600",
-  },
-  navBtn: {
-    padding: 4,
-  },
-  monthTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  calendarSlot: {
-    height: 292,
-  },
-  wheelCenter: {
-    flex: 1,
-    justifyContent: "center",
-  },
-  calBody: {
-    flex: 1,
-  },
-  weekRow: {
-    flexDirection: "row",
-    height: 22,
-    alignItems: "center",
-    marginBottom: 6,
-  },
-  weekCell: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 12,
-  },
-  calGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  dayCell: {
-    width: "14.2857%",
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dayText: {
-    fontSize: 13.5,
-  },
-  lunarText: {
-    fontSize: 9.5,
-    marginTop: 1,
-  },
-  formSection: {
-    marginHorizontal: -16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  row: {
-    position: "relative",
-    height: 50,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 18,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  activeBar: {
-    position: "absolute",
-    left: 0,
-    top: 8,
-    bottom: 8,
-    width: 3,
-    borderTopRightRadius: 2,
-    borderBottomRightRadius: 2,
-  },
-  rowIconLabel: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  rowLabel: {
-    fontSize: 15,
-  },
-  rowRightGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  rowVal: {
-    fontSize: 13.5,
-    fontVariant: ["tabular-nums"],
-  },
-  selectBox: {
-    width: 98,
-    height: 32,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 4,
-  },
-  selectBoxText: {
-    fontSize: 13.5,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
-  },
-  wheelWrap: {
-    paddingVertical: 4,
-  },
-  clearBtn: {
-    height: 44,
-    borderRadius: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 8,
-  },
+  wheelWrap: { paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth },
 });

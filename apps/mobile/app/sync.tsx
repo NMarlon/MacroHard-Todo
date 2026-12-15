@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -33,6 +32,7 @@ import { mobileAdapter } from "../src/adapter/mobileAdapter";
 import { useI18n } from "../src/hooks/useI18n";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
+import { SwitchRow } from "../src/components/PickerValueRow";
 
 type ProviderId = "jianguoyun" | "nextcloud" | "custom";
 
@@ -407,11 +407,13 @@ export default function SyncScreen() {
                 style={[styles.divider, { backgroundColor: palette.border }]}
               />
 
-              <View style={styles.switchRow}>
-                <View style={styles.encryptTitleRow}>
-                  <Text style={{ color: palette.text, fontSize: 15 }}>
-                    {t("sync.encrypt")}
-                  </Text>
+              <SwitchRow
+                inset
+                last
+                label={t("sync.encrypt")}
+                value={encrypt}
+                onValueChange={setEncrypt}
+                badge={
                   <View
                     style={[
                       styles.badge,
@@ -427,13 +429,8 @@ export default function SyncScreen() {
                       AES-256
                     </Text>
                   </View>
-                </View>
-                <Switch
-                  value={encrypt}
-                  onValueChange={setEncrypt}
-                  trackColor={{ true: palette.accent }}
-                />
-              </View>
+                }
+              />
 
               {encrypt ? (
                 <View
@@ -643,16 +640,6 @@ const styles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
     marginVertical: 6,
-  },
-  switchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  encryptTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
   },
   badge: {
     paddingHorizontal: 7,

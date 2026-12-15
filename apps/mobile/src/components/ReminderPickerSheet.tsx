@@ -44,6 +44,7 @@ import {
 } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
+import { PickerValueRow } from "./PickerValueRow";
 import { getLunarDayLabel } from "../utils/lunar";
 import { BottomSheetOverlay } from "./BottomSheetOverlay";
 import { TimeWheelPicker, YearMonthWheelPicker } from "./TimeWheelPicker";
@@ -763,27 +764,13 @@ export function ReminderPickerSheet({
                 })}
               </Animated.View>
 
-              {/* 底部「选择时间 >」二级入口 */}
-              <Pressable
-                style={({ pressed }) => [
-                  styles.timeEntryRow,
-                  { borderTopColor: palette.border },
-                  pressed && { backgroundColor: palette.bgGrouped },
-                ]}
+              <PickerValueRow
+                mode="navigate"
+                divider="top"
+                label={t("date.pickTime")}
+                value={`${pad2(hour)}:${pad2(minute)}`}
                 onPress={() => setMode("time")}
-              >
-                <Text style={[styles.timeEntryLabel, { color: palette.text }]}>
-                  {t("date.pickTime")}
-                </Text>
-                <View style={styles.timeEntryRight}>
-                  <Text
-                    style={[styles.timeEntryValue, { color: palette.accent }]}
-                  >
-                    {pad2(hour)}:{pad2(minute)}
-                  </Text>
-                  <ChevronRight size={19} color={palette.textMuted} />
-                </View>
-              </Pressable>
+              />
             </>
           )}
         </>
@@ -951,28 +938,6 @@ const styles = StyleSheet.create({
   wheelSlot: {
     height: 392,
     justifyContent: "center",
-  },
-  timeEntryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  timeEntryLabel: {
-    fontSize: 16.5,
-  },
-  timeEntryRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  timeEntryValue: {
-    fontSize: 16.5,
-    fontWeight: "500",
-    fontVariant: ["tabular-nums"],
   },
   timeHeaderRow: {
     flexDirection: "row",

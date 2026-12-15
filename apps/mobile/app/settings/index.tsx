@@ -10,7 +10,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from "react-native";
@@ -70,6 +69,7 @@ import { useMobileStore } from "../../src/store/useMobileStore";
 import { useAvatar } from "../../src/hooks/useAvatar";
 import { APP_LOGO } from "../../src/theme/backgrounds";
 import { usePalette } from "../../src/theme/colors";
+import { PickerValueRow, SwitchRow } from "../../src/components/PickerValueRow";
 import {
   playMobileCompletionSound,
   previewMobileHaptic,
@@ -469,34 +469,19 @@ export default function SettingsScreen() {
             value={settings.confirmBeforeDelete}
             onValueChange={(v) => updateSettings({ confirmBeforeDelete: v })}
           />
-          <Pressable
-            style={[styles.linkRow, { borderBottomColor: palette.border }]}
+          <PickerValueRow
+            mode="navigate"
+            label={t("weekStart.label")}
+            value={weekStartsOnLabel(settings.weekStartsOn, locale)}
             onPress={() => router.push("/settings/week-start")}
-          >
-            <Text style={[styles.rowLabel, { color: palette.text }]}>
-              {t("weekStart.label")}
-            </Text>
-            <View style={styles.rowRight}>
-              <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
-                {weekStartsOnLabel(settings.weekStartsOn, locale)}
-              </Text>
-              <ChevronRight size={18} color={palette.textMuted} />
-            </View>
-          </Pressable>
-          <Pressable
-            style={[styles.linkRow, { borderBottomWidth: 0 }]}
+          />
+          <PickerValueRow
+            mode="navigate"
+            divider="none"
+            label={t("language.label")}
+            value={languageLabel}
             onPress={() => router.push("/settings/language" as Href)}
-          >
-            <Text style={[styles.rowLabel, { color: palette.text }]}>
-              {t("language.label")}
-            </Text>
-            <View style={styles.rowRight}>
-              <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
-                {languageLabel}
-              </Text>
-              <ChevronRight size={18} color={palette.textMuted} />
-            </View>
-          </Pressable>
+          />
         </View>
 
         {/* 3. 主题 */}
@@ -534,23 +519,10 @@ export default function SettingsScreen() {
         </Text>
         <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
           {SMART_LIST_ITEMS.map((item) => (
-            <View
+            <SwitchRow
               key={item.id}
-              style={[
-                styles.switchRow,
-                {
-                  borderBottomColor: palette.border,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                },
-              ]}
-            >
-              <View style={styles.iconRowLeft}>
-                <SmartListIcon id={item.id} color={item.color} />
-                <Text style={[styles.rowLabel, { color: palette.text }]}>
-                  {t(item.labelKey)}
-                </Text>
-              </View>
-              <Switch
+              icon={<SmartListIcon id={item.id} color={item.color} />}
+              label={t(item.labelKey)}
                 value={settings.smartListVisibility?.[item.id] !== false}
                 onValueChange={(v) =>
                   updateSettings({
@@ -560,13 +532,7 @@ export default function SettingsScreen() {
                     },
                   })
                 }
-                trackColor={{
-                  false: palette.dark ? "#48484c" : "#c7c7cc",
-                  true: palette.accent,
-                }}
-                thumbColor="#ffffff"
-              />
-            </View>
+            />
           ))}
           <SwitchRow
             label={t("settings.autoHideEmptySmartLists")}
@@ -590,20 +556,13 @@ export default function SettingsScreen() {
             value={settings.showOverdueInMyDay}
             onValueChange={(v) => updateSettings({ showOverdueInMyDay: v })}
           />
-          <Pressable
-            style={[styles.linkRow, { borderBottomWidth: 0 }]}
+          <PickerValueRow
+            mode="navigate"
+            divider="none"
+            label={t("settings.myDayRollover")}
+            value={rolloverLabel}
             onPress={() => setRolloverSheetOpen(true)}
-          >
-            <Text style={[styles.rowLabel, { color: palette.text }]}>
-              {t("settings.myDayRollover")}
-            </Text>
-            <View style={styles.rowRight}>
-              <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
-                {rolloverLabel}
-              </Text>
-              <ChevronRight size={18} color={palette.textMuted} />
-            </View>
-          </Pressable>
+          />
         </View>
 
         {/* 5. 通知 */}
@@ -612,33 +571,19 @@ export default function SettingsScreen() {
         </Text>
         <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
           <SwitchRow
-            icon={<Bell size={18} color={palette.textSecondary} />}
+            icon={<Bell size={20} color={palette.textSecondary} />}
             label={t("date.reminder")}
             value={settings.reminderEnabled}
             onValueChange={(v) => void handleToggleReminder(v)}
           />
-          <Pressable
-            style={[
-              styles.linkRow,
-              notifPerm === "denied"
-                ? { borderBottomColor: palette.border }
-                : { borderBottomWidth: 0 },
-            ]}
+          <PickerValueRow
+            mode="navigate"
+            icon={<BellDot size={20} color={palette.textSecondary} />}
+            divider={notifPerm === "denied" ? "bottom" : "none"}
+            label={t("notifications.badgeLabel")}
+            value={appBadgeModeLabel(settings.appBadgeMode, locale, true)}
             onPress={() => router.push("/settings/badge" as Href)}
-          >
-            <View style={styles.iconRowLeft}>
-              <BellDot size={18} color={palette.textSecondary} />
-              <Text style={[styles.rowLabel, { color: palette.text }]}>
-                {t("notifications.badgeLabel")}
-              </Text>
-            </View>
-            <View style={styles.rowRight}>
-              <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
-                {appBadgeModeLabel(settings.appBadgeMode, locale, true)}
-              </Text>
-              <ChevronRight size={18} color={palette.textMuted} />
-            </View>
-          </Pressable>
+          />
           {notifPerm === "denied" ? (
             <Pressable
               style={[styles.linkRow, { borderBottomWidth: 0 }]}
@@ -729,23 +674,13 @@ export default function SettingsScreen() {
             </View>
           </Pressable>
 
-          <Pressable
-            style={[styles.linkRow, { borderBottomColor: palette.border }]}
+          <PickerValueRow
+            mode="navigate"
+            icon={<Clock size={20} color={palette.textSecondary} />}
+            label={t("settings.autoPurge")}
+            value={purgeLabel}
             onPress={() => router.push("/settings/auto-purge")}
-          >
-            <View style={styles.iconRowLeft}>
-              <Clock size={18} color={palette.textSecondary} />
-              <Text style={[styles.rowLabel, { color: palette.text }]}>
-                {t("settings.autoPurge")}
-              </Text>
-            </View>
-            <View style={styles.rowRight}>
-              <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
-                {purgeLabel}
-              </Text>
-              <ChevronRight size={18} color={palette.textMuted} />
-            </View>
-          </Pressable>
+          />
 
           {/* 本地备份导入导出（JSON / CSV） */}
           <View style={styles.backupGridWrap}>
@@ -863,29 +798,13 @@ export default function SettingsScreen() {
             </Text>
           ) : null}
 
-          <View
-            style={[
-              styles.switchRow,
-              {
-                paddingHorizontal: 0,
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: palette.border,
-                borderBottomWidth: 0,
-                marginBottom: 8,
-              },
-            ]}
-          >
-            <Text style={[styles.rowLabel, { color: palette.text }]}>
-              {t("settings.autoCheckUpdates")}
-            </Text>
-            <Switch
+          <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border, marginBottom: 8 }}>
+            <SwitchRow
+              inset
+              last
+              label={t("settings.autoCheckUpdates")}
               value={settings.autoCheckUpdates}
               onValueChange={(v) => updateSettings({ autoCheckUpdates: v })}
-              trackColor={{
-                false: palette.dark ? "#48484c" : "#c7c7cc",
-                true: palette.accent,
-              }}
-              thumbColor="#ffffff"
             />
           </View>
 
@@ -1000,51 +919,6 @@ export default function SettingsScreen() {
   );
 }
 
-function SwitchRow({
-  icon,
-  label,
-  value,
-  onValueChange,
-  last,
-}: {
-  icon?: React.ReactNode;
-  label: string;
-  value: boolean;
-  onValueChange: (v: boolean) => void;
-  last?: boolean;
-}) {
-  const palette = usePalette();
-  return (
-    <View
-      style={[
-        styles.switchRow,
-        !last && {
-          borderBottomColor: palette.border,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-        },
-      ]}
-    >
-      {icon ? (
-        <View style={styles.iconRowLeft}>
-          {icon}
-          <Text style={[styles.rowLabel, { color: palette.text }]}>{label}</Text>
-        </View>
-      ) : (
-        <Text style={[styles.rowLabel, { color: palette.text }]}>{label}</Text>
-      )}
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{
-          false: palette.dark ? "#48484c" : "#c7c7cc",
-          true: palette.accent,
-        }}
-        thumbColor="#ffffff"
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
@@ -1119,14 +993,6 @@ const styles = StyleSheet.create({
   groupCard: {
     marginBottom: 16,
   },
-  switchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: 50,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
   iconRowLeft: {
     flexDirection: "row",
     alignItems: "center",
@@ -1138,18 +1004,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    minHeight: 50,
-    paddingHorizontal: 18,
+    minHeight: 52,
+    paddingHorizontal: 20,
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowLabel: {
-    fontSize: 15.5,
+    fontSize: 16,
     flex: 1,
     paddingRight: 10,
   },
   rowTitle: {
-    fontSize: 15.5,
+    fontSize: 16,
   },
   rowRight: {
     flexDirection: "row",

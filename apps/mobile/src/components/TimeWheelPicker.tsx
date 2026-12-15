@@ -28,6 +28,7 @@ function pad2(n: number): string {
 interface TimeWheelPickerProps {
   hour: number;
   minute: number;
+  minuteOptions?: WheelOption<number>[];
   onChangeHour: (hour: number) => void;
   onChangeMinute: (minute: number) => void;
 }
@@ -35,6 +36,7 @@ interface TimeWheelPickerProps {
 export function TimeWheelPicker({
   hour,
   minute,
+  minuteOptions,
   onChangeHour,
   onChangeMinute,
 }: TimeWheelPickerProps) {
@@ -42,7 +44,7 @@ export function TimeWheelPicker({
     () => Array.from({ length: 24 }, (_, i) => ({ value: i, label: pad2(i) })),
     [],
   );
-  const minuteOptions = useMemo<WheelOption<number>[]>(
+  const allMinutes = useMemo<WheelOption<number>[]>(
     () => Array.from({ length: 60 }, (_, i) => ({ value: i, label: pad2(i) })),
     [],
   );
@@ -57,10 +59,10 @@ export function TimeWheelPicker({
         width={68}
       />
       <WheelColumn
-        options={minuteOptions}
+        options={minuteOptions ?? allMinutes}
         value={minute}
         onChange={onChangeMinute}
-        loop
+        loop={!minuteOptions}
         width={68}
       />
     </WheelPickerContainer>
