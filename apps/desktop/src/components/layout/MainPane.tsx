@@ -108,6 +108,7 @@ import {
   CalendarDaysIcon,
   CalendarIcon,
   CalendarRangeIcon,
+  CloseSmallIcon,
   CompletedIcon,
   HomeIcon,
   LightbulbIcon,
@@ -873,11 +874,18 @@ export function MainPane({
           >
             {isMyDay && pendingRolloverTaskIds.length > 0 ? (
               <div className="rollover-banner" role="status">
-                <span className="rollover-banner-text">
-                  {t("task.rolloverPrompt", {
-                    count: pendingRolloverTaskIds.length,
-                  })}
-                </span>
+                <button
+                  type="button"
+                  className="rollover-banner-main"
+                  onClick={() => setSuggestOpen(true)}
+                >
+                  <SunIcon size={15} className="rollover-banner-icon" />
+                  <span className="rollover-banner-text">
+                    {t("task.rolloverPrompt", {
+                      count: pendingRolloverTaskIds.length,
+                    })}
+                  </span>
+                </button>
                 <div className="rollover-banner-actions">
                   <button
                     type="button"
@@ -888,10 +896,12 @@ export function MainPane({
                   </button>
                   <button
                     type="button"
-                    className="rollover-btn"
+                    className="rollover-close-btn"
                     onClick={() => dismissMyDayRollover()}
+                    aria-label={t("task.rolloverDismiss")}
+                    title={t("task.rolloverDismiss")}
                   >
-                    {t("task.rolloverDismiss")}
+                    <CloseSmallIcon size={14} />
                   </button>
                 </div>
               </div>

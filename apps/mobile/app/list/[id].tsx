@@ -32,6 +32,8 @@ import {
   Lightbulb,
   MoreHorizontal,
   SlidersHorizontal,
+  Sun,
+  X,
 } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
@@ -1280,44 +1282,6 @@ export default function TaskListScreen() {
             </View>
           </View>
         ) : null}
-        {isMyDay && pendingRolloverTaskIds.length > 0 ? (
-          <View
-            style={[
-              styles.rolloverBanner,
-              { backgroundColor: palette.card, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.rolloverText, { color: palette.text }]}>
-              {t("task.rolloverPrompt", {
-                count: pendingRolloverTaskIds.length,
-              })}
-            </Text>
-            <View style={styles.rolloverActions}>
-              <Pressable
-                style={[
-                  styles.rolloverBtn,
-                  { backgroundColor: visual.accent },
-                ]}
-                onPress={() => acceptMyDayRollover()}
-              >
-                <Text style={styles.rolloverBtnPrimaryText}>
-                  {t("task.rolloverAccept")}
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.rolloverBtn,
-                  { borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
-                ]}
-                onPress={() => dismissMyDayRollover()}
-              >
-                <Text style={[styles.rolloverBtnText, { color: palette.textSecondary }]}>
-                  {t("task.rolloverDismiss")}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
         {view.type === "smart" && view.id === "planned" && !isEventTab ? (
           <ScrollView
             horizontal
@@ -1398,6 +1362,96 @@ export default function TaskListScreen() {
           data={listRows}
           keyExtractor={keyExtractor}
           renderItem={renderRow}
+          ListHeaderComponent={
+            isMyDay && pendingRolloverTaskIds.length > 0 ? (
+              <View
+                style={[
+                  styles.rolloverBanner,
+                  {
+                    backgroundColor: pillBg,
+                    borderColor:
+                      visual.light || visual.darkFlat
+                        ? palette.border
+                        : "rgba(255,255,255,0.16)",
+                  },
+                ]}
+              >
+                <Pressable
+                  style={styles.rolloverInfo}
+                  onPress={() => setSuggestOpen(true)}
+                  hitSlop={4}
+                >
+                  <Sun
+                    size={16}
+                    color={
+                      visual.light || visual.darkFlat
+                        ? visual.accent
+                        : "#ffffff"
+                    }
+                  />
+                  <Text
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    style={[
+                      styles.rolloverText,
+                      {
+                        color:
+                          visual.light || visual.darkFlat
+                            ? palette.text
+                            : "#ffffff",
+                      },
+                    ]}
+                  >
+                    {t("task.rolloverShortPrompt", {
+                      count: pendingRolloverTaskIds.length,
+                    })}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.rolloverBtn,
+                    {
+                      backgroundColor:
+                        visual.light || visual.darkFlat
+                          ? visual.accent
+                          : palette.card,
+                    },
+                  ]}
+                  onPress={() => acceptMyDayRollover()}
+                >
+                  <Text
+                    style={[
+                      styles.rolloverBtnText,
+                      {
+                        color:
+                          visual.light || visual.darkFlat
+                            ? "#ffffff"
+                            : palette.text,
+                      },
+                    ]}
+                  >
+                    {t("task.rolloverAccept")}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={styles.rolloverCloseBtn}
+                  onPress={() => dismissMyDayRollover()}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("task.rolloverDismiss")}
+                >
+                  <X
+                    size={16}
+                    color={
+                      visual.light || visual.darkFlat
+                        ? palette.textMuted
+                        : "rgba(255,255,255,0.8)"
+                    }
+                  />
+                </Pressable>
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
             <EmptyStateView
               kind={emptySpec.kind}
@@ -1708,33 +1762,44 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   rolloverBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
     borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
-    gap: 10,
+    paddingLeft: 12,
+    paddingRight: 8,
+    paddingVertical: 7,
+    marginBottom: 8,
   },
-  rolloverText: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  rolloverActions: {
+  rolloverInfo: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  rolloverBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 7,
+  rolloverText: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: "500",
   },
-  rolloverBtnPrimaryText: {
-    color: "#ffffff",
-    fontSize: 13,
-    fontWeight: "600",
+  rolloverBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
   },
   rolloverBtnText: {
-    fontSize: 13,
-    fontWeight: "500",
+    fontSize: 12.5,
+    fontWeight: "600",
+  },
+  rolloverCloseBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
   },
   suggestFabWrap: {
     position: "absolute",
