@@ -27,4 +27,35 @@
   <string name="widget_config_show_meta">Show list and date</string>
   <string name="widget_config_save">Save</string>
   <string name="widget_config_cancel">Cancel</string>
+
+  <string name="widget_v6_title">Schedule &amp; Todos</string>
+  <string name="widget_v6_description">Day, week, month or list widget with tasks and schedule</string>
+  <string name="widget_v6_config_title">Widget settings</string>
+  <string name="widget_v6_config_type">Widget type</string>
+  <string name="widget_v6_type_day">Day · schedule for one day</string>
+  <string name="widget_v6_type_week">Week · week strip and selected day agenda</string>
+  <string name="widget_v6_type_month">Month · calendar grid and selected day details</string>
+  <string name="widget_v6_type_list">List · todos sorted by due date</string>
+  <string name="widget_v6_type_preview_day">Preview: today\'s events, focus timeblocks and due reminders by time.</string>
+  <string name="widget_v6_type_preview_week">Preview: 7-day strip with swatches and selected day agenda.</string>
+  <string name="widget_v6_type_preview_month">Preview: month grid with up to 2–3 items and +N overflow.</string>
+  <string name="widget_v6_type_preview_list">Preview: todos stamped once, sorted by due date/time.</string>
+  <string name="widget_v6_config_sources">Lists &amp; calendars</string>
+  <string name="widget_v6_config_show_completed">Show completed todos</string>
+  <string name="widget_v6_config_show_blocks">Show todo timeblocks</string>
+  <string name="widget_v6_config_opacity">Background opacity</string>
+  <string name="widget_v6_config_sources_required">Select at least one list</string>
+  <string name="widget_v6_today">Today</string>
+  <string name="widget_v6_loading">Open the app to refresh widgets</string>
+  <string name="widget_v6_out_of_range">Open the app to refresh this date</string>
+  <string name="widget_v6_empty_day">Nothing scheduled</string>
+  <string name="widget_v6_empty_list">No todos</string>
+  <string name="widget_v6_my_todos">My todos</string>
+  <string name="widget_v6_all_day">All day</string>
+  <string name="widget_v6_due">Due</string>
+  <string name="widget_v6_overdue">Overdue</string>
+  <string name="widget_v6_timeblock">Focus</string>
+  <string name="widget_v6_more">More</string>
+  <string name="widget_v6_weekday_short">Mon|Tue|Wed|Thu|Fri|Sat|Sun</string>
+  <string name="widget_v6_selected_day">Selected day</string>
 </resources>

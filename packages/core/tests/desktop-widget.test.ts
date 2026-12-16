@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_DESKTOP_WIDGET_OPACITY,
   DEFAULT_DESKTOP_WIDGET_SETTINGS,
+  DESKTOP_WIDGET_TYPE_SIZES,
   addDaysISO,
   buildCompletionStats,
   buildTimelineBuckets,
+  createDesktopWidgetInstance,
   isValidDesktopWidgetPinMode,
   matchDesktopWidgetSizePreset,
+  migrateLegacyDesktopWidget,
   normalizeDb,
+  normalizeDesktopWidgetInstance,
   normalizeDesktopWidgetSettings,
+  removeDesktopWidgetInstance,
   resolveDesktopWidgetTheme,
+  updateDesktopWidgetInstance,
   todayISO,
   widgetTaskSections,
   type Task,
@@ -259,5 +266,170 @@ describe("Desktop widget timeline & completion stats", () => {
     expect(stats.total).toBe(3);
     expect(stats.average).toBe(0.1);
     expect(stats.best).toEqual({ iso: "2026-12-08", count: 2 });
+  });
+});
+
+describe("Desktop widget v6 multi-instance config", () => {
+  it("normalizes per-instance settings with type defaults and deduped sources", () => {
+    const instance = normalizeDesktopWidgetInstance(
+      {
+        id: "  widget-a  ",
+        type: "week",
+        sourceIds: ["list_a", "list_a", "", "list_b"],
+        opacity: 1.4,
+        width: 9999,
+        height: 10,
+        themeMode: "night",
+        includeTimeblocks: false,
+      },
+      3,
+    );
+    expect(instance).toMatchObject({
+      id: "widget-a",
+      type: "week",
+      sourceIds: ["list_a", "list_b"],
+      opacity: 1,
+      width: 800,
+      height: 120,
+      themeMode: "night",
+      includeTimeblocks: false,
+      includeCompleted: false,
+      enabled: true,
+      pinMode: "normal",
+      locked: false,
+      clickThrough: false,
+    });
+    const fallback = normalizeDesktopWidgetInstance(undefined, 1);
+    expect(fallback.id).toBe("widget-2");
+    expect(fallback.type).toBe("list");
+    expect(fallback.width).toBe(DESKTOP_WIDGET_TYPE_SIZES.list.width);
+    expect(fallback.sourceIds).toBeUndefined();
+  });
+
+  it("migrates enabled legacy single-window settings into one instance and never auto-adds when disabled", () => {
+    const migrated = migrateLegacyDesktopWidget({
+      enabled: true,
+      viewKey: "list:list_work",
+      displayMode: "calendar",
+      pinMode: "bottom",
+      sizePreset: "custom",
+      themeMode: "dark",
+      showCompleted: true,
+      clickThrough: true,
+      locked: true,
+      opacity: 0.6,
+      x: 120,
+      y: 80,
+      width: 500,
+      height: 420,
+    });
+    expect(migrated).toHaveLength(1);
+    expect(migrated[0]).toMatchObject({
+      id: "widget-legacy",
+      type: "month",
+      enabled: true,
+      sourceIds: ["list_work"],
+      includeCompleted: true,
+      themeMode: "dark",
+      pinMode: "bottom",
+      locked: true,
+      clickThrough: true,
+      opacity: 0.6,
+      x: 120,
+      y: 80,
+      width: 500,
+      height: 420,
+      legacyViewKey: "list:list_work",
+      legacyDisplayMode: "calendar",
+    });
+
+    expect(migrateLegacyDesktopWidget(undefined)).toEqual([]);
+    expect(migrateLegacyDesktopWidget({ enabled: false })).toEqual([]);
+  });
+
+  it("is idempotent across normalizeDb calls and respects explicit empty instance lists", () => {
+    const legacyEnabled = normalizeDb({
+      deviceId: "dev_migrate",
+      settings: {
+        desktopWidget: {
+          enabled: true,
+          viewKey: "smart:myday",
+          displayMode: "list",
+          pinMode: "top",
+          locked: false,
+          opacity: 0.85,
+          width: 320,
+          height: 440,
+          x: 40,
+          y: 60,
+        },
+      } as never,
+    });
+    expect(legacyEnabled.settings.desktopWidgets).toHaveLength(1);
+    expect(legacyEnabled.settings.desktopWidgets?.[0]).toMatchObject({
+      id: "widget-legacy",
+      type: "list",
+      pinMode: "top",
+      legacyViewKey: "smart:myday",
+    });
+    const second = normalizeDb(legacyEnabled);
+    expect(second.settings.desktopWidgets).toEqual(
+      legacyEnabled.settings.desktopWidgets,
+    );
+
+    // 用户主动移除最后一个实例后显式保存 []，旧配置不得复活
+    const cleared = normalizeDb({
+      ...legacyEnabled,
+      settings: { ...legacyEnabled.settings, desktopWidgets: [] },
+    });
+    expect(cleared.settings.desktopWidgets).toEqual([]);
+
+    // 新实例列表存在时不再读取 legacy 字段
+    const kept = normalizeDb({
+      ...legacyEnabled,
+      settings: {
+        ...legacyEnabled.settings,
+        desktopWidgets: [
+          normalizeDesktopWidgetInstance({ id: "w1", type: "day", dateISO: "2026-12-15" }),
+        ],
+      },
+    });
+    expect(kept.settings.desktopWidgets?.map((w) => w.id)).toEqual(["w1"]);
+  });
+
+  it("creates unique instances and updates/removes one instance without touching others", () => {
+    const a = createDesktopWidgetInstance("month", {
+      id: "w-month",
+      dateISO: "2026-12-15",
+    });
+    const b = createDesktopWidgetInstance("month", {
+      id: "w-month-2",
+      dateISO: "2026-12-15",
+    });
+    expect(a).toMatchObject({
+      id: "w-month",
+      type: "month",
+      dateISO: "2026-12-15",
+      enabled: true,
+      includeCompleted: false,
+      includeTimeblocks: true,
+      opacity: DEFAULT_DESKTOP_WIDGET_OPACITY,
+    });
+    const auto = createDesktopWidgetInstance("day", {
+      existingIds: ["w-abc"],
+      now: 0xabc,
+    });
+    expect(auto.id).not.toBe("w-abc");
+
+    const instances = [a, b];
+    const updated = updateDesktopWidgetInstance(instances, "w-month", {
+      themeMode: "dark",
+      opacity: 0.5,
+    });
+    expect(updated[0]).toMatchObject({ id: "w-month", themeMode: "dark", opacity: 0.5 });
+    expect(updated[1]).toEqual(b);
+
+    const removed = removeDesktopWidgetInstance(instances, "w-month");
+    expect(removed.map((w) => w.id)).toEqual(["w-month-2"]);
   });
 });

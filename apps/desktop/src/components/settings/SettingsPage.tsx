@@ -5,16 +5,22 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../../adapter/api";
 import { useI18n } from "../../hooks/useI18n";
 import {
+  activeLists,
+  createDesktopWidgetInstance,
+  displayListName,
   getAgentBridgeReadiness,
   getWeekStartOptions,
-  normalizeDesktopWidgetSettings,
-  DESKTOP_WIDGET_SIZE_PRESETS,
+  listAccentColor,
+  normalizeDesktopWidgetInstances,
   profileDisplay,
+  removeDesktopWidgetInstance,
   resolveProfile,
+  todayISO,
+  updateDesktopWidgetInstance,
   type AppBadgeMode,
+  type DesktopWidgetInstance,
   type DesktopWidgetPinMode,
-  type DesktopWidgetSizePreset,
-  type DesktopWidgetThemeMode,
+  type DesktopWidgetType,
   type LanguageSetting,
   type MessageKey,
   type MyDayRolloverMode,
@@ -39,6 +45,9 @@ import {
   BotIcon,
   CalendarDaysIcon,
   CalendarIcon,
+  CalendarRangeIcon,
+  CalendarTodayIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   ClockIcon,
   CloseIcon,
@@ -50,8 +59,10 @@ import {
   FolderIcon,
   InfoIcon,
   LightbulbIcon,
+  ListIcon,
   OpenIcon,
   PinIcon,
+  PlusIcon,
   RefreshIcon,
   SlidersIcon,
   SparklesIcon,
@@ -59,8 +70,13 @@ import {
   StarOutlineIcon,
   SunIcon,
   SunriseIcon,
+  TrashIcon,
   UploadIcon,
 } from "../ui/icons";
+import {
+  consumeWidgetSettingsFocus,
+  subscribeWidgetSettingsFocus,
+} from "./widgetSettingsFocus";
 
 type DataDirStatus =
   | { state: "loading" }
@@ -171,6 +187,52 @@ const CHANGELOG_URL = `${REPO_URL}/blob/master/CHANGELOG.md`;
 const BUG_REPORT_URL = `${REPO_URL}/issues/new?template=bug_report.yml`;
 const FEATURE_REQUEST_URL = `${REPO_URL}/issues/new?template=feature_request.yml`;
 
+const pinModes = ["normal", "top", "bottom"] as const;
+
+function WidgetPreview({ type }: { type: DesktopWidgetType }) {
+  return (
+    <div className={`widget-gallery-preview preview-${type}`} aria-hidden="true">
+      {type === "month" ? (
+        <div className="wgp-month">
+          {Array.from({ length: 28 }, (_, i) => (
+            <i key={i} className={i === 14 || i === 15 ? "on" : ""} />
+          ))}
+        </div>
+      ) : type === "week" ? (
+        <div className="wgp-week">
+          {Array.from({ length: 7 }, (_, i) => (
+            <span key={i}>
+              <i className={i === 2 ? "on" : ""} />
+              <b className={i === 1 ? "on" : ""} />
+              <em className={i % 2 === 0 ? "on" : ""} />
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div className="wgp-rows">
+          {[0, 1, 2].map((i) => (
+            <span key={i}>
+              <i className={type === "list" ? "circle" : i === 0 ? "dot event" : "dot"} />
+              <b />
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface WidgetEditorDraft {
+  type: DesktopWidgetType;
+  sourceIds: string[];
+  includeCompleted: boolean;
+  includeTimeblocks: boolean;
+  opacity: number;
+  pinMode: DesktopWidgetPinMode;
+  locked: boolean;
+  clickThrough: boolean;
+}
+
 export function SettingsPage() {
   const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
@@ -189,6 +251,8 @@ export function SettingsPage() {
   const { avatarUrl, hasCustomAvatar, pickAvatar, clearAvatar } = useAvatar();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
+  const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null);
+  const [widgetDraft, setWidgetDraft] = useState<WidgetEditorDraft | null>(null);
   const [dataDirStatus, setDataDirStatus] = useState<DataDirStatus>({
     state: "loading",
   });
@@ -240,45 +304,188 @@ export function SettingsPage() {
   const settings = db.settings;
   const rawProfile = resolveProfile(db);
   const profile = profileDisplay(db);
-  const widgetPrefs = normalizeDesktopWidgetSettings(settings.desktopWidget);
+  const widgetInstances = normalizeDesktopWidgetInstances(
+    settings.desktopWidgets,
+    settings.desktopWidget,
+  );
 
-  const updateWidgetPrefs = (patch: Partial<typeof widgetPrefs>) => {
-    const withSize =
-      patch.sizePreset &&
-      patch.sizePreset !== "custom" &&
-      patch.width === undefined
-        ? {
-            ...patch,
-            ...DESKTOP_WIDGET_SIZE_PRESETS[patch.sizePreset],
-          }
-        : patch;
-    const next = normalizeDesktopWidgetSettings({
-      ...widgetPrefs,
-      ...withSize,
+  const widgetWindowOptions = (instance: DesktopWidgetInstance) => ({
+    x: instance.x,
+    y: instance.y,
+    width: instance.width,
+    height: instance.height,
+    pinMode: instance.pinMode,
+    locked: instance.locked,
+    opacity: instance.opacity,
+    clickThrough: instance.clickThrough,
+  });
+
+  const addWidgetInstance = (type: DesktopWidgetType) => {
+    const created = createDesktopWidgetInstance(type, {
+      existingIds: widgetInstances.map((item) => item.id),
+      dateISO: todayISO(),
     });
-    updateSettings({ desktopWidget: next });
-    if (patch.enabled === true) {
-      void api.openWidgetWindow(next).catch(() => {});
-    } else if (patch.enabled === false) {
-      void api.closeWidgetWindow().catch(() => {});
-    } else if (
-      next.enabled &&
-      (patch.pinMode !== undefined ||
-        patch.locked !== undefined ||
-        patch.sizePreset !== undefined ||
-        patch.clickThrough !== undefined)
-    ) {
+    updateSettings({ desktopWidgets: [...widgetInstances, created] });
+    void api
+      .openWidgetWindow(created.id, widgetWindowOptions(created))
+      .catch(() => {});
+  };
+
+  const toggleWidgetInstance = (
+    instance: DesktopWidgetInstance,
+    enabled: boolean,
+  ) => {
+    const next = updateDesktopWidgetInstance(widgetInstances, instance.id, {
+      enabled,
+    });
+    updateSettings({ desktopWidgets: next });
+    if (enabled) {
+      const updated = next.find((item) => item.id === instance.id) ?? instance;
       void api
-        .setWidgetWindowOptions({
-          pinMode: next.pinMode,
-          locked: next.locked,
-          width: next.width,
-          height: next.height,
-          clickThrough: next.clickThrough,
-        })
+        .openWidgetWindow(updated.id, widgetWindowOptions(updated))
         .catch(() => {});
+    } else {
+      void api.closeWidgetWindow(instance.id).catch(() => {});
     }
   };
+
+  const removeWidgetInstance = (instance: DesktopWidgetInstance) => {
+    if (editingWidgetId === instance.id) {
+      setEditingWidgetId(null);
+      setWidgetDraft(null);
+    }
+    updateSettings({
+      desktopWidgets: removeDesktopWidgetInstance(widgetInstances, instance.id),
+    });
+    if (instance.enabled) {
+      void api.closeWidgetWindow(instance.id).catch(() => {});
+    }
+  };
+
+  const widgetTypeOptions: DesktopWidgetType[] = [
+    "day",
+    "week",
+    "month",
+    "list",
+  ];
+  const widgetTypeLabel = (type: DesktopWidgetType): string =>
+    type === "day"
+      ? t("widget.typeDay")
+      : type === "week"
+        ? t("widget.typeWeek")
+        : type === "month"
+          ? t("widget.typeMonth")
+          : t("widget.typeList");
+  const widgetTypeIcon = (type: DesktopWidgetType): ReactNode =>
+    type === "day" ? (
+      <CalendarTodayIcon size={16} strokeWidth={1.6} />
+    ) : type === "week" ? (
+      <CalendarRangeIcon size={16} strokeWidth={1.6} />
+    ) : type === "month" ? (
+      <CalendarDaysIcon size={16} strokeWidth={1.6} />
+    ) : (
+      <ListIcon size={16} strokeWidth={1.6} />
+    );
+
+  const widgetSources = activeLists(db);
+  const layerLabel = (mode: DesktopWidgetPinMode) =>
+    t(
+      mode === "top"
+        ? "widget.pinTopShort"
+        : mode === "bottom"
+          ? "widget.pinBottomShort"
+          : "widget.pinNormalShort",
+    );
+  const widgetUiDark = document.documentElement.dataset.theme === "dark";
+
+  const draftForInstance = (
+    instance: DesktopWidgetInstance,
+    activeIds: string[],
+  ): WidgetEditorDraft => ({
+    type: instance.type,
+    sourceIds:
+      instance.sourceIds === undefined
+        ? activeIds
+        : instance.sourceIds.filter((id) => activeIds.includes(id)),
+    includeCompleted: instance.includeCompleted,
+    includeTimeblocks: instance.includeTimeblocks,
+    opacity: instance.opacity,
+    pinMode: instance.pinMode,
+    locked: instance.locked,
+    clickThrough: instance.clickThrough,
+  });
+
+  const openWidgetEditor = (instance: DesktopWidgetInstance) => {
+    setEditingWidgetId(instance.id);
+    setWidgetDraft(
+      draftForInstance(
+        instance,
+        widgetSources.map((list) => list.id),
+      ),
+    );
+  };
+
+  const closeWidgetEditor = () => {
+    setEditingWidgetId(null);
+    setWidgetDraft(null);
+  };
+
+  const saveWidgetEditor = () => {
+    if (!editingWidgetId || !widgetDraft) return;
+    const activeIds = widgetSources.map((list) => list.id);
+    const allSelected =
+      activeIds.length > 0 &&
+      activeIds.every((id) => widgetDraft.sourceIds.includes(id));
+    const next = updateDesktopWidgetInstance(widgetInstances, editingWidgetId, {
+      type: widgetDraft.type,
+      sourceIds: allSelected ? undefined : widgetDraft.sourceIds,
+      includeCompleted: widgetDraft.includeCompleted,
+      includeTimeblocks: widgetDraft.includeTimeblocks,
+      opacity: widgetDraft.opacity,
+      pinMode: widgetDraft.pinMode,
+      locked: widgetDraft.locked,
+      clickThrough: widgetDraft.clickThrough,
+    });
+    const current = widgetInstances.find(
+      (item) => item.id === editingWidgetId,
+    );
+    const updated = next.find((item) => item.id === editingWidgetId);
+    updateSettings({ desktopWidgets: next });
+    if (current?.enabled && updated) {
+      void api
+        .setWidgetWindowOptions(updated.id, widgetWindowOptions(updated))
+        .catch(() => {});
+    }
+    closeWidgetEditor();
+  };
+
+  useEffect(() => {
+    const focus = (instanceId: string) => {
+      setActiveTab("widget");
+      const st = useStore.getState();
+      const list = normalizeDesktopWidgetInstances(
+        st.db.settings.desktopWidgets,
+        st.db.settings.desktopWidget,
+      );
+      const target = list.find((item) => item.id === instanceId);
+      if (!target) return;
+      setEditingWidgetId(instanceId);
+      setWidgetDraft(
+        draftForInstance(
+          target,
+          activeLists(st.db).map((item) => item.id),
+        ),
+      );
+      window.setTimeout(() => {
+        document
+          .querySelector(`[data-widget-instance="${instanceId}"]`)
+          ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }, 60);
+    };
+    const pending = consumeWidgetSettingsFocus();
+    if (pending) focus(pending);
+    return subscribeWidgetSettingsFocus(focus);
+  }, []);
 
   const startEditProfile = () => {
     setNameDraft(rawProfile.name ?? "");
@@ -756,94 +963,291 @@ export function SettingsPage() {
 
           {activeTab === "widget" ? (
             <>
-              <SettingGroup>
-                <SettingToggleRow
-                  label={t("settings.desktopWidget")}
-                  checked={widgetPrefs.enabled}
-                  onChange={(checked) => updateWidgetPrefs({ enabled: checked })}
-                />
+              <SettingGroup title={t("widget.addTitle")}>
+                <div className="widget-gallery">
+                  {widgetTypeOptions.map((type) => (
+                    <div className="widget-gallery-card" key={type}>
+                      <WidgetPreview type={type} />
+                      <div className="widget-gallery-meta">
+                        <b>{widgetTypeLabel(type)}</b>
+                        <button
+                          type="button"
+                          className="btn small"
+                          aria-label={t("widget.addType", { type: widgetTypeLabel(type) })}
+                          onClick={() => addWidgetInstance(type)}
+                        >
+                          <PlusIcon aria-hidden="true" />
+                          {t("widget.add")}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </SettingGroup>
 
-              {widgetPrefs.enabled ? (
-                <SettingGroup>
-                  <SettingRow
-                    label={t("widget.layer")}
-                    htmlFor="widget-pin-select"
-                  >
-                    <select
-                      id="widget-pin-select"
-                      className="settings-select"
-                      value={widgetPrefs.pinMode}
-                      onChange={(e) =>
-                        updateWidgetPrefs({
-                          pinMode: e.target.value as DesktopWidgetPinMode,
-                        })
-                      }
-                    >
-                      <option value="normal">{t("widget.pinNormalShort")}</option>
-                      <option value="top">{t("widget.pinTopShort")}</option>
-                      <option value="bottom">{t("widget.pinBottomShort")}</option>
-                    </select>
-                  </SettingRow>
-                  <SettingRow
-                    label={t("widget.size")}
-                    htmlFor="widget-size-select"
-                  >
-                    <select
-                      id="widget-size-select"
-                      className="settings-select"
-                      value={widgetPrefs.sizePreset}
-                      onChange={(e) =>
-                        updateWidgetPrefs({
-                          sizePreset: e.target
-                            .value as DesktopWidgetSizePreset,
-                        })
-                      }
-                    >
-                      <option value="compact">{t("widget.sizeCompact")}</option>
-                      <option value="standard">
-                        {t("widget.sizeStandard")}
-                      </option>
-                      <option value="large">{t("widget.sizeLarge")}</option>
-                      <option value="custom">{t("widget.sizeCustom")}</option>
-                    </select>
-                  </SettingRow>
-                  <SettingRow
-                    label={t("widget.theme")}
-                    htmlFor="widget-theme-select"
-                  >
-                    <select
-                      id="widget-theme-select"
-                      className="settings-select"
-                      value={widgetPrefs.themeMode}
-                      onChange={(e) =>
-                        updateWidgetPrefs({
-                          themeMode: e.target.value as DesktopWidgetThemeMode,
-                        })
-                      }
-                    >
-                      <option value="follow">{t("widget.themeFollow")}</option>
-                      <option value="light">{t("widget.themeLight")}</option>
-                      <option value="dark">{t("widget.themeDark")}</option>
-                      <option value="night">{t("widget.themeNight")}</option>
-                    </select>
-                  </SettingRow>
-                  <SettingToggleRow
-                    label={t("widget.showCompleted")}
-                    checked={widgetPrefs.showCompleted}
-                    onChange={(checked) =>
-                      updateWidgetPrefs({ showCompleted: checked })
-                    }
-                  />
-                  <SettingToggleRow
-                    label={t("widget.clickThrough")}
-                    description={t("widget.clickThroughHint")}
-                    checked={widgetPrefs.clickThrough}
-                    onChange={(checked) =>
-                      updateWidgetPrefs({ clickThrough: checked })
-                    }
-                  />
-                </SettingGroup>
+              <SettingGroup title={t("widget.instances")}>
+                {widgetInstances.length === 0 ? (
+                  <div className="widget-instances-empty">
+                    {t("widget.noInstances")}
+                  </div>
+                ) : (
+                  <div className="widget-instance-list">
+                    {widgetInstances.map((instance) => {
+                      const name = widgetTypeLabel(instance.type);
+                      const sources = instance.sourceIds === undefined
+                        ? t("widget.allSources")
+                        : widgetSources
+                            .filter((source) => instance.sourceIds?.includes(source.id))
+                            .map((source) => displayListName(source, locale))
+                            .join(" / ") || t("widget.noSource");
+                      const description = `${layerLabel(instance.pinMode)} · ${sources}`;
+                      return (
+                        <div
+                          className={`widget-instance-item widget-kind-${instance.type}`}
+                          key={instance.id}
+                          data-widget-instance={instance.id}
+                        >
+                          <div className="settings-row widget-instance-row">
+                            <span className="settings-row-icon">
+                              {widgetTypeIcon(instance.type)}
+                            </span>
+                            <span className="settings-row-text">
+                              <span className="settings-row-title">
+                                {name}
+                              </span>
+                              <span className="settings-row-desc" title={description}>
+                                {description}
+                              </span>
+                            </span>
+                            <span className="settings-row-control widget-instance-actions">
+                              <ToggleSwitch
+                                showText={false}
+                                checked={instance.enabled}
+                                ariaLabel={`${name} · ${description}`}
+                                onChange={(next) =>
+                                  toggleWidgetInstance(instance, next)
+                                }
+                              />
+                              <button
+                                type="button"
+                                className="btn small widget-configure"
+                                aria-label={`${t("common.set")} · ${name} · ${sources}`}
+                                title={t("widget.settings")}
+                                onClick={() => openWidgetEditor(instance)}
+                              >
+                                <SlidersIcon size={15} />
+                                <span>{t("common.set")}</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-btn widget-remove"
+                                title={t("widget.removeWidget")}
+                                aria-label={`${t("widget.removeWidget")} · ${name} · ${sources}`}
+                                onClick={() => removeWidgetInstance(instance)}
+                              >
+                                <TrashIcon size={15} />
+                              </button>
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </SettingGroup>
+              {editingWidgetId && widgetDraft ? (
+                <Modal
+                  title={t("widget.settings")}
+                  onClose={closeWidgetEditor}
+                  footer={
+                    <>
+                      <span className="spacer" />
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={closeWidgetEditor}
+                      >
+                        {t("common.cancel")}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn primary"
+                        disabled={widgetDraft.sourceIds.length === 0}
+                        onClick={saveWidgetEditor}
+                      >
+                        {t("common.save")}
+                      </button>
+                    </>
+                  }
+                >
+                  <div className="widget-editor-form">
+                    <div className="settings-segmented widget-editor-types" role="group" aria-label={t("widget.type")}>
+                      {widgetTypeOptions.map((type) => (
+                        <button
+                          type="button"
+                          key={type}
+                          className={`settings-seg-tab ${widgetDraft.type === type ? "active" : ""}`}
+                          aria-pressed={widgetDraft.type === type}
+                          onClick={() => setWidgetDraft({ ...widgetDraft, type })}
+                        >
+                          {widgetTypeIcon(type)}{widgetTypeLabel(type)}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="widget-editor-field widget-editor-field-top">
+                      <span className="widget-editor-label">
+                        {t("widget.sources")}
+                      </span>
+                      <div
+                        className="widget-editor-sources"
+                        role="group"
+                        aria-label={t("widget.sources")}
+                      >
+                        {widgetSources.map((list) => {
+                          const checked = widgetDraft.sourceIds.includes(
+                            list.id,
+                          );
+                          return (
+                            <label
+                              key={list.id}
+                              className="widget-editor-source"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => {
+                                  const next = checked
+                                    ? widgetDraft.sourceIds.filter(
+                                        (id) => id !== list.id,
+                                      )
+                                    : [...widgetDraft.sourceIds, list.id];
+                                  setWidgetDraft({
+                                    ...widgetDraft,
+                                    sourceIds: next,
+                                  });
+                                }}
+                              />
+                              <i
+                                style={{
+                                  background: listAccentColor(
+                                    list.theme,
+                                    widgetUiDark,
+                                  ),
+                                }}
+                              />
+                              <span title={displayListName(list, locale)}>{displayListName(list, locale)}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      {widgetDraft.sourceIds.length === 0 && (
+                        <p className="widget-editor-hint" role="alert">{t("widget.noSource")}</p>
+                      )}
+                    </div>
+                    <div className="widget-editor-field">
+                      <span className="widget-editor-label">
+                        {t("widget.showCompleted")}
+                      </span>
+                      <div className="widget-editor-control">
+                        <ToggleSwitch
+                          showText={false}
+                          checked={widgetDraft.includeCompleted}
+                          ariaLabel={t("widget.showCompleted")}
+                          onChange={(next) =>
+                            setWidgetDraft({
+                              ...widgetDraft,
+                              includeCompleted: next,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                    {widgetDraft.type !== "list" ? (
+                      <div className="widget-editor-field">
+                        <span className="widget-editor-label">
+                          {t("widget.showTimeblocks")}
+                        </span>
+                        <div className="widget-editor-control">
+                          <ToggleSwitch
+                            showText={false}
+                            checked={widgetDraft.includeTimeblocks}
+                            ariaLabel={t("widget.showTimeblocks")}
+                            onChange={(next) =>
+                              setWidgetDraft({
+                                ...widgetDraft,
+                                includeTimeblocks: next,
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    ) : null}
+                    <h3 className="widget-editor-section">{t("widget.windowOptions")}</h3>
+                    <div className="widget-editor-field">
+                      <span className="widget-editor-label">
+                        {t("widget.opacity")}
+                      </span>
+                      <div className="widget-editor-control widget-editor-slider">
+                        <input
+                          type="range"
+                          min={50}
+                          max={100}
+                          step={2}
+                          value={Math.round(widgetDraft.opacity * 100)}
+                          aria-label={t("widget.opacity")}
+                          onChange={(e) =>
+                            setWidgetDraft({
+                              ...widgetDraft,
+                              opacity: Number(e.target.value) / 100,
+                            })
+                          }
+                        />
+                        <span className="widget-editor-value">
+                          {Math.round(widgetDraft.opacity * 100)}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="widget-editor-field">
+                      <span className="widget-editor-label">
+                        {t("widget.layer")}
+                      </span>
+                      <div className="settings-segmented widget-editor-layer" role="group" aria-label={t("widget.layer")}>
+                        {pinModes.map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            className={`settings-seg-tab ${widgetDraft.pinMode === mode ? "active" : ""}`}
+                            aria-pressed={widgetDraft.pinMode === mode}
+                            onClick={() => setWidgetDraft({ ...widgetDraft, pinMode: mode })}
+                          >
+                            {layerLabel(mode)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="widget-editor-field">
+                      <span className="widget-editor-label">{t("widget.lock")}</span>
+                      <ToggleSwitch
+                        showText={false}
+                        checked={widgetDraft.locked}
+                        ariaLabel={t("widget.lock")}
+                        onChange={(locked) => setWidgetDraft({ ...widgetDraft, locked })}
+                      />
+                    </div>
+                    <div className="widget-editor-field">
+                      <span className="widget-editor-label">{t("widget.clickThrough")}</span>
+                      <ToggleSwitch
+                        showText={false}
+                        checked={widgetDraft.clickThrough}
+                        ariaLabel={t("widget.clickThrough")}
+                        onChange={(clickThrough) => setWidgetDraft({ ...widgetDraft, clickThrough })}
+                      />
+                    </div>
+                    {widgetDraft.clickThrough && (
+                      <p className="widget-editor-hint">{t("widget.clickThroughHint")}</p>
+                    )}
+                  </div>
+                </Modal>
               ) : null}
             </>
           ) : null}

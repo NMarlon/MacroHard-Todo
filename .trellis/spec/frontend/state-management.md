@@ -8,7 +8,7 @@
 
 A single Zustand store factory (`packages/core/src/store.ts` → `createTodoStore(adapter)`) owns the whole application document across both desktop (`apps/desktop/src/store/useStore.ts`) and mobile (`apps/mobile/src/store/useMobileStore.ts`). The persisted unit is one JSON document (`DB`) written via `PlatformAdapter.saveDb`; the same document is the sync unit for WebDAV.
 
-After every successful `saveDb`, the store invokes the optional `adapter.onDbSaved?.(db)` hook (used on mobile to write a lightweight `widget-snapshot.json` via `buildMyDayWidgetSnapshot(db)` for home-screen widgets).
+After every successful `saveDb`, the store invokes the optional `adapter.onDbSaved?.(db)` hook (used on mobile to write the legacy `widget-snapshot.json` via `buildMyDayWidgetSnapshot(db)` plus the v6 `widget-v6-snapshot.json` via `buildWidgetCalendarSnapshot(db, ...)` for home-screen widgets; legacy widgets keep reading the old file).
 
 ```ts
 type DB = {
@@ -32,6 +32,7 @@ type DB = {
 | List groups | `db.groups`, referenced by `TaskList.groupId` | Yes (entity LWW merge + tombstones) |
 | Cross-device preferences (view themes for My Day and other smart views) | `db.shared[key]` | Yes (per-key LWW) |
 | Device/UI preferences (theme mode, purge days, WebDAV config, per-view sort, collapsed groups/sections, sidebar width/collapsed, avatar, task ordering/sound/confirm/week-start/smart-list preferences) | `db.settings` | No |
+| Desktop widget instances (v6 day/week/month/list per-window config, sources, opacity, bounds) | `db.settings.desktopWidgets` (local only; `desktopWidget` kept for legacy read/migration) | No |
 | Transient UI (search open, suggestion panel, editors, dialogs, full-window `settingsOpen`, delete `confirm`) | component `useState` / store UI fields | No |
 | Current view / selected task / query | store (`view`, `selectedTaskId`, `query`) | No |
 
@@ -176,5 +177,7 @@ await doSyncWith(outcome.db, cfg, transport);     // ETag + merge + retry
 - Bypassing `reorderGroups` when reordering groups, which leaves duplicate `order` values and unstable sidebar order.
 - Storing derived data (counts, filtered lists) in the DB.
 - Persisting secrets or WebDAV config into `db.shared` (would sync credentials).
+- Re-migrating legacy single-window `settings.desktopWidget` over an existing `settings.desktopWidgets` array (including explicit `[]`, which means the user removed every widget); normalizeDb only migrates when `desktopWidgets` is absent, and omits it entirely for unconfigured legacy DBs so settings comparisons stay stable.
+- Routing desktop widget actions without validating `instanceId` against current enabled instances; stale/closed-window callbacks must be ignored rather than mutating another instance.
 - Calling `commit` inside an effect that depends on `db` → infinite save loop.
 - External agent writes: building a fresh DB instead of mutating the downloaded remote (resets `settings`/`deviceId`), editing `data.json` directly, touching `lastSyncAt` (disturbs client auto-sync), completing a recurring task without `buildNextTask` (stalls the series), or creating a list/group without the user's confirmation (MCP elicitation or CLI `--confirm`).

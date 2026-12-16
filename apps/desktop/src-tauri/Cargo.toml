@@ -33,3 +33,6 @@ base64 = "0.22"
 rand = "0.8"
 uuid = { version = "1", features = ["v4"] }
 chrono = "0.4"
+
+[target.'cfg(windows)'.dependencies]
+window-vibrancy = "0.8"

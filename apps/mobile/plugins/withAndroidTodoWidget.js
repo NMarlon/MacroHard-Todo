@@ -22,12 +22,27 @@ const WIDGETS = [
     label: "@string/widget_stats_title",
     info: "@xml/todo_stats_widget_info",
   },
+  {
+    receiver: ".widget.TodoV6WidgetProvider",
+    label: "@string/widget_v6_title",
+    info: "@xml/todo_v6_widget_info",
+  },
+];
+
+const EXTRA_RECEIVERS = [
+  {
+    $: {
+      "android:name": ".widget.TodoV6ActionReceiver",
+      "android:exported": "false",
+    },
+  },
 ];
 
 const CONFIG_ACTIVITIES = [
   ".widget.TodoWidgetConfigActivity",
   ".widget.TodoAddWidgetConfigActivity",
   ".widget.TodoStatsWidgetConfigActivity",
+  ".widget.TodoV6WidgetConfigActivity",
 ];
 
 function copyRecursive(source, destination) {
@@ -101,6 +116,14 @@ function withAndroidTodoWidget(config) {
       });
     }
 
+    const allReceivers = application.receiver ?? (application.receiver = []);
+    for (const extra of EXTRA_RECEIVERS) {
+      if (allReceivers.some((item) => item.$?.["android:name"] === extra.$["android:name"])) {
+        continue;
+      }
+      allReceivers.push(extra);
+    }
+
     const activities = application.activity ?? (application.activity = []);
     for (const activityName of CONFIG_ACTIVITIES) {
       if (activities.some((item) => item.$?.["android:name"] === activityName)) {
@@ -130,6 +153,34 @@ function withAndroidTodoWidget(config) {
       );
       copyRecursive(path.join(SOURCE_ROOT, "java"), path.join(mainDir, "java"));
       copyRecursive(path.join(SOURCE_ROOT, "res"), path.join(mainDir, "res"));
+      const testJavaSrc = path.join(SOURCE_ROOT, "test", "java");
+      if (fs.existsSync(testJavaSrc)) {
+        copyRecursive(
+          testJavaSrc,
+          path.join(
+            modConfig.modRequest.platformProjectRoot,
+            "app",
+            "src",
+            "test",
+            "java",
+          ),
+        );
+      }
+      const appBuildGradle = path.join(
+        modConfig.modRequest.platformProjectRoot,
+        "app",
+        "build.gradle",
+      );
+      if (fs.existsSync(appBuildGradle)) {
+        let gradleText = fs.readFileSync(appBuildGradle, "utf8");
+        if (!gradleText.includes('testImplementation("junit:junit')) {
+          gradleText = gradleText.replace(
+            /(dependencies\s*\{)/,
+            '$1\n    testImplementation("junit:junit:4.13.2")\n    testImplementation("org.json:json:20240303")',
+          );
+          fs.writeFileSync(appBuildGradle, gradleText, "utf8");
+        }
+      }
       patchMainApplication(
         path.join(
           mainDir,

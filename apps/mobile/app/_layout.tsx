@@ -143,6 +143,7 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="index" />
+          <Stack.Screen name="widget-action" options={{ animation: "fade" }} />
           <Stack.Screen name="list/[id]" />
           <Stack.Screen name="task/[id]" />
           <Stack.Screen name="search" />

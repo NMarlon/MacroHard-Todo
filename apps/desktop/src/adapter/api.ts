@@ -60,25 +60,33 @@ export const api = {
   setTrayLanguage: (locale: string) =>
     invoke<void>("set_tray_language", { locale }),
   setAppBadge: (count: number) => invoke<void>("set_app_badge", { count }),
-  openWidgetWindow: (options?: {
-    x?: number;
-    y?: number;
-    width?: number;
-    height?: number;
-    pinMode?: string;
-    locked?: boolean;
-    opacity?: number;
-    clickThrough?: boolean;
-  }) => invoke<void>("open_widget_window", { options }),
-  closeWidgetWindow: () => invoke<void>("close_widget_window"),
-  setWidgetWindowOptions: (options: {
-    width?: number;
-    height?: number;
-    pinMode?: string;
-    locked?: boolean;
-    opacity?: number;
-    clickThrough?: boolean;
-  }) => invoke<void>("set_widget_window_options", { options }),
+  openWidgetWindow: (
+    instanceId: string,
+    options?: {
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+      pinMode?: string;
+      locked?: boolean;
+      opacity?: number;
+      clickThrough?: boolean;
+    },
+  ) => invoke<void>("open_widget_window", { instanceId, options }),
+  closeWidgetWindow: (instanceId: string) =>
+    invoke<void>("close_widget_window", { instanceId }),
+  widgetGlassActive: () => invoke<boolean>("widget_glass_active"),
+  setWidgetWindowOptions: (
+    instanceId: string,
+    options: {
+      width?: number;
+      height?: number;
+      pinMode?: string;
+      locked?: boolean;
+      opacity?: number;
+      clickThrough?: boolean;
+    },
+  ) => invoke<void>("set_widget_window_options", { instanceId, options }),
   showMainWindow: () => invoke<void>("show_main_window"),
   getRuntimePlatform: () =>
     invoke<{ os: "windows" | "macos" | "linux"; arch: "x64" | "arm64"; installKind: "installer" | "portable" | "dmg" | "appimage" | "deb" }>(

@@ -17,6 +17,8 @@ static IS_ZH: AtomicBool = AtomicBool::new(false);
 static LAST_BADGE_COUNT: AtomicU32 = AtomicU32::new(0);
 /// 拖动吸附时 `set_position` 会再次触发 Moved 事件，用该标记防重入。
 static WIDGET_SNAP_GUARD: AtomicBool = AtomicBool::new(false);
+/// 当前平台是否成功为小组件窗口启用了原生毛玻璃（失败时前端回退到半透明底色）。
+static WIDGET_GLASS_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn is_zh() -> bool {
     IS_ZH.load(Ordering::Relaxed)
@@ -159,6 +161,7 @@ struct WidgetWindowOptions {
     height: Option<f64>,
     pin_mode: Option<String>,
     locked: Option<bool>,
+    #[cfg(not(windows))]
     opacity: Option<f64>,
     click_through: Option<bool>,
 }
@@ -166,10 +169,61 @@ struct WidgetWindowOptions {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WidgetBoundsPayload {
+    instance_id: String,
     x: f64,
     y: f64,
     width: f64,
     height: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WidgetClosedPayload {
+    instance_id: String,
+}
+
+/// 清理实例 ID 使其可作为 Tauri 窗口标签（仅保留字母数字与 `_:-`）
+fn sanitize_widget_instance_id(instance_id: &str) -> String {
+    let cleaned: String = instance_id
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '_' || ch == ':' || ch == '-' {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        "widget-1".to_string()
+    } else {
+        cleaned
+    }
+}
+
+fn widget_window_label(instance_id: &str) -> String {
+    format!("widget-{}", sanitize_widget_instance_id(instance_id))
+}
+
+/// 从窗口标签反推实例 ID（旧单窗口标签 `widget` 映射为 `widget-legacy`）
+fn widget_instance_from_label(label: &str) -> Option<String> {
+    if label == "widget" {
+        return Some("widget-legacy".to_string());
+    }
+    label.strip_prefix("widget-").map(|rest| rest.to_string())
+}
+
+fn widget_window_url(instance_id: &str) -> String {
+    let mut encoded = String::new();
+    for byte in instance_id.as_bytes() {
+        let ch = *byte as char;
+        if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | '~') {
+            encoded.push(ch);
+        } else {
+            encoded.push_str(&format!("%{:02X}", byte));
+        }
+    }
+    format!("index.html?window=widget&instance={}", encoded)
 }
 
 fn sanitize_widget_size(width: Option<f64>, height: Option<f64>) -> (f64, f64) {
@@ -414,12 +468,79 @@ fn apply_widget_options(window: &tauri::WebviewWindow, opts: &WidgetWindowOption
     if let Some(locked) = opts.locked {
         let _ = window.set_resizable(!locked);
     }
+    #[cfg(not(windows))]
     if let Some(opacity) = opts.opacity.filter(|v| v.is_finite()) {
         let _ = window.set_shadow(opacity >= 0.25);
     }
     if let Some(click_through) = opts.click_through {
         let _ = window.set_ignore_cursor_events(click_through);
     }
+}
+
+#[cfg(windows)]
+mod widget_frame;
+
+fn apply_widget_material(window: &tauri::WebviewWindow) -> bool {
+    #[cfg(windows)]
+    {
+        let applied = widget_frame::apply_glass(window);
+        WIDGET_GLASS_ACTIVE.store(applied, Ordering::Relaxed);
+        applied
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        WIDGET_GLASS_ACTIVE.store(false, Ordering::Relaxed);
+        false
+    }
+}
+
+/// 将原生窗口裁剪为与前端卡片一致的圆角，避免原生毛玻璃从四角露出。
+#[cfg(windows)]
+fn apply_widget_window_region(window: &tauri::WebviewWindow) {
+    #[link(name = "gdi32")]
+    extern "system" {
+        fn CreateRoundRectRgn(
+            x1: i32,
+            y1: i32,
+            x2: i32,
+            y2: i32,
+            ellipse_width: i32,
+            ellipse_height: i32,
+        ) -> *mut std::ffi::c_void;
+        fn DeleteObject(object: *mut std::ffi::c_void) -> i32;
+    }
+    #[link(name = "user32")]
+    extern "system" {
+        fn SetWindowRgn(
+            hwnd: isize,
+            region: *mut std::ffi::c_void,
+            redraw: i32,
+        ) -> i32;
+    }
+    let (Ok(hwnd), Ok(size), Ok(scale)) =
+        (window.hwnd(), window.inner_size(), window.scale_factor())
+    else {
+        return;
+    };
+    let width = size.width.max(1) as i32;
+    let height = size.height.max(1) as i32;
+    let radius = ((8.0 * scale).round() as i32).clamp(0, width.min(height) / 2);
+    let region = unsafe { CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2) };
+    if region.is_null() {
+        return;
+    }
+    let ok = unsafe { SetWindowRgn(hwnd.0 as isize, region, 1) };
+    if ok == 0 {
+        unsafe {
+            DeleteObject(region);
+        }
+    }
+}
+
+#[tauri::command]
+fn widget_glass_active() -> bool {
+    WIDGET_GLASS_ACTIVE.load(Ordering::Relaxed)
 }
 
 fn sync_widget_click_through_menu(app: &tauri::AppHandle, click_through: bool) {
@@ -431,11 +552,16 @@ fn sync_widget_click_through_menu(app: &tauri::AppHandle, click_through: bool) {
 #[tauri::command]
 async fn open_widget_window(
     app: tauri::AppHandle,
+    instance_id: String,
     options: Option<WidgetWindowOptions>,
 ) -> Result<(), String> {
     let opts = options.unwrap_or_default();
-    if let Some(existing) = app.get_webview_window("widget") {
+    let label = widget_window_label(&instance_id);
+    if let Some(existing) = app.get_webview_window(&label) {
+        apply_widget_material(&existing);
         apply_widget_options(&existing, &opts);
+        #[cfg(windows)]
+        apply_widget_window_region(&existing);
         if let Some(click_through) = opts.click_through {
             sync_widget_click_through_menu(&app, click_through);
         }
@@ -447,14 +573,19 @@ async fn open_widget_window(
     let (w, h) = sanitize_widget_size(opts.width, opts.height);
     let pin = opts.pin_mode.as_deref().unwrap_or("normal");
     let locked = opts.locked.unwrap_or(false);
+    #[cfg(not(windows))]
     let show_shadow = opts.opacity.filter(|v| v.is_finite()).unwrap_or(0.9) >= 0.25;
 
+    // Tao 为无装饰阴影预留非客户区，导致原生玻璃、裁剪区域与 WebView 错位。
+    #[cfg(windows)]
+    let show_shadow = false;
     let mut builder = WebviewWindowBuilder::new(
         &app,
-        "widget",
-        WebviewUrl::App("index.html?window=widget".into()),
+        &label,
+        WebviewUrl::App(widget_window_url(&instance_id).into()),
     )
     .title("MacroHard Todo Widget")
+    .visible(false)
     .inner_size(w, h)
     .min_inner_size(240.0, 120.0)
     .decorations(false)
@@ -479,8 +610,14 @@ async fn open_widget_window(
 
     let win = builder.build().map_err(|err| err.to_string())?;
     #[cfg(windows)]
-    apply_windows_desktop_pin(&win, pin == "bottom");
+    {
+        widget_frame::install(&win)?;
+        apply_windows_desktop_pin(&win, pin == "bottom");
+    }
+    apply_widget_material(&win);
     apply_widget_options(&win, &opts);
+    #[cfg(windows)]
+    apply_widget_window_region(&win);
     if let Some(click_through) = opts.click_through {
         sync_widget_click_through_menu(&app, click_through);
     }
@@ -489,8 +626,12 @@ async fn open_widget_window(
 }
 
 #[tauri::command]
-async fn close_widget_window(app: tauri::AppHandle) -> Result<(), String> {
-    if let Some(existing) = app.get_webview_window("widget") {
+async fn close_widget_window(
+    app: tauri::AppHandle,
+    instance_id: String,
+) -> Result<(), String> {
+    let label = widget_window_label(&instance_id);
+    if let Some(existing) = app.get_webview_window(&label) {
         existing.close().map_err(|err| err.to_string())?;
     }
     Ok(())
@@ -499,9 +640,11 @@ async fn close_widget_window(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 async fn set_widget_window_options(
     app: tauri::AppHandle,
+    instance_id: String,
     options: WidgetWindowOptions,
 ) -> Result<(), String> {
-    if let Some(existing) = app.get_webview_window("widget") {
+    let label = widget_window_label(&instance_id);
+    if let Some(existing) = app.get_webview_window(&label) {
         apply_widget_options(&existing, &options);
     }
     if let Some(click_through) = options.click_through {
@@ -1125,7 +1268,7 @@ pub fn run() {
                     }
                     _ => {}
                 }
-            } else if label == "widget" {
+            } else if let Some(instance_id) = widget_instance_from_label(label) {
                 match event {
                     tauri::WindowEvent::Moved(position) => {
                         if let (Ok(scale), Ok(size)) =
@@ -1160,6 +1303,7 @@ pub fn run() {
                                 "main",
                                 "widget:bounds",
                                 WidgetBoundsPayload {
+                                    instance_id: instance_id.clone(),
                                     x: lp.x,
                                     y: lp.y,
                                     width: ls.width,
@@ -1169,6 +1313,10 @@ pub fn run() {
                         }
                     }
                     tauri::WindowEvent::Resized(_) => {
+                        #[cfg(windows)]
+                        if let Some(win) = window.app_handle().get_webview_window(label) {
+                            apply_widget_window_region(&win);
+                        }
                         if let (Ok(scale), Ok(pos), Ok(size)) = (
                             window.scale_factor(),
                             window.outer_position(),
@@ -1180,6 +1328,7 @@ pub fn run() {
                                 "main",
                                 "widget:bounds",
                                 WidgetBoundsPayload {
+                                    instance_id: instance_id.clone(),
                                     x: lp.x,
                                     y: lp.y,
                                     width: ls.width,
@@ -1189,7 +1338,11 @@ pub fn run() {
                         }
                     }
                     tauri::WindowEvent::Destroyed => {
-                        let _ = window.app_handle().emit_to("main", "widget:closed", ());
+                        let _ = window.app_handle().emit_to(
+                            "main",
+                            "widget:closed",
+                            WidgetClosedPayload { instance_id },
+                        );
                     }
                     _ => {}
                 }
@@ -1203,6 +1356,7 @@ pub fn run() {
             open_widget_window,
             close_widget_window,
             set_widget_window_options,
+            widget_glass_active,
             show_main_window,
             logging::log_write,
             logging::log_file_path,
@@ -1321,6 +1475,27 @@ mod badge_tests {
 #[cfg(test)]
 mod widget_tests {
     use super::*;
+
+    #[test]
+    fn widget_labels_and_urls_route_per_instance() {
+        assert_eq!(widget_window_label("w-1"), "widget-w-1");
+        assert_eq!(widget_window_label("a b/c"), "widget-a_b_c");
+        assert_eq!(widget_window_label(""), "widget-widget-1");
+        assert_eq!(widget_instance_from_label("widget-w-1").as_deref(), Some("w-1"));
+        assert_eq!(
+            widget_instance_from_label("widget").as_deref(),
+            Some("widget-legacy")
+        );
+        assert_eq!(widget_instance_from_label("main"), None);
+        assert_eq!(
+            widget_window_url("w-1"),
+            "index.html?window=widget&instance=w-1"
+        );
+        assert_eq!(
+            widget_window_url("a b/c"),
+            "index.html?window=widget&instance=a%20b%2Fc"
+        );
+    }
 
     #[test]
     fn sanitize_widget_size_clamps_and_defaults() {

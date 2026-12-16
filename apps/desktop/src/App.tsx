@@ -16,19 +16,23 @@ import { api } from "./adapter/api";
 import { applyDesktopSystemLocale, useI18n } from "./hooks/useI18n";
 import {
   computeAppBadgeCount,
+  createDesktopWidgetInstance,
   createLogger,
-  DESKTOP_WIDGET_SIZE_PRESETS,
   displayListName,
   formatLogError,
   formatTaskScheduleLabel,
   isEventTask,
   isVersionSkipped,
   matchDesktopWidgetSizePreset,
-  normalizeDesktopWidgetSettings,
+  normalizeDesktopWidgetInstance,
+  normalizeDesktopWidgetInstances,
+  removeDesktopWidgetInstance,
   resolveTaskReminderTimestamps,
   shouldAutoCheckUpdate,
   t as coreT,
   todayISO,
+  updateDesktopWidgetInstance,
+  type DesktopWidgetInstance,
 } from "@macrohard-todo/core";
 import {
   TRAY_EVENT_TOGGLE_CLICKTHROUGH,
@@ -38,15 +42,19 @@ import {
   WIDGET_EVENT_CLOSED,
   WIDGET_EVENT_REQUEST_STATE,
   WIDGET_EVENT_STATE,
+  normalizeWidgetAction,
   parseWidgetViewKey,
-  type WidgetActionPayload,
+  widgetWindowLabel,
   type WidgetBoundsPayload,
+  type WidgetClosedPayload,
+  type WidgetRequestStatePayload,
   type WidgetStatePayload,
 } from "./components/widget/widgetProtocol";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MainPane } from "./components/layout/MainPane";
 import { TaskDetail } from "./components/task/TaskDetail";
 import { SettingsPage } from "./components/settings/SettingsPage";
+import { requestWidgetSettingsFocus } from "./components/settings/widgetSettingsFocus";
 import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
 import { SyncDialog } from "./components/dialogs/SyncDialog";
 import { AgentBridgeDialog } from "./components/dialogs/AgentBridgeDialog";
@@ -399,45 +407,98 @@ export default function App() {
     };
   }, [ready]);
 
-  // PC 桌面悬浮小组件：主窗口作为唯一写者，统一协调打开/关闭/状态广播/动作执行
+  // PC 桌面悬浮小组件（第六版多实例）：主窗口作为唯一写者，按实例窗口路由状态与动作
   useEffect(() => {
     if (!ready) return;
     let active = true;
     const unlisteners: (() => void)[] = [];
-    let boundsTimer: ReturnType<typeof setTimeout> | null = null;
+    const boundsTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
     const getResolvedTheme = (): "light" | "dark" =>
       document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 
-    const pushStateToWidget = () => {
+    const readInstances = (): DesktopWidgetInstance[] => {
+      const settings = useStore.getState().db.settings;
+      return normalizeDesktopWidgetInstances(
+        settings.desktopWidgets,
+        settings.desktopWidget,
+      );
+    };
+
+    const windowOptions = (instance: DesktopWidgetInstance) => ({
+      x: instance.x,
+      y: instance.y,
+      width: instance.width,
+      height: instance.height,
+      pinMode: instance.pinMode,
+      locked: instance.locked,
+      opacity: instance.opacity,
+      clickThrough: instance.clickThrough,
+    });
+
+    const openInstance = (instance: DesktopWidgetInstance) => {
+      if (!instance.enabled) return;
+      void api
+        .openWidgetWindow(instance.id, windowOptions(instance))
+        .catch(() => {});
+    };
+
+    const pushStateTo = (targetInstanceId?: string) => {
       const st = useStore.getState();
-      const payload: WidgetStatePayload = {
+      const payload: Omit<WidgetStatePayload, "instanceId"> = {
         db: st.db,
         resolvedTheme: getResolvedTheme(),
         locale,
       };
-      void emitTo("widget", WIDGET_EVENT_STATE, payload).catch(() => {});
+      const instances = normalizeDesktopWidgetInstances(
+        st.db.settings.desktopWidgets,
+        st.db.settings.desktopWidget,
+      );
+      for (const instance of instances) {
+        if (!instance.enabled) continue;
+        if (targetInstanceId && instance.id !== targetInstanceId) continue;
+        void emitTo(widgetWindowLabel(instance.id), WIDGET_EVENT_STATE, {
+          ...payload,
+          instanceId: instance.id,
+        } satisfies WidgetStatePayload).catch(() => {});
+      }
     };
 
-    const initialPrefs = normalizeDesktopWidgetSettings(
-      useStore.getState().db.settings.desktopWidget,
-    );
-    if (initialPrefs.enabled) {
-      void api.openWidgetWindow(initialPrefs).catch(() => {});
+    for (const instance of readInstances()) {
+      if (instance.enabled) openInstance(instance);
     }
 
     const bind = async () => {
       try {
         unlisteners.push(
-          await listen(WIDGET_EVENT_REQUEST_STATE, () => {
-            if (active) pushStateToWidget();
-          }),
+          await listen<WidgetRequestStatePayload | undefined>(
+            WIDGET_EVENT_REQUEST_STATE,
+            (event) => {
+              if (!active) return;
+              const instanceId = event.payload?.instanceId;
+              if (instanceId) {
+                const instance = normalizeDesktopWidgetInstances(
+                  useStore.getState().db.settings.desktopWidgets,
+                  useStore.getState().db.settings.desktopWidget,
+                ).find((item) => item.id === instanceId);
+                if (!instance || !instance.enabled) return;
+                pushStateTo(instanceId);
+              } else {
+                pushStateTo();
+              }
+            },
+          ),
         );
         unlisteners.push(
-          await listen<WidgetActionPayload>(WIDGET_EVENT_ACTION, (event) => {
+          await listen<unknown>(WIDGET_EVENT_ACTION, (event) => {
             if (!active) return;
-            const action = event.payload;
             const st = useStore.getState();
+            const instances = normalizeDesktopWidgetInstances(
+              st.db.settings.desktopWidgets,
+              st.db.settings.desktopWidget,
+            );
+            const action = normalizeWidgetAction(event.payload, instances);
+            if (!action) return;
             switch (action.type) {
               case "toggleComplete":
                 st.toggleComplete(action.id);
@@ -449,59 +510,57 @@ export default function App() {
                 st.addTask({
                   listId: action.listId,
                   title: action.title,
+                  kind: action.kind,
+                  startDate: action.startDate,
+                  startTime: action.startTime,
+                  dueDate: action.dueDate,
+                  dueTime: action.dueTime,
+                  isAllDay: action.isAllDay,
                   myDay: action.myDay,
                   importance: action.important ? "high" : "normal",
-                  dueDate: action.dueDate,
                 });
                 break;
               case "updatePrefs": {
-                const base = normalizeDesktopWidgetSettings(
-                  st.db.settings.desktopWidget,
+                const current = instances.find(
+                  (item) => item.id === action.instanceId,
                 );
-                const patch: Partial<typeof base> = { ...action.patch };
+                if (!current) return;
+                const patch: Partial<DesktopWidgetInstance> = {
+                  ...action.patch,
+                };
+                const next = updateDesktopWidgetInstance(
+                  instances,
+                  action.instanceId,
+                  patch,
+                );
+                st.updateSettings({ desktopWidgets: next });
+                const updated = next.find(
+                  (item) => item.id === action.instanceId,
+                );
                 if (
-                  patch.sizePreset &&
-                  patch.sizePreset !== "custom" &&
-                  patch.width === undefined &&
-                  patch.height === undefined
-                ) {
-                  const size = DESKTOP_WIDGET_SIZE_PRESETS[patch.sizePreset];
-                  patch.width = size.width;
-                  patch.height = size.height;
-                }
-                if (patch.displayMode === "quickadd" && !patch.sizePreset) {
-                  const size = DESKTOP_WIDGET_SIZE_PRESETS.compact;
-                  patch.sizePreset = "compact";
-                  patch.width = size.width;
-                  patch.height = size.height;
-                }
-                const next = normalizeDesktopWidgetSettings({
-                  ...base,
-                  ...patch,
-                });
-                st.updateSettings({ desktopWidget: next });
-                if (
-                  patch.pinMode !== undefined ||
-                  patch.locked !== undefined ||
-                  patch.opacity !== undefined ||
-                  patch.width !== undefined ||
-                  patch.height !== undefined ||
-                  patch.clickThrough !== undefined
+                  updated &&
+                  (patch.pinMode !== undefined ||
+                    patch.locked !== undefined ||
+                    patch.opacity !== undefined ||
+                    patch.width !== undefined ||
+                    patch.height !== undefined ||
+                    patch.clickThrough !== undefined)
                 ) {
                   void api
-                    .setWidgetWindowOptions({
-                      pinMode: next.pinMode,
-                      locked: next.locked,
-                      opacity: next.opacity,
-                      width: next.width,
-                      height: next.height,
-                      clickThrough: next.clickThrough,
-                    })
+                    .setWidgetWindowOptions(
+                      updated.id,
+                      windowOptions(updated),
+                    )
                     .catch(() => {});
                 }
                 break;
               }
               case "openMain":
+                if (action.openSettings) {
+                  requestWidgetSettingsFocus(action.instanceId);
+                  st.openSettings();
+                  break;
+                }
                 st.closeSettings();
                 if (action.viewKey) {
                   st.setView(parseWidgetViewKey(action.viewKey));
@@ -511,13 +570,22 @@ export default function App() {
                 }
                 break;
               case "closeWidget": {
-                const cur = normalizeDesktopWidgetSettings(
-                  st.db.settings.desktopWidget,
+                const next = updateDesktopWidgetInstance(
+                  instances,
+                  action.instanceId,
+                  { enabled: false },
                 );
-                st.updateSettings({
-                  desktopWidget: { ...cur, enabled: false },
-                });
-                void api.closeWidgetWindow().catch(() => {});
+                st.updateSettings({ desktopWidgets: next });
+                void api.closeWidgetWindow(action.instanceId).catch(() => {});
+                break;
+              }
+              case "removeWidget": {
+                const next = removeDesktopWidgetInstance(
+                  instances,
+                  action.instanceId,
+                );
+                st.updateSettings({ desktopWidgets: next });
+                void api.closeWidgetWindow(action.instanceId).catch(() => {});
                 break;
               }
             }
@@ -526,55 +594,97 @@ export default function App() {
         unlisteners.push(
           await listen<WidgetBoundsPayload>(WIDGET_EVENT_BOUNDS, (event) => {
             if (!active) return;
-            const { x, y, width, height } = event.payload;
-            if (boundsTimer) clearTimeout(boundsTimer);
-            boundsTimer = setTimeout(() => {
-              const st = useStore.getState();
-              const cur = normalizeDesktopWidgetSettings(
-                st.db.settings.desktopWidget,
-              );
-              if (!cur.enabled) return;
-              st.updateSettings({
-                desktopWidget: normalizeDesktopWidgetSettings({
-                  ...cur,
-                  x,
-                  y,
-                  width,
-                  height,
-                  sizePreset: matchDesktopWidgetSizePreset(width, height),
-                }),
-              });
-            }, 400);
+            const { instanceId, x, y, width, height } = event.payload;
+            const prevTimer = boundsTimers.get(instanceId);
+            if (prevTimer) clearTimeout(prevTimer);
+            boundsTimers.set(
+              instanceId,
+              setTimeout(() => {
+                boundsTimers.delete(instanceId);
+                const st = useStore.getState();
+                const instances = normalizeDesktopWidgetInstances(
+                  st.db.settings.desktopWidgets,
+                  st.db.settings.desktopWidget,
+                );
+                const cur = instances.find((item) => item.id === instanceId);
+                if (!cur || !cur.enabled) return;
+                st.updateSettings({
+                  desktopWidgets: updateDesktopWidgetInstance(
+                    instances,
+                    instanceId,
+                    {
+                      x,
+                      y,
+                      width,
+                      height,
+                      sizePreset: matchDesktopWidgetSizePreset(width, height),
+                    },
+                  ),
+                });
+              }, 400),
+            );
           }),
         );
         unlisteners.push(
-          await listen(WIDGET_EVENT_CLOSED, () => {
-            if (!active) return;
-            const st = useStore.getState();
-            const cur = normalizeDesktopWidgetSettings(
-              st.db.settings.desktopWidget,
-            );
-            if (cur.enabled) {
+          await listen<WidgetClosedPayload | undefined>(
+            WIDGET_EVENT_CLOSED,
+            (event) => {
+              if (!active) return;
+              const instanceId = event.payload?.instanceId;
+              if (!instanceId) return;
+              const st = useStore.getState();
+              const instances = normalizeDesktopWidgetInstances(
+                st.db.settings.desktopWidgets,
+                st.db.settings.desktopWidget,
+              );
+              const cur = instances.find((item) => item.id === instanceId);
+              if (!cur || !cur.enabled) return;
               st.updateSettings({
-                desktopWidget: { ...cur, enabled: false },
+                desktopWidgets: updateDesktopWidgetInstance(
+                  instances,
+                  instanceId,
+                  { enabled: false },
+                ),
               });
-            }
-          }),
+            },
+          ),
         );
         unlisteners.push(
           await listen(TRAY_EVENT_TOGGLE_WIDGET, () => {
             if (!active) return;
             const st = useStore.getState();
-            const cur = normalizeDesktopWidgetSettings(
+            let instances = normalizeDesktopWidgetInstances(
+              st.db.settings.desktopWidgets,
               st.db.settings.desktopWidget,
             );
-            const nextEnabled = !cur.enabled;
-            const next = { ...cur, enabled: nextEnabled };
-            st.updateSettings({ desktopWidget: next });
-            if (nextEnabled) {
-              void api.openWidgetWindow(next).catch(() => {});
+            if (instances.some((item) => item.enabled)) {
+              for (const item of instances.filter((i) => i.enabled)) {
+                void api.closeWidgetWindow(item.id).catch(() => {});
+              }
+              instances = instances.map((item, index) =>
+                normalizeDesktopWidgetInstance(
+                  { ...item, enabled: false },
+                  index,
+                ),
+              );
+              st.updateSettings({ desktopWidgets: instances });
             } else {
-              void api.closeWidgetWindow().catch(() => {});
+              if (instances.length === 0) {
+                instances = [
+                  createDesktopWidgetInstance("list", { dateISO: todayISO() }),
+                ];
+              } else {
+                instances = instances.map((item, index) =>
+                  normalizeDesktopWidgetInstance(
+                    { ...item, enabled: true },
+                    index,
+                  ),
+                );
+              }
+              st.updateSettings({ desktopWidgets: instances });
+              for (const item of instances) {
+                if (item.enabled) openInstance(item);
+              }
             }
           }),
         );
@@ -582,14 +692,23 @@ export default function App() {
           await listen(TRAY_EVENT_TOGGLE_CLICKTHROUGH, () => {
             if (!active) return;
             const st = useStore.getState();
-            const cur = normalizeDesktopWidgetSettings(
+            const instances = normalizeDesktopWidgetInstances(
+              st.db.settings.desktopWidgets,
               st.db.settings.desktopWidget,
             );
-            const next = { ...cur, clickThrough: !cur.clickThrough };
-            st.updateSettings({ desktopWidget: next });
-            void api
-              .setWidgetWindowOptions({ clickThrough: next.clickThrough })
-              .catch(() => {});
+            const enabled = instances.filter((item) => item.enabled);
+            if (enabled.length === 0) return;
+            const nextValue = !enabled.some((item) => item.clickThrough);
+            let next = instances;
+            for (const item of enabled) {
+              next = updateDesktopWidgetInstance(next, item.id, {
+                clickThrough: nextValue,
+              });
+              void api
+                .setWidgetWindowOptions(item.id, { clickThrough: nextValue })
+                .catch(() => {});
+            }
+            st.updateSettings({ desktopWidgets: next });
           }),
         );
       } catch {
@@ -600,18 +719,34 @@ export default function App() {
 
     return () => {
       active = false;
-      if (boundsTimer) clearTimeout(boundsTimer);
+      for (const timer of boundsTimers.values()) clearTimeout(timer);
+      boundsTimers.clear();
       for (const un of unlisteners) un();
     };
   }, [ready, locale]);
 
-  // 数据/主题/语言变化时实时推送给小组件（纯只读广播）
+  // 数据/主题/语言变化时实时推送给所有启用的小组件实例（纯只读广播）
   useEffect(() => {
-    if (!ready || !db.settings.desktopWidget?.enabled) return;
+    if (!ready) return;
+    const instances = normalizeDesktopWidgetInstances(
+      db.settings.desktopWidgets,
+      db.settings.desktopWidget,
+    );
+    if (!instances.some((item) => item.enabled)) return;
     const resolvedTheme =
       document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-    const payload: WidgetStatePayload = { db, resolvedTheme, locale };
-    void emitTo("widget", WIDGET_EVENT_STATE, payload).catch(() => {});
+    for (const instance of instances) {
+      if (!instance.enabled) continue;
+      const payload: WidgetStatePayload = {
+        db,
+        resolvedTheme,
+        locale,
+        instanceId: instance.id,
+      };
+      void emitTo(widgetWindowLabel(instance.id), WIDGET_EVENT_STATE, payload).catch(
+        () => {},
+      );
+    }
   }, [ready, db, locale, db.settings.theme]);
 
   // 同步任务栏 / Dock / 托盘应用角标计数

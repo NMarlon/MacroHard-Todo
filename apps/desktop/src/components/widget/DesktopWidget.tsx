@@ -10,109 +10,828 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import {
   DEFAULT_LIST_ID,
   activeLists,
-  buildCompletionStats,
-  buildTimelineBuckets,
+  addDaysISO,
+  buildWidgetCalendarSnapshot,
   calendarMonthGrid,
-  completedTasksForView,
+  calendarWeekDays,
   dateToISO,
+  daysBetweenISO,
   displayListName,
   dueDateLabel,
-  eventsForView,
-  formatTaskScheduleLabel,
   formatYearMonth,
-  getChineseDayBadge,
-  getChineseDaySubLabel,
-  groupTasksByCalendarDate,
-  isEventTask,
   isoToDate,
   normalizeDb,
-  normalizeDesktopWidgetSettings,
-  resolveDesktopWidgetTheme,
+  normalizeDesktopWidgetInstance,
+  normalizeDesktopWidgetInstances,
   resolveLocale,
   resolveWeekStartsOn,
   setActiveLocale,
-  sortTasks,
   t,
-  tasksForView,
   todayISO,
-  tomorrowISO,
-  viewSupportsKindSwitch,
-  widgetTaskSections,
   type DB,
-  type DesktopWidgetDisplayMode,
-  type DesktopWidgetPinMode,
-  type DesktopWidgetSizePreset,
-  type DesktopWidgetThemeMode,
+  type DesktopWidgetInstance,
+  type DesktopWidgetType,
   type Locale,
-  type MessageKey,
-  type Task,
+  type WidgetCalendarDay,
+  type WidgetCalendarItem,
+  type WidgetCalendarListEntry,
+  type WidgetCalendarSnapshot,
 } from "@macrohard-todo/core";
 import { api } from "../../adapter/api";
 import {
+  CalendarCheckIcon,
   CalendarDaysIcon,
   CheckIcon,
-  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  ClockIcon,
   CloseIcon,
-  ListLinesIcon,
-  LockIcon,
+  MoreVerticalIcon,
   OpenIcon,
-  PinIcon,
-  PinOffIcon,
   PlusIcon,
-  SlidersIcon,
-  StarFilledIcon,
-  StarOutlineIcon,
-  UnlockIcon,
-  QuickAddIcon,
 } from "../ui/icons";
 import {
   WIDGET_EVENT_ACTION,
   WIDGET_EVENT_REQUEST_STATE,
   WIDGET_EVENT_STATE,
-  parseWidgetViewKey,
+  parseWidgetInstanceParam,
+  resolveWidgetInstance,
   type WidgetActionPayload,
   type WidgetStatePayload,
 } from "./widgetProtocol";
 
-const PIN_CYCLE: DesktopWidgetPinMode[] = ["normal", "top", "bottom"];
-const ALL_MODES: DesktopWidgetDisplayMode[] = [
-  "list",
-  "calendar",
-  "timeline",
-  "stats",
-  "quickadd",
+const EN_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ];
-const SIZE_PRESETS: DesktopWidgetSizePreset[] = [
-  "compact",
-  "standard",
-  "large",
-];
-const THEME_MODES: DesktopWidgetThemeMode[] = [
-  "follow",
-  "light",
-  "dark",
-  "night",
-];
+const ZH_WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+const EN_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const HOUR_HEIGHT = 48;
+
+function instanceIdFromUrl(): string | null {
+  return parseWidgetInstanceParam(window.location.search);
+}
+
+function widgetTypeLabel(type: DesktopWidgetType, locale: Locale): string {
+  switch (type) {
+    case "day":
+      return t("widget.typeDay", undefined, locale);
+    case "week":
+      return t("widget.typeWeek", undefined, locale);
+    case "month":
+      return t("widget.typeMonth", undefined, locale);
+    case "list":
+    default:
+      return t("widget.typeList", undefined, locale);
+  }
+}
+
+function widgetTypeShortLabel(type: DesktopWidgetType, locale: Locale): string {
+  switch (type) {
+    case "day":
+      return t("widget.typeDayShort", undefined, locale);
+    case "week":
+      return t("widget.typeWeekShort", undefined, locale);
+    case "month":
+      return t("widget.typeMonthShort", undefined, locale);
+    case "list":
+    default:
+      return t("widget.typeListShort", undefined, locale);
+  }
+}
+
+function shiftDateForType(
+  iso: string,
+  type: DesktopWidgetType,
+  delta: number,
+): string {
+  if (type === "day") return addDaysISO(iso, delta);
+  if (type === "week") return addDaysISO(iso, delta * 7);
+  const d = isoToDate(iso);
+  return dateToISO(new Date(d.getFullYear(), d.getMonth() + delta, 1));
+}
+
+function formatDayTitle(iso: string, locale: Locale): string {
+  const d = isoToDate(iso);
+  if (locale === "zh-CN") {
+    return `${d.getMonth() + 1}月${d.getDate()}日 周${ZH_WEEKDAYS[d.getDay()]}`;
+  }
+  return `${EN_WEEKDAYS[d.getDay()]} ${EN_MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+function formatDayShort(iso: string, locale: Locale): string {
+  const d = isoToDate(iso);
+  if (locale === "zh-CN") {
+    return `${d.getMonth() + 1}月${d.getDate()}日 周${ZH_WEEKDAYS[d.getDay()]}`;
+  }
+  return `${EN_WEEKDAYS[d.getDay()]} ${EN_MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+function shortDueLabel(
+  dueDate: string | undefined,
+  dueTime: string | undefined,
+  today: string,
+  locale: Locale,
+): string {
+  if (!dueDate) return "";
+  let day: string;
+  const diff = daysBetweenISO(today, dueDate);
+  if (diff === 0) day = locale === "zh-CN" ? "今天" : "Today";
+  else if (diff === 1) day = locale === "zh-CN" ? "明天" : "Tomorrow";
+  else if (diff === -1) day = locale === "zh-CN" ? "昨天" : "Yesterday";
+  else day = dueDateLabel(dueDate, locale);
+  return dueTime ? `${day} ${dueTime}` : day;
+}
+
+function itemRightLabel(item: WidgetCalendarItem, locale: Locale): string {
+  if (item.completed) return t("common.done", undefined, locale);
+  if (item.display === "event" || item.display === "timeblock") {
+    return item.startTime && item.endTime
+      ? `${item.startTime}–${item.endTime}`
+      : t("widget.allDay", undefined, locale);
+  }
+  if (item.overdue) {
+    return item.dueTime
+      ? `${item.dueTime} ${t("widget.overdue", undefined, locale)}`
+      : t("widget.overdue", undefined, locale);
+  }
+  return item.dueTime
+    ? `${item.dueTime} ${t("widget.due", undefined, locale)}`
+    : t("widget.allDay", undefined, locale);
+}
+
+function itemMetaLabel(
+  item: WidgetCalendarItem,
+  today: string,
+  locale: Locale,
+): string {
+  const parts: string[] = [item.listName];
+  if (item.display === "timeblock") {
+    if (item.live) parts.push(t("widget.focusNow", undefined, locale));
+    const due = shortDueLabel(item.dueDate, item.dueTime, today, locale);
+    if (due) parts.push(due);
+  } else if (item.display === "due" && !item.dueTime) {
+    parts.push(t("widget.due", undefined, locale));
+  } else if (
+    item.display === "allDayEvent" &&
+    item.spanDays &&
+    item.spanDays > 1
+  ) {
+    parts.push(
+      t(
+        "widget.spanDay",
+        { index: item.spanDayIndex ?? 1, total: item.spanDays },
+        locale,
+      ),
+    );
+  }
+  return parts.join(" · ");
+}
+
+function itemAriaState(
+  item: WidgetCalendarItem,
+  locale: Locale,
+): string {
+  if (item.kind === "event") {
+    return item.ended
+      ? t("widget.eventEnded", undefined, locale)
+      : t("widget.event", undefined, locale);
+  }
+  return item.completed
+    ? t("widget.clickRestore", undefined, locale)
+    : t("widget.clickComplete", undefined, locale);
+}
 
 function sendAction(action: WidgetActionPayload) {
   void emitTo("main", WIDGET_EVENT_ACTION, action).catch(() => {});
 }
 
+function ItemLead({
+  item,
+  locale,
+  onToggle,
+  interactive = true,
+}: {
+  item: WidgetCalendarItem;
+  locale: Locale;
+  onToggle?: (item: WidgetCalendarItem) => void;
+  interactive?: boolean;
+}) {
+  if (item.kind === "event") {
+    return (
+      <span
+        className={`w6-lead w6-event-mark ${item.ended ? "ended" : ""}`}
+        title={
+          item.ended
+            ? t("widget.eventEnded", undefined, locale)
+            : t("widget.event", undefined, locale)
+        }
+        aria-hidden="true"
+      >
+        {item.ended ? (
+          <CalendarCheckIcon size={15} strokeWidth={1.7} />
+        ) : (
+          <CalendarDaysIcon size={15} strokeWidth={1.7} />
+        )}
+      </span>
+    );
+  }
+  if (!interactive) {
+    return (
+      <span
+        className={`w6-lead w6-check ${item.completed ? "checked" : ""}`}
+        aria-hidden="true"
+      >
+        {item.completed ? <CheckIcon size={11} strokeWidth={2.6} /> : null}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={`w6-lead w6-check ${item.completed ? "checked" : ""}`}
+      aria-label={itemAriaState(item, locale)}
+      aria-checked={item.completed}
+      role="checkbox"
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle?.(item);
+      }}
+    >
+      {item.completed ? <CheckIcon size={11} strokeWidth={2.6} /> : null}
+    </button>
+  );
+}
+
+function AgendaEntry({
+  item,
+  locale,
+  today,
+  onOpen,
+  onToggle,
+}: {
+  item: WidgetCalendarItem;
+  locale: Locale;
+  today: string;
+  onOpen: (item: WidgetCalendarItem) => void;
+  onToggle: (item: WidgetCalendarItem) => void;
+}) {
+  const classes = [
+    "w6-row",
+    item.completed ? "past" : "",
+    item.overdue ? "overdue" : "",
+    item.live ? "live" : "",
+    item.ended ? "ended" : "",
+    item.kind === "event" ? "is-event" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <div
+      className={classes}
+      style={{ "--w6-color": item.color } as CSSProperties}
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(item)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(item);
+        }
+      }}
+    >
+      <ItemLead item={item} locale={locale} onToggle={onToggle} />
+      <div className="w6-row-main">
+        <div className="w6-row-title">{item.title}</div>
+        <div className="w6-row-meta">{itemMetaLabel(item, today, locale)}</div>
+      </div>
+      <span className="w6-row-time">{itemRightLabel(item, locale)}</span>
+    </div>
+  );
+}
+
+function DayAgenda({
+  day,
+  locale,
+  today,
+  emptyText,
+  onOpen,
+  onToggle,
+}: {
+  day: WidgetCalendarDay | undefined;
+  locale: Locale;
+  today: string;
+  emptyText: string;
+  onOpen: (item: WidgetCalendarItem) => void;
+  onToggle: (item: WidgetCalendarItem) => void;
+}) {
+  const items = day?.items ?? [];
+  if (items.length === 0) {
+    return <div className="w6-empty">{emptyText}</div>;
+  }
+  const events = items.filter((item) => item.kind === "event");
+  const todos = items.filter((item) => item.kind === "todo");
+  return (
+    <div className="w6-agenda">
+      {events.map((item) => (
+        <AgendaEntry
+          key={item.key}
+          item={item}
+          locale={locale}
+          today={today}
+          onOpen={onOpen}
+          onToggle={onToggle}
+        />
+      ))}
+      {events.length > 0 && todos.length > 0 ? (
+        <div className="w6-divider">
+          <span>{t("widget.addTodo", undefined, locale)}</span>
+          <span>{todos.length}</span>
+        </div>
+      ) : null}
+      {todos.map((item) => (
+        <AgendaEntry
+          key={item.key}
+          item={item}
+          locale={locale}
+          today={today}
+          onOpen={onOpen}
+          onToggle={onToggle}
+        />
+      ))}
+      {day && day.overflowCount > 0 ? (
+        <div className="w6-overflow-note">
+          {t("widget.overflow", { count: day.overflowCount }, locale)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function overlapColumns(day: WidgetCalendarDay | undefined): Map<string, { index: number; count: number }> {
+  const map = new Map<string, { index: number; count: number }>();
+  if (!day) return map;
+  for (const overlap of day.overlaps) {
+    overlap.itemKeys.forEach((key, index) => {
+      map.set(key, { index, count: overlap.itemKeys.length });
+    });
+  }
+  return map;
+}
+
+function timeToMinutes(time: string): number {
+  if (time === "24:00") return 1440;
+  const [h, m] = time.split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function TimelineGrid({
+  days,
+  allDays,
+  locale,
+  today,
+  selectedDate,
+  onPickDate,
+  onOpenDay,
+  onOpen,
+  onToggle,
+}: {
+  days: WidgetCalendarDay[];
+  allDays: Map<string, WidgetCalendarDay>;
+  locale: Locale;
+  today: string;
+  selectedDate: string;
+  onPickDate: (iso: string) => void;
+  onOpenDay: (date: string) => void;
+  onOpen: (item: WidgetCalendarItem) => void;
+  onToggle: (item: WidgetCalendarItem) => void;
+}) {
+  const hours = Array.from({ length: 24 }, (_, i) => i);
+  return (
+    <div
+      className={`w6-timeline ${days.length === 1 ? "single" : "week"}`}
+      style={{ "--w6-cols": days.length } as CSSProperties}
+    >
+      <div className="w6-timeline-head">
+        <span className="w6-gutter" />
+        {days.map((day) => {
+          const d = isoToDate(day.date);
+          return (
+            <button
+              key={day.date}
+              type="button"
+              className={`w6-timeline-day ${day.date === selectedDate ? "selected" : ""} ${day.date === today ? "today" : ""}`}
+              onClick={() => onPickDate(day.date)}
+            >
+              <span>
+                {locale === "zh-CN"
+                  ? `周${ZH_WEEKDAYS[d.getDay()]}`
+                  : EN_WEEKDAYS[d.getDay()]}
+              </span>
+              <b>{d.getDate()}</b>
+            </button>
+          );
+        })}
+      </div>
+      <div className="w6-allday-row">
+        <span className="w6-gutter">{t("widget.allDay", undefined, locale)}</span>
+        {days.map((day) => (
+          <div key={day.date} className="w6-allday-cell">
+            {day.items
+              .filter((item) => item.display === "allDayEvent")
+              .map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`w6-ribbon ${item.ended ? "ended" : ""}`}
+                  style={{ "--w6-color": item.color } as CSSProperties}
+                  title={`${item.title} · ${item.listName} · ${itemRightLabel(item, locale)}`}
+                  onClick={() => onOpen(item)}
+                >
+                  <ItemLead
+                    item={item}
+                    locale={locale}
+                    onToggle={onToggle}
+                    interactive={false}
+                  />
+                  <span>{item.title}</span>
+                  {item.spanDays && item.spanDays > 1 ? (
+                    <small>
+                      {t(
+                        "widget.spanDay",
+                        { index: item.spanDayIndex ?? 1, total: item.spanDays },
+                        locale,
+                      )}
+                    </small>
+                  ) : null}
+                </button>
+              ))}
+          </div>
+        ))}
+      </div>
+      <div className="w6-timeline-scroll">
+        <div className="w6-timeline-inner">
+          <div className="w6-hours">
+            {hours.map((hour) => (
+              <span key={hour} style={{ top: hour * HOUR_HEIGHT }}>
+                {String(hour).padStart(2, "0")}:00
+              </span>
+            ))}
+          </div>
+          <div className="w6-lanes">
+            {days.map((day) => {
+              const cols = overlapColumns(day);
+              const timed = day.items.filter(
+                (item) =>
+                  (item.display === "event" || item.display === "timeblock") &&
+                  item.startTime &&
+                  item.endTime,
+              );
+              return (
+                <div
+                  key={day.date}
+                  className={`w6-lane ${day.date === selectedDate ? "selected" : ""}`}
+                >
+                  {timed.map((item) => {
+                    const start = timeToMinutes(item.startTime!);
+                    const end = Math.max(start + 15, timeToMinutes(item.endTime!));
+                    const top = (start / 60) * HOUR_HEIGHT;
+                    const height = Math.max(
+                      20,
+                      ((end - start) / 60) * HOUR_HEIGHT - 2,
+                    );
+                    const col = cols.get(item.key);
+                    const widthPct = col ? 100 / col.count : 100;
+                    const leftPct = col ? col.index * widthPct : 0;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        className={`w6-slot ${item.kind === "event" ? "is-event" : ""} ${item.completed ? "past" : ""} ${item.overdue ? "overdue" : ""} ${item.display === "timeblock" ? "timeblock" : ""}`}
+                        style={
+                          {
+                            "--w6-color": item.color,
+                            top,
+                            height,
+                            left: `${leftPct}%`,
+                            width: `calc(${widthPct}% - 2px)`,
+                          } as CSSProperties
+                        }
+                        title={`${item.title} · ${itemRightLabel(item, locale)}`}
+                        onClick={() => onOpen(item)}
+                      >
+                        <span className="w6-slot-title">
+                          <ItemLead
+                            item={item}
+                            locale={locale}
+                            onToggle={onToggle}
+                            interactive={false}
+                          />
+                          {item.title}
+                        </span>
+                        {height > 34 ? (
+                          <small>{itemRightLabel(item, locale)}</small>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                  {day.date === today ? (
+                    <div
+                      className="w6-now-line"
+                      style={{
+                        top:
+                          ((new Date().getHours() * 60 + new Date().getMinutes()) /
+                            60) *
+                          HOUR_HEIGHT,
+                      }}
+                    />
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <SelectedDayBottom
+        day={allDays.get(selectedDate)}
+        locale={locale}
+        today={today}
+        onOpen={onOpen}
+        onToggle={onToggle}
+        onOpenDay={() => onOpenDay(selectedDate)}
+      />
+    </div>
+  );
+}
+
+function SelectedDayBottom({
+  day,
+  locale,
+  today,
+  onOpen,
+  onToggle,
+  onOpenDay,
+}: {
+  day: WidgetCalendarDay | undefined;
+  locale: Locale;
+  today: string;
+  onOpen: (item: WidgetCalendarItem) => void;
+  onToggle: (item: WidgetCalendarItem) => void;
+  onOpenDay: () => void;
+}) {
+  const todos = (day?.items ?? []).filter(
+    (item) => item.kind === "todo" && item.display === "due",
+  );
+  const overlap = day?.overlaps[0];
+  if (todos.length === 0 && !overlap) return null;
+  return (
+    <div className="w6-bottomline">
+      <strong>
+        {formatDayShort(day?.date ?? today, locale)}{" "}
+        {t("widget.due", undefined, locale)}
+      </strong>
+      {todos.slice(0, 2).map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          className={`w6-mini-task ${item.overdue ? "overdue" : ""}`}
+          style={{ "--w6-color": item.color } as CSSProperties}
+          onClick={() => onOpen(item)}
+        >
+          <ItemLead
+            item={item}
+            locale={locale}
+            onToggle={onToggle}
+            interactive={false}
+          />
+          <span>{item.title}</span>
+        </button>
+      ))}
+      {todos.length > 2 ? (
+        <button type="button" className="w6-link-btn" onClick={onOpenDay}>
+          {t("widget.overflow", { count: todos.length - 2 }, locale)}
+        </button>
+      ) : null}
+      {overlap ? (
+        <button type="button" className="w6-overlap-warn" onClick={onOpenDay}>
+          {t(
+            "widget.overlap",
+            { start: overlap.startTime, minutes: overlap.minutes },
+            locale,
+          )}{" "}
+          ›
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function MonthGrid({
+  cells,
+  dayMap,
+  locale,
+  today,
+  selectedDate,
+  onPickDay,
+  onOpen,
+  onToggle,
+}: {
+  cells: ReturnType<typeof calendarMonthGrid>;
+  dayMap: Map<string, WidgetCalendarDay>;
+  locale: Locale;
+  today: string;
+  selectedDate: string;
+  onPickDay: (iso: string) => void;
+  onOpen: (item: WidgetCalendarItem) => void;
+  onToggle: (item: WidgetCalendarItem) => void;
+}) {
+  const weekDays = Array.from({ length: 7 }, (_, i) =>
+    locale === "zh-CN"
+      ? ZH_WEEKDAYS[i]
+      : EN_WEEKDAYS[i],
+  );
+  // 按 weekStartsOn 对齐表头：cells 首日在网格里的星期决定起点
+  const firstDay = isoToDate(cells[0]?.iso ?? today).getDay();
+  const headers = Array.from({ length: 7 }, (_, i) => weekDays[(firstDay + i) % 7]);
+  return (
+    <div className="w6-month">
+      <div className="w6-month-weekdays">
+        {headers.map((label, idx) => (
+          <span key={idx}>{label}</span>
+        ))}
+      </div>
+      <div className="w6-month-grid">
+        {cells.map((cell) => {
+          const day = dayMap.get(cell.iso);
+          const items = day?.items ?? [];
+          return (
+            <div
+              key={cell.iso}
+              className={`w6-month-cell ${cell.inMonth ? "" : "outside"} ${cell.iso === selectedDate ? "selected" : ""}`}
+              role="button"
+              tabIndex={0}
+              onClick={() => onPickDay(cell.iso)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onPickDay(cell.iso);
+                }
+              }}
+            >
+              <span
+                className={`w6-month-num ${cell.iso === today ? "today" : ""}`}
+              >
+                {cell.day}
+              </span>
+              <div className="w6-month-chips">
+                {items.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`w6-chip ${item.kind === "event" ? "is-event" : ""} ${item.completed ? "past" : ""} ${item.overdue ? "overdue" : ""}`}
+                    style={{ "--w6-color": item.color } as CSSProperties}
+                    title={`${item.title} · ${itemRightLabel(item, locale)}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpen(item);
+                    }}
+                  >
+                    <ItemLead
+                      item={item}
+                      locale={locale}
+                      onToggle={onToggle}
+                      interactive={false}
+                    />
+                    <span>{item.title}</span>
+                  </button>
+                ))}
+                {day && day.overflowCount > 0 ? (
+                  <button
+                    type="button"
+                    className="w6-chip-more"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPickDay(cell.iso);
+                    }}
+                  >
+                    {t("widget.overflow", { count: day.overflowCount }, locale)}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ListEntryRow({
+  entry,
+  locale,
+  today,
+  onOpen,
+  onToggle,
+}: {
+  entry: WidgetCalendarListEntry;
+  locale: Locale;
+  today: string;
+  onOpen: (entry: WidgetCalendarListEntry) => void;
+  onToggle: (taskId: string) => void;
+}) {
+  const classes = [
+    "w6-row",
+    entry.completed ? "past" : "",
+    entry.overdue ? "overdue" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  // 未完成时右侧已展示时间或日期，副标题只补充缺少的部分。
+  const dueText = entry.completed
+    ? shortDueLabel(entry.dueDate, entry.dueTime, today, locale)
+    : entry.dueTime
+      ? shortDueLabel(entry.dueDate, undefined, today, locale)
+      : "";
+  const metaParts = [entry.listName];
+  if (entry.timeblock) {
+    metaParts.push(
+      `${t("widget.timeblock", undefined, locale)} ${entry.timeblock.startTime}–${entry.timeblock.endTime}`,
+    );
+  }
+  if (dueText) metaParts.push(dueText);
+  return (
+    <div
+      className={classes}
+      style={{ "--w6-color": entry.color } as CSSProperties}
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(entry)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(entry);
+        }
+      }}
+    >
+      <button
+        type="button"
+        className={`w6-lead w6-check ${entry.completed ? "checked" : ""}`}
+        aria-label={
+          entry.completed
+            ? t("widget.clickRestore", undefined, locale)
+            : t("widget.clickComplete", undefined, locale)
+        }
+        aria-checked={entry.completed}
+        role="checkbox"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggle(entry.taskId);
+        }}
+      >
+        {entry.completed ? <CheckIcon size={11} strokeWidth={2.6} /> : null}
+      </button>
+      <div className="w6-row-main">
+        <div className="w6-row-title">{entry.title}</div>
+        <div className="w6-row-meta">{metaParts.join(" · ")}</div>
+      </div>
+      <span className="w6-row-time">
+        {entry.completed
+          ? t("common.done", undefined, locale)
+          : entry.dueTime
+            ? entry.dueTime
+            : entry.dueDate
+              ? shortDueLabel(entry.dueDate, undefined, today, locale)
+              : t("widget.noDate", undefined, locale)}
+      </span>
+    </div>
+  );
+}
+
 export function DesktopWidget() {
   const [payload, setPayload] = useState<WidgetStatePayload | null>(null);
-  const [draft, setDraft] = useState("");
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [calCursorISO, setCalCursorISO] = useState<string>(() => todayISO());
-  const [selectedCalDate, setSelectedCalDate] = useState<string>(() =>
-    todayISO(),
-  );
-  const [completedOpen, setCompletedOpen] = useState(false);
+  const [nativeGlass, setNativeGlass] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  const [roomy, setRoomy] = useState(true);
+  const [width, setWidth] = useState(() => window.innerWidth);
+  const [addOpen, setAddOpen] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftListId, setDraftListId] = useState(DEFAULT_LIST_ID);
+  const [detail, setDetail] = useState<
+    | { kind: "item"; item: WidgetCalendarItem }
+    | { kind: "entry"; entry: WidgetCalendarListEntry }
+    | { kind: "day"; date: string }
+    | null
+  >(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const urlInstanceId = useMemo(() => instanceIdFromUrl(), []);
 
   useEffect(() => {
     document.documentElement.dataset.window = "widget";
@@ -125,12 +844,11 @@ export function DesktopWidget() {
     const applyPayload = (data: WidgetStatePayload) => {
       if (!active) return;
       setActiveLocale(data.locale);
-      document.documentElement.dataset.theme = data.resolvedTheme;
       document.documentElement.lang = data.locale;
       setPayload(data);
     };
 
-    // 首帧只读兜底加载（不落盘），保证即使在事件到达前也能立刻渲染任务列表
+    // 首帧只读兜底加载（不落盘）
     void api
       .loadDb()
       .then((res) => {
@@ -143,14 +861,21 @@ export function DesktopWidget() {
         setPayload((prev) => {
           if (prev) return prev;
           setActiveLocale(loc);
-          document.documentElement.dataset.theme = dark ? "dark" : "light";
           document.documentElement.lang = loc;
           return {
             db: dbNorm,
             resolvedTheme: dark ? "dark" : "light",
             locale: loc,
+            instanceId: urlInstanceId ?? undefined,
           };
         });
+      })
+      .catch(() => {});
+
+    void api
+      .widgetGlassActive()
+      .then((active) => {
+        if (active) setNativeGlass(true);
       })
       .catch(() => {});
 
@@ -159,7 +884,9 @@ export function DesktopWidget() {
     })
       .then((fn) => {
         unlisten = fn;
-        void emitTo("main", WIDGET_EVENT_REQUEST_STATE, {}).catch(() => {});
+        void emitTo("main", WIDGET_EVENT_REQUEST_STATE, {
+          instanceId: urlInstanceId ?? undefined,
+        }).catch(() => {});
       })
       .catch(() => {});
 
@@ -167,19 +894,18 @@ export function DesktopWidget() {
       active = false;
       unlisten?.();
     };
-  }, []);
+  }, [urlInstanceId]);
 
-  // 夜间主题与统计跨天需要分钟级刷新
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60_000);
+    const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
     if (!shellRef.current) return;
     const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width ?? 0;
-      setRoomy(width >= 300);
+      const w = entries[0]?.contentRect.width ?? window.innerWidth;
+      setWidth(w);
     });
     observer.observe(shellRef.current);
     return () => observer.disconnect();
@@ -187,924 +913,683 @@ export function DesktopWidget() {
 
   const db: DB | null = payload?.db ?? null;
   const locale: Locale = payload?.locale ?? "zh-CN";
-  const isZh = locale === "zh-CN";
-  const prefs = useMemo(
-    () => normalizeDesktopWidgetSettings(db?.settings.desktopWidget),
-    [db?.settings.desktopWidget],
+  const resolvedInstanceId =
+    urlInstanceId ?? payload?.instanceId ?? null;
+
+  const instances = useMemo<DesktopWidgetInstance[]>(
+    () =>
+      db
+        ? normalizeDesktopWidgetInstances(
+            db.settings.desktopWidgets,
+            db.settings.desktopWidget,
+          )
+        : [],
+    [db],
   );
-  const mode = prefs.displayMode;
-  const appTheme = payload?.resolvedTheme ?? "light";
-  const resolvedTheme = resolveDesktopWidgetTheme(
-    prefs.themeMode,
-    appTheme,
-    now,
-  );
+  const instance = useMemo(() => {
+    const found = resolveWidgetInstance(instances, resolvedInstanceId);
+    return found ? normalizeDesktopWidgetInstance(found) : null;
+  }, [instances, resolvedInstanceId]);
+
+  // 第六版桌面小组件统一使用深色毛玻璃质感，不再跟随浅色/深色主题
+  const resolvedTheme = "dark" as const;
 
   useEffect(() => {
-    document.documentElement.dataset.theme = resolvedTheme;
-  }, [resolvedTheme, locale]);
+    document.documentElement.dataset.theme = "dark";
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
 
-  const lists = useMemo(() => (db ? activeLists(db) : []), [db]);
-  const effectiveViewKey = useMemo(() => {
-    if (!db) return "smart:myday";
-    if (prefs.viewKey.startsWith("list:")) {
-      const id = prefs.viewKey.slice(5);
-      if (!lists.some((l) => l.id === id)) return "smart:myday";
-    }
-    return prefs.viewKey;
-  }, [db, prefs.viewKey, lists]);
-
-  const view = useMemo(
-    () => parseWidgetViewKey(effectiveViewKey),
-    [effectiveViewKey],
-  );
-
-  const sortKey = db?.settings.sortBy?.[effectiveViewKey] ?? "manual";
-
-  const today = todayISO();
-  const tomorrow = tomorrowISO();
-
-  const listTasks = useMemo(() => {
-    if (!db) return [];
-    const todos = sortTasks(tasksForView(db, view), sortKey);
-    if (!viewSupportsKindSwitch(view)) return todos;
-    const upcomingEvents = eventsForView(db, view, today).filter((t) => {
-      const endDate = t.dueDate ?? t.startDate;
-      return Boolean(endDate && endDate >= today);
-    });
-    return [...upcomingEvents, ...todos];
-  }, [db, view, sortKey, today]);
-
-  const sections = useMemo(() => {
-    if (!db) return [];
-    return widgetTaskSections(db, view, listTasks, locale);
-  }, [db, view, listTasks, locale]);
-
-  const completedTasks = useMemo(() => {
-    if (!db || !prefs.showCompleted) return [];
-    return completedTasksForView(db, view);
-  }, [db, view, prefs.showCompleted]);
-
-  const timelineBuckets = useMemo(() => {
-    if (!db) return { timed: [], allDay: [] };
-    const todayTasks = tasksForView(db, { type: "smart", id: "myday" });
-    return buildTimelineBuckets(todayTasks);
-  }, [db]);
-
-  const completionStats = useMemo(
-    () => buildCompletionStats(db?.tasks ?? [], now, 30),
-    [db, now],
-  );
-
+  const today = dateToISO(now);
+  const nowTime = `${String(now.getHours()).padStart(2, "0")}:${String(
+    now.getMinutes(),
+  ).padStart(2, "0")}`;
   const weekStartsOn = useMemo(
     () => resolveWeekStartsOn(db?.settings.weekStartsOn),
     [db?.settings.weekStartsOn],
   );
 
-  const weekdayLabels = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, i) =>
-        t(`weekday.short.${(weekStartsOn + i) % 7}` as MessageKey, undefined, locale),
-      ),
-    [weekStartsOn, locale],
+  const selectedDate = instance?.dateISO ?? today;
+  const type = instance?.type ?? "list";
+
+  const weekDays = useMemo(
+    () => calendarWeekDays(selectedDate, weekStartsOn),
+    [selectedDate, weekStartsOn],
   );
+  const monthCells = useMemo(() => {
+    const d = isoToDate(selectedDate);
+    return calendarMonthGrid(d.getFullYear(), d.getMonth(), weekStartsOn);
+  }, [selectedDate, weekStartsOn]);
 
-  const calCursorDate = useMemo(() => isoToDate(calCursorISO), [calCursorISO]);
-
-  const monthCells = useMemo(
-    () =>
-      calendarMonthGrid(
-        calCursorDate.getFullYear(),
-        calCursorDate.getMonth(),
-        weekStartsOn,
-      ),
-    [calCursorDate, weekStartsOn],
-  );
-
-  const tasksByDate = useMemo(() => {
-    if (!db || mode !== "calendar") return new Map<string, Task[]>();
-    return groupTasksByCalendarDate(db, { includeCompleted: false });
-  }, [db, mode]);
-
-  const selectedDayTasks = useMemo(
-    () => tasksByDate.get(selectedCalDate) ?? [],
-    [tasksByDate, selectedCalDate],
-  );
-
-  const shiftMonth = (delta: number) => {
-    const next = new Date(
-      calCursorDate.getFullYear(),
-      calCursorDate.getMonth() + delta,
-      1,
-    );
-    setCalCursorISO(dateToISO(next));
-  };
-
-  const jumpToToday = () => {
-    setCalCursorISO(today);
-    setSelectedCalDate(today);
-  };
-
-  const updatePrefs = (patch: Partial<typeof prefs>) => {
-    sendAction({ type: "updatePrefs", patch });
-  };
-
-  const cyclePinMode = () => {
-    const idx = PIN_CYCLE.indexOf(prefs.pinMode);
-    updatePrefs({ pinMode: PIN_CYCLE[(idx + 1) % PIN_CYCLE.length] });
-  };
-
-  const toggleLocked = () => updatePrefs({ locked: !prefs.locked });
-
-  const toggleMode = () => {
-    updatePrefs({ displayMode: mode === "calendar" ? "list" : "calendar" });
-  };
-
-  const handleSubmit = () => {
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    if (mode === "calendar") {
-      sendAction({
-        type: "addTask",
-        listId: DEFAULT_LIST_ID,
-        title: trimmed,
-        myDay:
-          selectedCalDate === today
-            ? true
-            : selectedCalDate === tomorrow
-              ? tomorrow
-              : false,
-        dueDate: selectedCalDate,
-      });
-      setDraft("");
-      return;
+  const range = useMemo(() => {
+    if (type === "day") return { start: selectedDate, end: selectedDate };
+    if (type === "week") {
+      return { start: weekDays[0].iso, end: weekDays[weekDays.length - 1].iso };
     }
-    if (mode === "timeline" || mode === "quickadd") {
-      sendAction({
-        type: "addTask",
-        listId: DEFAULT_LIST_ID,
-        title: trimmed,
-        myDay: true,
-        dueDate: today,
-      });
-      setDraft("");
-      return;
+    if (type === "month") {
+      return {
+        start: monthCells[0].iso,
+        end: monthCells[monthCells.length - 1].iso,
+      };
     }
-    const targetListId = view.type === "list" ? view.id : DEFAULT_LIST_ID;
-    sendAction({
-      type: "addTask",
-      listId: targetListId,
-      title: trimmed,
-      myDay:
-        view.type === "smart" && view.id === "tomorrow"
-          ? tomorrow
-          : view.type === "smart" && view.id === "myday",
-      important: view.type === "smart" && view.id === "important",
-      dueDate: view.type === "smart" && view.id === "planned" ? today : undefined,
+    return { start: today, end: today };
+  }, [type, selectedDate, weekDays, monthCells, today]);
+
+  const snapshot = useMemo<WidgetCalendarSnapshot | null>(() => {
+    if (!db || !instance) return null;
+    return buildWidgetCalendarSnapshot(db, {
+      today,
+      now: now.getTime(),
+      nowTime,
+      locale,
+      theme: resolvedTheme,
+      rangeStart: range.start,
+      rangeEnd: range.end,
+      sourceIds: instance.sourceIds,
+      includeCompleted: instance.includeCompleted,
+      includeTimeblocks: instance.includeTimeblocks,
+      maxItemsPerDay: type === "month" ? "month" : undefined,
     });
-    setDraft("");
-  };
+  }, [
+    db,
+    instance,
+    today,
+    now,
+    nowTime,
+    locale,
+    resolvedTheme,
+    range,
+    type,
+  ]);
 
-  const pinTitle =
-    prefs.pinMode === "top"
-      ? t("widget.pinTop", undefined, locale)
-      : prefs.pinMode === "bottom"
-        ? t("widget.pinBottom", undefined, locale)
-        : t("widget.pinNormal", undefined, locale);
+  const dayMap = useMemo(() => {
+    const map = new Map<string, WidgetCalendarDay>();
+    for (const day of snapshot?.days ?? []) map.set(day.date, day);
+    return map;
+  }, [snapshot]);
 
-  const modeTitle =
-    mode === "calendar"
-      ? t("widget.modeList", undefined, locale)
-      : t("widget.modeCalendar", undefined, locale);
-
-  const ultraTransparent = prefs.opacity < 0.35;
-  const fullyTransparent = prefs.opacity <= 0.05;
-
-  const shellClasses = [
-    "widget-shell",
-    `widget-mode-${mode}`,
-    roomy ? "density-roomy" : "density-compact",
-    prefs.locked ? "locked" : "",
-    settingsOpen ? "controls-pinned" : "",
-    ultraTransparent ? "ultra-transparent" : "",
-    fullyTransparent ? "fully-transparent" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  const cardStyle = {
-    "--widget-opacity": String(prefs.opacity),
-  } as CSSProperties;
-
-  const activeOpenViewKey = mode === "calendar" ? "smart:calendar" : effectiveViewKey;
-
-  const activeTasksCount =
-    mode === "calendar" ? selectedDayTasks.length : listTasks.length;
-
-  const modeLabel = (value: DesktopWidgetDisplayMode) => {
-    switch (value) {
-      case "calendar":
-        return t("widget.modeCalendarShort", undefined, locale);
-      case "timeline":
-        return t("widget.modeTimelineShort", undefined, locale);
-      case "stats":
-        return t("widget.modeStatsShort", undefined, locale);
-      case "quickadd":
-        return t("widget.modeQuickAddShort", undefined, locale);
-      case "list":
-      default:
-        return t("widget.modeListShort", undefined, locale);
-    }
-  };
-
-  const sizeLabel = (value: DesktopWidgetSizePreset) => {
-    switch (value) {
-      case "compact":
-        return t("widget.sizeCompact", undefined, locale);
-      case "large":
-        return t("widget.sizeLarge", undefined, locale);
-      case "custom":
-        return t("widget.sizeCustom", undefined, locale);
-      case "standard":
-      default:
-        return t("widget.sizeStandard", undefined, locale);
-    }
-  };
-
-  const themeLabel = (value: DesktopWidgetThemeMode) => {
-    switch (value) {
-      case "light":
-        return t("widget.themeLight", undefined, locale);
-      case "dark":
-        return t("widget.themeDark", undefined, locale);
-      case "night":
-        return t("widget.themeNight", undefined, locale);
-      case "follow":
-      default:
-        return t("widget.themeFollow", undefined, locale);
-    }
-  };
-
-  const renderSegmented = <T extends string,>(
-    options: readonly T[],
-    value: T,
-    label: (option: T) => string,
-    onPick: (option: T) => void,
-  ) => (
-    <div className="widget-seg">
-      {options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          className={`widget-seg-btn ${option === value ? "active" : ""}`}
-          onClick={() => onPick(option)}
-        >
-          {label(option)}
-        </button>
-      ))}
-    </div>
-  );
-
-  const openTask = (taskId: string) => {
-    sendAction({
-      type: "openMain",
-      viewKey: activeOpenViewKey,
-      taskId,
+  const selectedDay = dayMap.get(selectedDate);
+  const detailDay = useMemo(() => {
+    if (!db || !instance || !detail || detail.kind !== "day") return undefined;
+    const full = buildWidgetCalendarSnapshot(db, {
+      today,
+      now: now.getTime(),
+      nowTime,
+      locale,
+      theme: resolvedTheme,
+      rangeStart: detail.date,
+      rangeEnd: detail.date,
+      sourceIds: instance.sourceIds,
+      includeCompleted: instance.includeCompleted,
+      includeTimeblocks: instance.includeTimeblocks,
     });
+    return full.days[0];
+  }, [db, instance, detail, today, now, nowTime, locale, resolvedTheme]);
+  const lists = useMemo(() => (db ? activeLists(db) : []), [db]);
+  const effectiveLists = useMemo(() => {
+    if (!snapshot) return [];
+    const ids = new Set(snapshot.selectedSourceIds);
+    return snapshot.sources
+      .filter((source) => ids.has(source.id))
+      .map((source) => ({
+        id: source.id,
+        name: source.name,
+      }));
+  }, [snapshot]);
+
+  const compact = width < 735;
+  const instanceId = instance?.id ?? null;
+
+  const updatePrefs = (patch: Partial<DesktopWidgetInstance>) => {
+    if (!instanceId) return;
+    sendAction({ type: "updatePrefs", instanceId, patch });
+  };
+
+  const toggleTask = (taskId: string) => {
+    if (!instanceId) return;
+    sendAction({ type: "toggleComplete", instanceId, id: taskId });
+  };
+
+  const openSettingsInMain = () => {
+    if (!instanceId) return;
+    setAddOpen(false);
+    sendAction({ type: "openMain", instanceId, openSettings: true });
     void api.showMainWindow().catch(() => {});
   };
 
-  const renderTaskRow = (task: Task, showMeta = true) => {
-    const isEvent = isEventTask(task);
-    const overdue = !isEvent && Boolean(task.dueDate && task.dueDate < today);
-    const metaLabel = isEvent
-      ? formatTaskScheduleLabel(task, locale)
-      : task.dueDate
-        ? dueDateLabel(task.dueDate, locale)
-        : null;
+  const openAdd = () => {
+    const defaultList =
+      effectiveLists[0]?.id ??
+      snapshot?.sources[0]?.id ??
+      DEFAULT_LIST_ID;
+    setDraftListId(defaultList);
+    setDraftTitle("");
+    setAddOpen(true);
+  };
+
+  const submitAdd = () => {
+    const title = draftTitle.trim();
+    if (!title || !instanceId) return;
+    sendAction({
+      type: "addTask",
+      instanceId,
+      listId: draftListId || DEFAULT_LIST_ID,
+      title,
+      dueDate: type === "list" ? today : selectedDate,
+      kind: "todo",
+    });
+    setDraftTitle("");
+    setAddOpen(false);
+  };
+
+  const openMain = (viewKey?: string, taskId?: string) => {
+    if (!instanceId) return;
+    sendAction({ type: "openMain", instanceId, viewKey, taskId });
+    void api.showMainWindow().catch(() => {});
+  };
+
+  const pickDay = (iso: string) => {
+    updatePrefs({ dateISO: iso });
+    setDetail({ kind: "day", date: iso });
+  };
+
+  const openItem = (item: WidgetCalendarItem) => {
+    setDetail({ kind: "item", item });
+  };
+
+  const openListEntry = (entry: WidgetCalendarListEntry) => {
+    setDetail({ kind: "entry", entry });
+  };
+
+  if (!instance) {
     return (
-      <div
-        key={task.id}
-        className={`widget-task-row ${isEvent ? "is-event" : ""}`}
-        onClick={() => openTask(task.id)}
-      >
-        {isEvent ? (
-          <span className="widget-event-icon" aria-hidden="true">
-            <CalendarDaysIcon size={14} strokeWidth={1.7} />
-          </span>
-        ) : (
-          <button
-            type="button"
-            className="widget-check-btn"
-            aria-label={t("task.complete", undefined, locale)}
-            onClick={(e) => {
-              e.stopPropagation();
-              sendAction({ type: "toggleComplete", id: task.id });
-            }}
-          >
-            <CheckIcon size={11} strokeWidth={2.5} />
-          </button>
-        )}
-        <div className="widget-task-main">
-          <div className="widget-task-title">{task.title}</div>
-          {roomy && showMeta && metaLabel ? (
-            <div className={`widget-task-due ${overdue ? "overdue" : ""}`}>
-              {metaLabel}
-            </div>
-          ) : null}
+      <div className="w6-shell w6-missing" ref={shellRef}>
+        <div className="w6-empty">
+          {t("widget.removedOrMissing", undefined, locale)}
         </div>
-        {roomy && showMeta ? (
-          <button
-            type="button"
-            className={`widget-star-btn ${
-              task.importance === "high" ? "active" : ""
-            }`}
-            aria-label={
-              task.importance === "high"
-                ? t("task.unmarkImportant", undefined, locale)
-                : t("task.markImportant", undefined, locale)
-            }
-            onClick={(e) => {
-              e.stopPropagation();
-              sendAction({ type: "toggleImportance", id: task.id });
-            }}
-          >
-            {task.importance === "high" ? (
-              <StarFilledIcon size={14} />
-            ) : (
-              <StarOutlineIcon size={14} />
-            )}
-          </button>
-        ) : null}
       </div>
     );
+  }
+
+  const updateInstanceDate = (nextDate: string) => {
+    updatePrefs({ dateISO: nextDate });
   };
 
-  const renderSection = (key: string, title: string, tasks: Task[]): ReactNode => (
-    <div className="widget-section" key={key}>
-      <div className="widget-section-head">
-        <span className="widget-section-title">{title}</span>
-        <span className="widget-section-count">{tasks.length}</span>
-      </div>
-      {tasks.map((task) => renderTaskRow(task))}
-    </div>
-  );
+  const headerTitle = (() => {
+    if (type === "month") {
+      const d = isoToDate(selectedDate);
+      return formatYearMonth(d.getFullYear(), d.getMonth(), locale);
+    }
+    if (type === "week") {
+      return formatYearMonth(
+        isoToDate(weekDays[0].iso).getFullYear(),
+        isoToDate(weekDays[0].iso).getMonth(),
+        locale,
+      );
+    }
+    if (type === "day") {
+      return formatDayTitle(selectedDate, locale);
+    }
+    const selected = snapshot?.sources.filter((s) =>
+      snapshot.selectedSourceIds.includes(s.id),
+    );
+    if (selected && selected.length === 1) return selected[0].name;
+    return t("widget.myTodos", undefined, locale);
+  })();
 
-  const emptyLabel = () => {
-    if (mode === "calendar") return t("calendar.noTasksOnDay", undefined, locale);
-    if (mode === "timeline") return t("widget.empty", undefined, locale);
-    return t("widget.empty", undefined, locale);
-  };
+  const listEntries = snapshot?.list.entries ?? [];
+  const noSource = snapshot !== null && !snapshot.hasValidSource;
+  const emptyForType = (() => {
+    if (!snapshot) return true;
+    if (noSource) return false;
+    if (type === "list") return listEntries.length === 0;
+    return snapshot.days.every((day) => day.totalCount === 0);
+  })();
 
-  const statsMax = Math.max(
-    1,
-    ...completionStats.days.map((day) => day.count),
-  );
+  const dialogTitle = (() => {
+    if (!detail) return "";
+    if (detail.kind === "day") return formatDayTitle(detail.date, locale);
+    if (detail.kind === "item") return detail.item.title;
+    return detail.entry.title;
+  })();
 
   return (
     <div
-      className={shellClasses}
-      style={cardStyle}
+      className={`w6-shell w6-type-${type} ${compact ? "compact" : "wide"} ${
+        instance.locked ? "locked" : ""
+      } ${nativeGlass ? "w6-material" : ""}`}
+      data-theme={resolvedTheme}
+      style={{ "--w6-opacity": String(instance.opacity) } as CSSProperties}
       ref={shellRef}
       onContextMenu={(e) => {
         e.preventDefault();
-        setSettingsOpen(true);
+        openSettingsInMain();
       }}
     >
       <header
-        className="widget-header"
-        data-tauri-drag-region={prefs.locked ? undefined : ""}
+        className="w6-header"
+        data-tauri-drag-region={instance.locked ? undefined : ""}
       >
-        {mode === "list" ? (
-          <select
-            className="widget-view-select"
-            aria-label={t("widget.selectList", undefined, locale)}
-            value={effectiveViewKey}
-            onChange={(e) => updatePrefs({ viewKey: e.target.value })}
-          >
-            <option value="smart:myday">
-              {t("view.myday", undefined, locale)}
-            </option>
-            <option value="smart:tomorrow">
-              {t("view.tomorrow", undefined, locale)}
-            </option>
-            <option value="smart:important">
-              {t("view.important", undefined, locale)}
-            </option>
-            <option value="smart:planned">
-              {t("view.planned", undefined, locale)}
-            </option>
-            {lists.map((list) => (
-              <option key={list.id} value={`list:${list.id}`}>
-                {displayListName(list, locale)}
-              </option>
-            ))}
-          </select>
-        ) : mode === "calendar" ? (
-          <div
-            className="widget-cal-title"
-            data-tauri-drag-region={prefs.locked ? undefined : ""}
-          >
-            {formatYearMonth(
-              calCursorDate.getFullYear(),
-              calCursorDate.getMonth(),
-              locale,
-            )}
-          </div>
-        ) : (
-          <div className="widget-title-block">
-            <span className="widget-cal-title">
-              {mode === "timeline"
-                ? t("widget.todayTasks", undefined, locale)
-                : mode === "stats"
-                  ? t("widget.statsTitle", undefined, locale)
-                  : t("widget.modeQuickAddShort", undefined, locale)}
-            </span>
-            <span className="widget-header-count">
-              {mode === "stats"
-                ? t("widget.taskCount", { count: completionStats.total }, locale)
-                : t("widget.taskCount", { count: activeTasksCount }, locale)}
-            </span>
-          </div>
-        )}
-
-        <div className="widget-actions">
-          {mode === "list" || mode === "calendar" ? (
-            <button
-              type="button"
-              className={`widget-icon-btn ${mode === "calendar" ? "active" : ""}`}
-              title={modeTitle}
-              aria-label={modeTitle}
-              onClick={toggleMode}
-            >
-              {mode === "calendar" ? (
-                <ListLinesIcon size={14} />
-              ) : (
-                <CalendarDaysIcon size={14} />
-              )}
-            </button>
+        <div className="w6-header-title" data-tauri-drag-region={instance.locked ? undefined : ""}>
+          {type !== "list" ? (
+            <>
+              <button
+                type="button"
+                className="w6-nav-btn"
+                title={t("widget.prev", undefined, locale)}
+                aria-label={t("widget.prev", undefined, locale)}
+                onClick={() =>
+                  updateInstanceDate(
+                    shiftDateForType(selectedDate, type, -1),
+                  )
+                }
+              >
+                <ChevronLeftIcon size={14} />
+              </button>
+              <button
+                type="button"
+                className="w6-nav-btn"
+                title={t("widget.next", undefined, locale)}
+                aria-label={t("widget.next", undefined, locale)}
+                onClick={() =>
+                  updateInstanceDate(shiftDateForType(selectedDate, type, 1))
+                }
+              >
+                <ChevronRightIcon size={14} />
+              </button>
+              <button
+                type="button"
+                className="w6-today-btn"
+                onClick={() => updateInstanceDate(today)}
+              >
+                {t("widget.today", undefined, locale)}
+              </button>
+            </>
           ) : null}
+          <b className="w6-title">{headerTitle}</b>
+          {type === "list" ? (
+            <span className="w6-count">
+              {snapshot?.list.openCount ?? 0}
+            </span>
+          ) : null}
+        </div>
+        <div className="w6-header-actions">
           <button
             type="button"
-            className={`widget-icon-btn ${settingsOpen ? "active" : ""}`}
+            className="w6-icon-btn"
+            title={t("widget.addTodo", undefined, locale)}
+            aria-label={t("widget.addTodo", undefined, locale)}
+            onClick={() => (addOpen ? setAddOpen(false) : openAdd())}
+          >
+            <PlusIcon size={15} />
+          </button>
+          <button
+            type="button"
+            className="w6-icon-btn"
             title={t("widget.settings", undefined, locale)}
             aria-label={t("widget.settings", undefined, locale)}
-            onClick={() => setSettingsOpen((v) => !v)}
+            onClick={openSettingsInMain}
           >
-            <SlidersIcon size={14} />
-          </button>
-          <button
-            type="button"
-            className="widget-icon-btn"
-            title={t("widget.openMain", undefined, locale)}
-            aria-label={t("widget.openMain", undefined, locale)}
-            onClick={() => {
-              sendAction({ type: "openMain", viewKey: activeOpenViewKey });
-              void api.showMainWindow().catch(() => {});
-            }}
-          >
-            <OpenIcon size={14} />
-          </button>
-          <button
-            type="button"
-            className="widget-icon-btn"
-            title={t("widget.close", undefined, locale)}
-            aria-label={t("widget.close", undefined, locale)}
-            onClick={() => sendAction({ type: "closeWidget" })}
-          >
-            <CloseIcon size={14} />
+            <MoreVerticalIcon size={16} />
           </button>
         </div>
       </header>
 
-      {settingsOpen ? (
-        <div className="widget-settings-panel">
-          <div className="widget-settings-row">
-            <span className="widget-settings-label">
-              {t("widget.mode", undefined, locale)}
-            </span>
-            {renderSegmented(ALL_MODES, mode, modeLabel, (value) =>
-              updatePrefs({ displayMode: value }),
-            )}
+      {addOpen ? (
+        <form
+          className="w6-add-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitAdd();
+          }}
+        >
+          <input
+            className="w6-add-input"
+            autoFocus
+            maxLength={80}
+            placeholder={t("widget.addTodoPlaceholder", undefined, locale)}
+            value={draftTitle}
+            onChange={(e) => setDraftTitle(e.target.value)}
+          />
+          <select
+            className="w6-add-select"
+            value={draftListId}
+            onChange={(e) => setDraftListId(e.target.value)}
+            aria-label={t("widget.sources", undefined, locale)}
+          >
+            {effectiveLists.map((list) => (
+              <option key={list.id} value={list.id}>
+                {list.name}
+              </option>
+            ))}
+            {effectiveLists.length === 0 ? (
+              <option value={DEFAULT_LIST_ID}>
+                {displayListName(
+                  lists.find((l) => l.id === DEFAULT_LIST_ID),
+                  locale,
+                )}
+              </option>
+            ) : null}
+          </select>
+          <button type="submit" className="w6-primary-btn">
+            {t("widget.add", undefined, locale)}
+          </button>
+          <button
+            type="button"
+            className="w6-icon-btn"
+            aria-label={t("common.close", undefined, locale)}
+            onClick={() => setAddOpen(false)}
+          >
+            <CloseIcon size={14} />
+          </button>
+        </form>
+      ) : null}
+
+      <div className="w6-content">
+        {noSource ? (
+          <div className="w6-empty">
+            <span>{t("widget.noSource", undefined, locale)}</span>
+            <button
+              type="button"
+              className="w6-secondary-btn"
+              onClick={openSettingsInMain}
+            >
+              {t("widget.reconfigure", undefined, locale)}
+            </button>
           </div>
-          <div className="widget-settings-row">
-            <span className="widget-settings-label">
-              {t("widget.size", undefined, locale)}
-            </span>
-            {renderSegmented(SIZE_PRESETS, prefs.sizePreset, sizeLabel, (value) =>
-              updatePrefs({ sizePreset: value }),
+        ) : emptyForType && type === "list" ? (
+          <div className="w6-empty">{t("widget.emptyList", undefined, locale)}</div>
+        ) : type === "month" ? (
+          <>
+            <MonthGrid
+              cells={monthCells}
+              dayMap={dayMap}
+              locale={locale}
+              today={today}
+              selectedDate={selectedDate}
+              onPickDay={pickDay}
+              onOpen={openItem}
+              onToggle={(item) => toggleTask(item.taskId)}
+            />
+          </>
+        ) : type === "week" && !compact ? (
+          <TimelineGrid
+            days={weekDays.map(
+              (cell) =>
+                dayMap.get(cell.iso) ?? {
+                  date: cell.iso,
+                  items: [],
+                  totalCount: 0,
+                  overflowCount: 0,
+                  overlaps: [],
+                },
             )}
-          </div>
-          <div className="widget-settings-row">
-            <span className="widget-settings-label">
-              {t("widget.theme", undefined, locale)}
-            </span>
-            {renderSegmented(THEME_MODES, prefs.themeMode, themeLabel, (value) =>
-              updatePrefs({ themeMode: value }),
-            )}
-          </div>
-          <div className="widget-settings-row">
-            <span className="widget-settings-label">
-              {t("widget.opacity", undefined, locale)}{" "}
-              {Math.round(prefs.opacity * 100)}%
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={Math.round(prefs.opacity * 100)}
-              onChange={(e) =>
-                updatePrefs({ opacity: Number(e.target.value) / 100 })
-              }
+            allDays={dayMap}
+            locale={locale}
+            today={today}
+            selectedDate={selectedDate}
+            onPickDate={(iso) => updateInstanceDate(iso)}
+            onOpenDay={(date) => setDetail({ kind: "day", date })}
+            onOpen={openItem}
+            onToggle={(item) => toggleTask(item.taskId)}
+          />
+        ) : type === "week" ? (
+          <div className="w6-week-compact">
+            <div className="w6-week-strip">
+              {weekDays.map((cell) => {
+                const day = dayMap.get(cell.iso);
+                const swatches = (day?.items ?? []).slice(0, 3);
+                const d = isoToDate(cell.iso);
+                return (
+                  <button
+                    key={cell.iso}
+                    type="button"
+                    className={`w6-week-day ${cell.iso === selectedDate ? "selected" : ""} ${cell.iso === today ? "today" : ""}`}
+                    aria-pressed={cell.iso === selectedDate}
+                    onClick={() => updateInstanceDate(cell.iso)}
+                  >
+                    <span className="w6-week-day-name">
+                      {locale === "zh-CN"
+                        ? `周${ZH_WEEKDAYS[d.getDay()]}`
+                        : EN_WEEKDAYS[d.getDay()]}
+                    </span>
+                    <b>{d.getDate()}</b>
+                    <span className="w6-swatches">
+                      {swatches.map((item) => (
+                        <i
+                          key={item.key}
+                          style={{
+                            background: item.overdue
+                              ? "var(--w6-alert)"
+                              : item.color,
+                            opacity: item.completed || item.ended ? 0.45 : 1,
+                          }}
+                        />
+                      ))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <DayAgenda
+              day={selectedDay}
+              locale={locale}
+              today={today}
+              emptyText={t("widget.emptyDay", undefined, locale)}
+              onOpen={openItem}
+              onToggle={(item) => toggleTask(item.taskId)}
             />
           </div>
-          <div className="widget-settings-row">
-            <span className="widget-settings-label">
-              {t("widget.layer", undefined, locale)}
-            </span>
-            <div className="widget-settings-actions">
-              <button
-                type="button"
-                className={`widget-icon-btn ${prefs.pinMode !== "normal" ? "active" : ""}`}
-                title={pinTitle}
-                aria-label={pinTitle}
-                onClick={cyclePinMode}
-              >
-                {prefs.pinMode === "bottom" ? (
-                  <PinOffIcon size={14} />
-                ) : (
-                  <PinIcon size={14} />
-                )}
-              </button>
-              <button
-                type="button"
-                className={`widget-icon-btn ${prefs.locked ? "active" : ""}`}
-                title={
-                  prefs.locked
-                    ? t("widget.unlock", undefined, locale)
-                    : t("widget.lock", undefined, locale)
-                }
-                aria-label={
-                  prefs.locked
-                    ? t("widget.unlock", undefined, locale)
-                    : t("widget.lock", undefined, locale)
-                }
-                onClick={toggleLocked}
-              >
-                {prefs.locked ? (
-                  <LockIcon size={14} />
-                ) : (
-                  <UnlockIcon size={14} />
-                )}
-              </button>
-              <span className="widget-pin-label">{pinTitle}</span>
-            </div>
-          </div>
-          <div className="widget-settings-row">
-            <span className="widget-settings-label">
-              {t("widget.showCompleted", undefined, locale)}
-            </span>
-            <button
-              type="button"
-              className={`widget-toggle ${prefs.showCompleted ? "on" : ""}`}
-              aria-pressed={prefs.showCompleted}
-              onClick={() =>
-                updatePrefs({ showCompleted: !prefs.showCompleted })
-              }
-            >
-              <span />
-            </button>
-          </div>
-          <div className="widget-settings-row">
-            <span className="widget-settings-label">
-              {t("widget.clickThrough", undefined, locale)}
-            </span>
-            <button
-              type="button"
-              className={`widget-toggle ${prefs.clickThrough ? "on" : ""}`}
-              aria-pressed={prefs.clickThrough}
-              onClick={() =>
-                updatePrefs({ clickThrough: !prefs.clickThrough })
-              }
-            >
-              <span />
-            </button>
-          </div>
-          {prefs.clickThrough ? (
-            <div className="widget-settings-hint">
-              {t("widget.clickThroughHint", undefined, locale)}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {mode === "calendar" ? (
-        <div className="widget-cal-section">
-          <div className="widget-cal-nav">
-            <button
-              type="button"
-              className="widget-cal-nav-btn"
-              title={t("calendar.prev", undefined, locale)}
-              aria-label={t("calendar.prev", undefined, locale)}
-              onClick={() => shiftMonth(-1)}
-            >
-              <ChevronLeftIcon size={13} />
-            </button>
-            <button
-              type="button"
-              className="widget-cal-today-btn"
-              onClick={jumpToToday}
-            >
-              {t("calendar.today", undefined, locale)}
-            </button>
-            <button
-              type="button"
-              className="widget-cal-nav-btn"
-              title={t("calendar.next", undefined, locale)}
-              aria-label={t("calendar.next", undefined, locale)}
-              onClick={() => shiftMonth(1)}
-            >
-              <ChevronRightIcon size={13} />
-            </button>
-          </div>
-
-          <div className="widget-cal-weekdays">
-            {weekdayLabels.map((lbl, idx) => (
-              <span key={idx} className="widget-cal-wd">
-                {lbl}
-              </span>
+        ) : type === "day" && !compact ? (
+          <TimelineGrid
+            days={[
+              selectedDay ?? {
+                date: selectedDate,
+                items: [],
+                totalCount: 0,
+                overflowCount: 0,
+                overlaps: [],
+              },
+            ]}
+            allDays={dayMap}
+            locale={locale}
+            today={today}
+            selectedDate={selectedDate}
+            onPickDate={(iso) => updateInstanceDate(iso)}
+            onOpenDay={(date) => setDetail({ kind: "day", date })}
+            onOpen={openItem}
+            onToggle={(item) => toggleTask(item.taskId)}
+          />
+        ) : type === "day" ? (
+          <DayAgenda
+            day={selectedDay}
+            locale={locale}
+            today={today}
+            emptyText={t("widget.emptyDay", undefined, locale)}
+            onOpen={openItem}
+            onToggle={(item) => toggleTask(item.taskId)}
+          />
+        ) : (
+          <div className="w6-list">
+            {listEntries.map((entry) => (
+              <ListEntryRow
+                key={entry.taskId}
+                entry={entry}
+                locale={locale}
+                today={today}
+                onOpen={openListEntry}
+                onToggle={toggleTask}
+              />
             ))}
           </div>
+        )}
+      </div>
 
-          <div className="widget-cal-grid">
-            {monthCells.map((cell) => {
-              const dayTasks = tasksByDate.get(cell.iso) ?? [];
-              const hasTasks = dayTasks.length > 0;
-              const hasOverdue = hasTasks && cell.iso < today;
-              const isToday = cell.iso === today;
-              const isSelected = cell.iso === selectedCalDate;
-              const badge = isZh ? getChineseDayBadge(cell.iso) : null;
-              const subLabel = isZh ? getChineseDaySubLabel(cell.iso) : null;
-              return (
-                <button
-                  key={cell.iso}
-                  type="button"
-                  title={subLabel ? `${cell.iso} · ${subLabel.text}` : cell.iso}
-                  className={[
-                    "widget-cal-cell",
-                    cell.inMonth ? "" : "outside",
-                    isToday ? "today" : "",
-                    isSelected ? "selected" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  onClick={() => {
-                    setSelectedCalDate(cell.iso);
-                    if (!cell.inMonth) {
-                      setCalCursorISO(cell.iso);
-                    }
-                  }}
-                >
-                  <span className="widget-cal-day-num">{cell.day}</span>
-                  {badge ? (
-                    <span
-                      className={`widget-cal-cn-dot ${badge}`}
-                      aria-hidden="true"
-                    >
-                      {badge === "holiday"
-                        ? t("calendar.holidayBadge", undefined, locale)
-                        : t("calendar.makeupBadge", undefined, locale)}
+      {detail ? (
+        <div className="w6-sheet-backdrop" onClick={() => setDetail(null)}>
+          <div className="w6-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="w6-sheet-head">
+              <b>{dialogTitle}</b>
+              <button
+                type="button"
+                className="w6-icon-btn"
+                aria-label={t("common.close", undefined, locale)}
+                onClick={() => setDetail(null)}
+              >
+                <CloseIcon size={14} />
+              </button>
+            </div>
+            <div className="w6-sheet-body">
+              {detail.kind === "item" ? (
+                <>
+                  <div className="w6-detail-meta">
+                    <span>{detail.item.listName}</span>
+                    <span>
+                      {detail.item.kind === "event"
+                        ? detail.item.ended
+                          ? t("widget.eventEnded", undefined, locale)
+                          : t("widget.event", undefined, locale)
+                        : detail.item.display === "timeblock"
+                          ? t("widget.timeblock", undefined, locale)
+                          : t("widget.due", undefined, locale)}
                     </span>
+                    {detail.item.overdue ? (
+                      <span className="w6-alert-text">
+                        {t("widget.overdue", undefined, locale)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="w6-detail-line">
+                    {formatDayShort(detail.item.date, locale)}
+                  </div>
+                  <div className="w6-detail-line">
+                    {detail.item.display === "allDayEvent"
+                      ? t("widget.allDayEvent", undefined, locale)
+                      : detail.item.display === "due"
+                        ? shortDueLabel(
+                            detail.item.dueDate ?? detail.item.date,
+                            detail.item.dueTime,
+                            today,
+                            locale,
+                          )
+                        : itemRightLabel(detail.item, locale)}
+                  </div>
+                  {detail.item.dueDate &&
+                  detail.item.display === "timeblock" ? (
+                    <div className="w6-detail-line">
+                      {t("widget.due", undefined, locale)}{" "}
+                      {shortDueLabel(
+                        detail.item.dueDate,
+                        detail.item.dueTime,
+                        today,
+                        locale,
+                      )}
+                    </div>
                   ) : null}
-                  {hasTasks ? (
-                    <span
-                      className={`widget-cal-task-dot ${hasOverdue ? "overdue" : ""}`}
-                    />
+                  {detail.item.spanDays && detail.item.spanDays > 1 ? (
+                    <div className="w6-detail-line">
+                      {t(
+                        "widget.spanDay",
+                        {
+                          index: detail.item.spanDayIndex ?? 1,
+                          total: detail.item.spanDays,
+                        },
+                        locale,
+                      )}
+                    </div>
                   ) : null}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="widget-cal-day-bar">
-            <span>
-              {dueDateLabel(selectedCalDate, locale)}
-              {isZh && getChineseDaySubLabel(selectedCalDate)
-                ? ` · ${getChineseDaySubLabel(selectedCalDate)!.text}`
-                : ""}
-            </span>
-            {selectedDayTasks.length > 0 ? (
-              <span className="widget-cal-day-count">
-                {selectedDayTasks.length}
-              </span>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {mode === "stats" ? (
-        <div className="widget-stats">
-          <div className="widget-stats-summary">
-            <div className="widget-stat">
-              <span className="widget-stat-value">
-                {completionStats.today}
-              </span>
-              <span className="widget-stat-label">
-                {t("widget.statsToday", undefined, locale)}
-              </span>
-            </div>
-            <div className="widget-stat">
-              <span className="widget-stat-value">
-                {completionStats.total}
-              </span>
-              <span className="widget-stat-label">
-                {t("widget.statsTotal", undefined, locale)}
-              </span>
-            </div>
-            <div className="widget-stat">
-              <span className="widget-stat-value">
-                {completionStats.average}
-              </span>
-              <span className="widget-stat-label">
-                {t("widget.statsAverage", undefined, locale)}
-              </span>
-            </div>
-          </div>
-          {completionStats.total === 0 ? (
-            <div className="widget-empty">
-              {t("widget.statsEmpty", undefined, locale)}
-            </div>
-          ) : (
-            <>
-              <div className="widget-stats-chart" aria-hidden="true">
-                {completionStats.days.map((day) => (
-                  <div
-                    key={day.iso}
-                    className={`widget-stats-bar ${
-                      day.count === 0 ? "empty" : ""
-                    } ${day.iso === today ? "today" : ""}`}
-                    style={{
-                      height: `${day.count === 0 ? 3 : Math.max(8, (day.count / statsMax) * 100)}%`,
-                    }}
-                    title={`${day.iso}: ${day.count}`}
-                  />
-                ))}
-              </div>
-              <div className="widget-stats-axis">
-                <span>{completionStats.days[0]?.iso.slice(5)}</span>
-                <span>
-                  {completionStats.days[
-                    completionStats.days.length - 1
-                  ]?.iso.slice(5)}
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-      ) : null}
-
-      {mode === "list" ? (
-        <div className="widget-list">
-          {sections.length === 0 ? (
-            <div className="widget-empty">{emptyLabel()}</div>
-          ) : (
-            sections.map((section) =>
-              renderSection(section.key, section.title, section.tasks),
-            )
-          )}
-          {completedTasks.length > 0 ? (
-            <div className="widget-section widget-completed">
-              <button
-                type="button"
-                className="widget-section-head widget-completed-head"
-                onClick={() => setCompletedOpen((v) => !v)}
-              >
-                <span className="widget-section-title">
-                  {t("widget.completedCount", {
-                    count: completedTasks.length,
-                  }, locale)}
-                </span>
-                <ChevronDownIcon
-                  size={13}
-                  className={completedOpen ? "rotated" : ""}
+                  <div className="w6-detail-actions">
+                    {detail.item.checkable ? (
+                      <button
+                        type="button"
+                        className="w6-primary-btn"
+                        onClick={() => {
+                          toggleTask(detail.item.taskId);
+                          setDetail(null);
+                        }}
+                      >
+                        {detail.item.completed
+                          ? t("widget.clickRestore", undefined, locale)
+                          : t("widget.clickComplete", undefined, locale)}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="w6-secondary-btn"
+                      onClick={() => openMain(undefined, detail.item.taskId)}
+                    >
+                      {t("widget.openMain", undefined, locale)}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+              {detail.kind === "entry" ? (
+                <>
+                  <div className="w6-detail-meta">
+                    <span>{detail.entry.listName}</span>
+                    {detail.entry.overdue ? (
+                      <span className="w6-alert-text">
+                        {t("widget.overdue", undefined, locale)}
+                      </span>
+                    ) : null}
+                  </div>
+                  {detail.entry.dueDate ? (
+                    <div className="w6-detail-line">
+                      {t("widget.due", undefined, locale)}{" "}
+                      {shortDueLabel(
+                        detail.entry.dueDate,
+                        detail.entry.dueTime,
+                        today,
+                        locale,
+                      )}
+                    </div>
+                  ) : null}
+                  {detail.entry.timeblock ? (
+                    <div className="w6-detail-line">
+                      {t("widget.timeblock", undefined, locale)}{" "}
+                      {detail.entry.timeblock.startTime}–
+                      {detail.entry.timeblock.endTime}
+                    </div>
+                  ) : null}
+                  <div className="w6-detail-actions">
+                    <button
+                      type="button"
+                      className="w6-primary-btn"
+                      onClick={() => {
+                        toggleTask(detail.entry.taskId);
+                        setDetail(null);
+                      }}
+                    >
+                      {detail.entry.completed
+                        ? t("widget.clickRestore", undefined, locale)
+                        : t("widget.clickComplete", undefined, locale)}
+                    </button>
+                    <button
+                      type="button"
+                      className="w6-secondary-btn"
+                      onClick={() =>
+                        openMain(undefined, detail.entry.taskId)
+                      }
+                    >
+                      {t("widget.openMain", undefined, locale)}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+              {detail.kind === "day" ? (
+                <DayAgenda
+                  day={detailDay ?? dayMap.get(detail.date)}
+                  locale={locale}
+                  today={today}
+                  emptyText={t("widget.emptyDay", undefined, locale)}
+                  onOpen={(item) => setDetail({ kind: "item", item })}
+                  onToggle={(item) => toggleTask(item.taskId)}
                 />
-              </button>
-              {completedOpen
-                ? completedTasks.map((task) => renderTaskRow(task, false))
-                : null}
+              ) : null}
             </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {mode === "calendar" ? (
-        <div className="widget-list">
-          {selectedDayTasks.length === 0 ? (
-            <div className="widget-empty">{emptyLabel()}</div>
-          ) : (
-            selectedDayTasks.map((task) => renderTaskRow(task))
-          )}
-        </div>
-      ) : null}
-
-      {mode === "timeline" ? (
-        <div className="widget-list">
-          {timelineBuckets.timed.length === 0 &&
-          timelineBuckets.allDay.length === 0 ? (
-            <div className="widget-empty">{emptyLabel()}</div>
-          ) : null}
-          {timelineBuckets.timed.map((task) => (
-            <div
-              className="widget-timeline-row"
-              key={task.id}
-              onClick={() => openTask(task.id)}
-            >
-              <span className="widget-timeline-time">
-                <ClockIcon size={11} />
-                {task.dueTime}
-              </span>
-              <button
-                type="button"
-                className="widget-check-btn"
-                aria-label={t("task.complete", undefined, locale)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  sendAction({ type: "toggleComplete", id: task.id });
-                }}
-              >
-                <CheckIcon size={11} strokeWidth={2.5} />
-              </button>
-              <span className="widget-task-title">{task.title}</span>
-            </div>
-          ))}
-          {timelineBuckets.allDay.length > 0 ? (
-            <div className="widget-section">
-              <div className="widget-section-head">
-                <span className="widget-section-title">
-                  {t("widget.allDay", undefined, locale)}
-                </span>
-                <span className="widget-section-count">
-                  {timelineBuckets.allDay.length}
-                </span>
-              </div>
-              {timelineBuckets.allDay.map((task) => renderTaskRow(task, false))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {mode === "quickadd" ? (
-        <div className="widget-quickadd">
-          <input
-            className="widget-quickadd-input"
-            autoFocus
-            value={draft}
-            placeholder={t("widget.quickAddHint", undefined, locale)}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleSubmit();
-              } else if (e.key === "Escape") {
-                setDraft("");
-                e.currentTarget.blur();
-              }
-            }}
-          />
-          <div className="widget-quickadd-hint">
-            <QuickAddIcon size={12} />
-            {t("widget.quickAddHint", undefined, locale)}
           </div>
-        </div>
-      ) : null}
-
-      {mode === "list" || mode === "calendar" || mode === "timeline" ? (
-        <div className="widget-add-bar">
-          <PlusIcon size={15} className="widget-add-icon" />
-          <input
-            className="widget-add-input"
-            value={draft}
-            placeholder={
-              mode === "calendar"
-                ? t("calendar.addForDay", undefined, locale)
-                : t("task.addPlaceholder", undefined, locale)
-            }
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleSubmit();
-              } else if (e.key === "Escape") {
-                setDraft("");
-                e.currentTarget.blur();
-              }
-            }}
-          />
         </div>
       ) : null}
     </div>

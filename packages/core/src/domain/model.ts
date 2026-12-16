@@ -533,6 +533,301 @@ export function normalizeDesktopWidgetSettings(
   };
 }
 
+// ---------------------------------------------------------------------------
+// 第六版：多实例独立小组件配置（仅本地保存，不跨设备同步）
+// ---------------------------------------------------------------------------
+
+/** 第六版小组件类型：日 / 周 / 月 / 清单 */
+export type DesktopWidgetType = "day" | "week" | "month" | "list";
+
+export function isValidDesktopWidgetType(
+  value: unknown,
+): value is DesktopWidgetType {
+  return value === "day" || value === "week" || value === "month" || value === "list";
+}
+
+export const DESKTOP_WIDGET_TYPE_SIZES: Record<
+  DesktopWidgetType,
+  { width: number; height: number }
+> = {
+  day: { width: 380, height: 560 },
+  week: { width: 760, height: 520 },
+  month: { width: 640, height: 560 },
+  list: { width: 360, height: 540 },
+};
+
+/** 单个桌面小组件实例的独立配置 */
+export interface DesktopWidgetInstance {
+  /** 稳定实例标识（窗口标签与事件路由使用） */
+  id: string;
+  type: DesktopWidgetType;
+  enabled: boolean;
+  /** 当前选中的日期（YYYY-MM-DD），用于日/周/月组件翻页与切回今天 */
+  dateISO: string;
+  /**
+   * 勾选的来源清单 ID；`undefined` 表示全部启用清单。
+   * 显式空数组表示无有效来源（显示重新配置入口），不会自动放宽筛选。
+   */
+  sourceIds?: string[];
+  includeCompleted: boolean;
+  includeTimeblocks: boolean;
+  themeMode: DesktopWidgetThemeMode;
+  opacity: number;
+  pinMode: DesktopWidgetPinMode;
+  sizePreset: DesktopWidgetSizePreset;
+  locked: boolean;
+  clickThrough: boolean;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  /** 旧版单窗口迁移时保留的智能清单 / 清单视图 key */
+  legacyViewKey?: string;
+  /** 旧版显示模式（仅迁移来源追溯） */
+  legacyDisplayMode?: DesktopWidgetDisplayMode;
+}
+
+export const DEFAULT_DESKTOP_WIDGET_OPACITY = 0.88;
+
+function normalizeWidgetInstanceId(raw: unknown, index: number): string {
+  if (typeof raw === "string" && raw.trim()) return raw.trim();
+  return `widget-${index + 1}`;
+}
+
+function isValidWidgetDateISO(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  return (
+    dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d
+  );
+}
+
+export function normalizeDesktopWidgetInstance(
+  raw: Partial<DesktopWidgetInstance> | undefined,
+  index = 0,
+): DesktopWidgetInstance {
+  const type = isValidDesktopWidgetType(raw?.type) ? raw.type : "list";
+  const fallbackSize = DESKTOP_WIDGET_TYPE_SIZES[type];
+  const width = Math.round(
+    clampFinite(raw?.width, 240, 800, fallbackSize.width),
+  );
+  const height = Math.round(
+    clampFinite(raw?.height, 120, 1000, fallbackSize.height),
+  );
+  const x =
+    typeof raw?.x === "number" && Number.isFinite(raw.x)
+      ? Math.round(raw.x)
+      : undefined;
+  const y =
+    typeof raw?.y === "number" && Number.isFinite(raw.y)
+      ? Math.round(raw.y)
+      : undefined;
+  const sourceIds = Array.isArray(raw?.sourceIds)
+    ? Array.from(
+        new Set(
+          raw.sourceIds.filter(
+            (id): id is string => typeof id === "string" && id.length > 0,
+          ),
+        ),
+      )
+    : undefined;
+  return {
+    id: normalizeWidgetInstanceId(raw?.id, index),
+    type,
+    enabled: typeof raw?.enabled === "boolean" ? raw.enabled : true,
+    dateISO: isValidWidgetDateISO(raw?.dateISO) ? raw.dateISO : todayISO(),
+    sourceIds,
+    includeCompleted:
+      typeof raw?.includeCompleted === "boolean" ? raw.includeCompleted : false,
+    includeTimeblocks:
+      typeof raw?.includeTimeblocks === "boolean"
+        ? raw.includeTimeblocks
+        : true,
+    themeMode: isValidDesktopWidgetThemeMode(raw?.themeMode)
+      ? raw.themeMode
+      : DEFAULT_DESKTOP_WIDGET_SETTINGS.themeMode,
+    opacity: Number(
+      clampFinite(
+        raw?.opacity,
+        0,
+        1,
+        DEFAULT_DESKTOP_WIDGET_OPACITY,
+      ).toFixed(2),
+    ),
+    pinMode: isValidDesktopWidgetPinMode(raw?.pinMode)
+      ? raw.pinMode
+      : DEFAULT_DESKTOP_WIDGET_SETTINGS.pinMode,
+    sizePreset: isValidDesktopWidgetSizePreset(raw?.sizePreset)
+      ? raw.sizePreset
+      : matchDesktopWidgetSizePreset(width, height),
+    locked:
+      typeof raw?.locked === "boolean"
+        ? raw.locked
+        : DEFAULT_DESKTOP_WIDGET_SETTINGS.locked,
+    clickThrough:
+      typeof raw?.clickThrough === "boolean"
+        ? raw.clickThrough
+        : DEFAULT_DESKTOP_WIDGET_SETTINGS.clickThrough,
+    x,
+    y,
+    width,
+    height,
+    legacyViewKey:
+      typeof raw?.legacyViewKey === "string" ? raw.legacyViewKey : undefined,
+    legacyDisplayMode: isValidDesktopWidgetDisplayMode(raw?.legacyDisplayMode)
+      ? raw.legacyDisplayMode
+      : undefined,
+  };
+}
+
+function legacyDisplayModeToType(
+  displayMode: DesktopWidgetDisplayMode,
+): DesktopWidgetType {
+  switch (displayMode) {
+    case "calendar":
+      return "month";
+    case "timeline":
+    case "stats":
+      return "day";
+    case "quickadd":
+    case "list":
+    default:
+      return "list";
+  }
+}
+
+/** 将旧版单窗口配置映射为唯一实例（仅用于兼容读取） */
+export function migrateLegacyDesktopWidget(
+  legacyRaw: Partial<DesktopWidgetSettings> | undefined,
+): DesktopWidgetInstance[] {
+  const legacy = normalizeDesktopWidgetSettings(legacyRaw);
+  if (!legacy.enabled) return [];
+  const eventDate = todayISO();
+  const listSource = legacy.viewKey.startsWith("list:")
+    ? [legacy.viewKey.slice(5)]
+    : undefined;
+  return [
+    normalizeDesktopWidgetInstance(
+      {
+        id: "widget-legacy",
+        type: legacyDisplayModeToType(legacy.displayMode),
+        enabled: true,
+        dateISO: eventDate,
+        sourceIds: listSource,
+        includeCompleted: legacy.showCompleted,
+        includeTimeblocks: true,
+        themeMode: legacy.themeMode,
+        opacity: legacy.opacity,
+        pinMode: legacy.pinMode,
+        sizePreset: legacy.sizePreset,
+        locked: legacy.locked,
+        clickThrough: legacy.clickThrough,
+        x: legacy.x,
+        y: legacy.y,
+        width: legacy.width,
+        height: legacy.height,
+        legacyViewKey: legacy.viewKey,
+        legacyDisplayMode: legacy.displayMode,
+      },
+      0,
+    ),
+  ];
+}
+
+/**
+ * 归一化多实例列表：新字段 `desktopWidgets` 存在时直接使用（空数组即用户已清空，
+ * 不会被旧配置复活）；仅在字段缺失时把启用中的旧单窗口配置迁移为一个实例。
+ */
+export function normalizeDesktopWidgetInstances(
+  raw: unknown,
+  legacyRaw?: Partial<DesktopWidgetSettings>,
+): DesktopWidgetInstance[] {
+  if (Array.isArray(raw)) {
+    const seen = new Set<string>();
+    const normalized: DesktopWidgetInstance[] = [];
+    raw.forEach((entry, index) => {
+      if (!entry || typeof entry !== "object") return;
+      const instance = normalizeDesktopWidgetInstance(
+        entry as Partial<DesktopWidgetInstance>,
+        index,
+      );
+      if (seen.has(instance.id)) return;
+      seen.add(instance.id);
+      normalized.push(instance);
+    });
+    return normalized;
+  }
+  return migrateLegacyDesktopWidget(legacyRaw);
+}
+
+/** 创建新实例（用于添加入口）；未传 id 时生成唯一标识 */
+export function createDesktopWidgetInstance(
+  type: DesktopWidgetType,
+  options?: {
+    id?: string;
+    dateISO?: string;
+    existingIds?: readonly string[];
+    now?: number;
+  },
+): DesktopWidgetInstance {
+  const size = DESKTOP_WIDGET_TYPE_SIZES[type];
+  const existing = new Set(options?.existingIds ?? []);
+  let id = options?.id;
+  if (!id) {
+    const base = `widget-${(options?.now ?? Date.now()).toString(36)}`;
+    id = base;
+    let suffix = 1;
+    while (existing.has(id)) {
+      suffix += 1;
+      id = `${base}-${suffix}`;
+    }
+  }
+  return normalizeDesktopWidgetInstance(
+    {
+      id,
+      type,
+      enabled: true,
+      dateISO: options?.dateISO,
+      sourceIds: undefined,
+      includeCompleted: false,
+      includeTimeblocks: true,
+      themeMode: "follow",
+      opacity: DEFAULT_DESKTOP_WIDGET_OPACITY,
+      pinMode: "normal",
+      sizePreset: "custom",
+      locked: false,
+      clickThrough: false,
+      width: size.width,
+      height: size.height,
+    },
+    0,
+  );
+}
+
+/** 局部更新指定实例并保持其他实例不变 */
+export function updateDesktopWidgetInstance(
+  instances: readonly DesktopWidgetInstance[],
+  id: string,
+  patch: Partial<DesktopWidgetInstance>,
+): DesktopWidgetInstance[] {
+  return instances.map((instance, index) =>
+    instance.id === id
+      ? normalizeDesktopWidgetInstance({ ...instance, ...patch, id }, index)
+      : instance,
+  );
+}
+
+/** 移除指定实例配置（不触碰任务数据） */
+export function removeDesktopWidgetInstance(
+  instances: readonly DesktopWidgetInstance[],
+  id: string,
+): DesktopWidgetInstance[] {
+  return instances.filter((instance) => instance.id !== id);
+}
+
 export interface Settings {
   theme: "light" | "dark" | "system";
   /** 界面语言：system（跟随系统，非中文默认英文）| en | zh-CN */
@@ -588,8 +883,10 @@ export interface Settings {
   myDayRollover: MyDayRolloverMode;
   /** 顺延水位线（YYYY-MM-DD，仅本地保存）：用于跨周末/休假顺延并防止反复提示或拉出陈旧任务 */
   myDayRolloverWatermark?: string;
-  /** PC 桌面悬浮小组件配置（仅本地保存） */
+  /** PC 桌面悬浮小组件配置（旧版单窗口；仅本地保存） */
   desktopWidget?: DesktopWidgetSettings;
+  /** 第六版桌面小组件多实例配置（仅本地保存；缺失时由旧单窗口配置迁移） */
+  desktopWidgets?: DesktopWidgetInstance[];
   /** 启动时自动检查应用更新（默认 true，每 24 小时最多一次，仅本地保存） */
   autoCheckUpdates: boolean;
   /** 上次检查更新的时间戳（epoch ms，仅本地保存） */

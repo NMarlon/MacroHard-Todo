@@ -25,6 +25,7 @@ import {
   isValidMyDayRolloverMode,
   isValidWeekStartsOn,
   newDeviceId,
+  normalizeDesktopWidgetInstances,
   normalizeDesktopWidgetSettings,
   nowMs,
   resolveProfile,
@@ -176,6 +177,10 @@ export interface StoreState {
 
 export function normalizeDb(raw: Partial<DB>): DB {
   const deviceId = raw.deviceId || newDeviceId();
+  const normalizedWidgetInstances = normalizeDesktopWidgetInstances(
+    raw.settings?.desktopWidgets,
+    raw.settings?.desktopWidget,
+  );
   const mergedSettings: Settings = {
     ...DEFAULT_SETTINGS,
     ...(raw.settings ?? {}),
@@ -203,6 +208,13 @@ export function normalizeDb(raw: Partial<DB>): DB {
     desktopWidget: raw.settings?.desktopWidget
       ? normalizeDesktopWidgetSettings(raw.settings.desktopWidget)
       : undefined,
+    // 旧库未配置小组件时不新增字段，避免影响未迁移数据的设置深比较；
+    // 显式 [] 或迁移出的实例列表才写入 desktopWidgets。
+    desktopWidgets:
+      Array.isArray(raw.settings?.desktopWidgets) ||
+      normalizedWidgetInstances.length > 0
+        ? normalizedWidgetInstances
+        : undefined,
     autoCheckUpdates:
       typeof raw.settings?.autoCheckUpdates === "boolean"
         ? raw.settings.autoCheckUpdates

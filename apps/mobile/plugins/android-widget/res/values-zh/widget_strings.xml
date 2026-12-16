@@ -26,4 +26,35 @@
   <string name="widget_config_show_meta">显示清单与日期</string>
   <string name="widget_config_save">保存</string>
   <string name="widget_config_cancel">取消</string>
+
+  <string name="widget_v6_title">日程与待办</string>
+  <string name="widget_v6_description">日、周、月或清单小组件，展示日程与待办</string>
+  <string name="widget_v6_config_title">小组件设置</string>
+  <string name="widget_v6_config_type">组件类型</string>
+  <string name="widget_v6_type_day">日视图 · 当天日程与截止提醒</string>
+  <string name="widget_v6_type_week">周视图 · 周条与选中日议程</string>
+  <string name="widget_v6_type_month">月视图 · 月历与选中日详情</string>
+  <string name="widget_v6_type_list">清单 · 按截止时间排列待办</string>
+  <string name="widget_v6_type_preview_day">预览：按时间查看当天日程、专注时间块和截止提醒。</string>
+  <string name="widget_v6_type_preview_week">预览：七天周条与色点，下方为选中日议程。</string>
+  <string name="widget_v6_type_preview_month">预览：月历网格显示 2–3 条事项与 +N 溢出。</string>
+  <string name="widget_v6_type_preview_list">预览：待办按源任务去重，按截止时间排列。</string>
+  <string name="widget_v6_config_sources">显示的清单与日历</string>
+  <string name="widget_v6_config_show_completed">显示已完成待办</string>
+  <string name="widget_v6_config_show_blocks">显示待办时间块</string>
+  <string name="widget_v6_config_opacity">背景不透明度</string>
+  <string name="widget_v6_config_sources_required">请至少选择一个清单</string>
+  <string name="widget_v6_today">今天</string>
+  <string name="widget_v6_loading">打开应用以刷新小组件</string>
+  <string name="widget_v6_out_of_range">打开应用以更新此日期</string>
+  <string name="widget_v6_empty_day">当天暂无安排</string>
+  <string name="widget_v6_empty_list">暂无待办</string>
+  <string name="widget_v6_my_todos">我的待办</string>
+  <string name="widget_v6_all_day">全天</string>
+  <string name="widget_v6_due">截止</string>
+  <string name="widget_v6_overdue">逾期</string>
+  <string name="widget_v6_timeblock">专注</string>
+  <string name="widget_v6_more">更多</string>
+  <string name="widget_v6_weekday_short">一|二|三|四|五|六|日</string>
+  <string name="widget_v6_selected_day">选中日</string>
 </resources>

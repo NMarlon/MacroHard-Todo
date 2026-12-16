@@ -3,9 +3,12 @@ import * as SecureStore from "expo-secure-store";
 import * as Sharing from "expo-sharing";
 import { NativeModules, Platform } from "react-native";
 import {
+  addDaysISO,
   buildMyDayWidgetSnapshot,
+  buildWidgetCalendarSnapshot,
   createLogger,
   formatLogError,
+  resolveLocale,
   t,
   todayISO,
   uid,
@@ -35,6 +38,60 @@ const KV_PATH = `${ROOT_DIR}kv.json`;
 const BACKUPS_DIR = `${ROOT_DIR}backups/`;
 const ATTACHMENTS_DIR = `${ROOT_DIR}attachments/`;
 const WIDGET_SNAPSHOT_PATH = `${ROOT_DIR}widget-snapshot.json`;
+const WIDGET_V6_SNAPSHOT_PATH = `${ROOT_DIR}widget-v6-snapshot.json`;
+const WIDGET_PENDING_ACTIONS_PATH = `${ROOT_DIR}widget-pending-actions.json`;
+
+export interface PendingWidgetAction {
+  id: string;
+  type: "complete" | "restore";
+  taskId: string;
+  completed: boolean;
+  widgetId?: number;
+  createdAt?: number;
+}
+
+/** 读取原生小组件排队等待应用写入路径执行的操作 */
+export async function readPendingWidgetActions(): Promise<PendingWidgetAction[]> {
+  await ensureDirs();
+  try {
+    const info = await FileSystem.getInfoAsync(WIDGET_PENDING_ACTIONS_PATH);
+    if (!info.exists) return [];
+    const raw = await FileSystem.readAsStringAsync(WIDGET_PENDING_ACTIONS_PATH);
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry): entry is PendingWidgetAction => {
+      if (!entry || typeof entry !== "object") return false;
+      const item = entry as Partial<PendingWidgetAction>;
+      return (
+        typeof item.id === "string" &&
+        (item.type === "complete" || item.type === "restore") &&
+        typeof item.taskId === "string" &&
+        typeof item.completed === "boolean"
+      );
+    });
+  } catch (err) {
+    createLogger("mobile.widget").warn(
+      "Failed to read pending widget actions",
+      { error: formatLogError(err) },
+    );
+    return [];
+  }
+}
+
+/** 清除已处理的待办操作（保留期间新来的其他操作） */
+export async function clearPendingWidgetActions(
+  consumedIds: readonly string[],
+): Promise<void> {
+  await ensureDirs();
+  const consumed = new Set(consumedIds);
+  const remaining = (await readPendingWidgetActions()).filter(
+    (entry) => !consumed.has(entry.id),
+  );
+  await FileSystem.writeAsStringAsync(
+    WIDGET_PENDING_ACTIONS_PATH,
+    JSON.stringify(remaining),
+  );
+}
 
 /** 通知 Android 桌面小组件刷新（原生模块未接入时静默降级） */
 function refreshHomeWidgets() {
@@ -316,10 +373,27 @@ export const mobileAdapter: PlatformAdapter = {
   onDbSaved: async (db) => {
     scheduleNotificationSync(db);
     const snapshot = buildMyDayWidgetSnapshot(db);
+    const today = todayISO();
+    // 第六版共享日历快照：覆盖前后数月并包含全部来源/已完成项，
+    // 原生端按实例筛选来源、显示选项与日期范围后渲染。
+    const v6Snapshot = buildWidgetCalendarSnapshot(db, {
+      today,
+      now: Date.now(),
+      locale: resolveLocale(db.settings.language),
+      theme: "light",
+      rangeStart: addDaysISO(today, -62),
+      rangeEnd: addDaysISO(today, 186),
+      includeCompleted: true,
+      includeTimeblocks: true,
+    });
     await ensureDirs();
     await FileSystem.writeAsStringAsync(
       WIDGET_SNAPSHOT_PATH,
       JSON.stringify(snapshot),
+    );
+    await FileSystem.writeAsStringAsync(
+      WIDGET_V6_SNAPSHOT_PATH,
+      JSON.stringify(v6Snapshot),
     );
     refreshHomeWidgets();
     // iOS WidgetKit 需在 macOS 工程中通过 App Group 读取同一份快照
