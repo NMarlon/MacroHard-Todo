@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "widget-resize",
+  "description": "Start a native resize drag from a frameless widget edge or corner.",
+  "windows": ["widget", "widget-*"],
+  "permissions": ["core:window:allow-start-resize-dragging"]
+}

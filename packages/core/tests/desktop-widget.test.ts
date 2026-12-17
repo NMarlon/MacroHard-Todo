@@ -12,6 +12,7 @@ import {
   migrateLegacyDesktopWidget,
   normalizeDb,
   normalizeDesktopWidgetInstance,
+  normalizeDesktopWidgetInstances,
   normalizeDesktopWidgetSettings,
   removeDesktopWidgetInstance,
   resolveDesktopWidgetTheme,
@@ -295,7 +296,7 @@ describe("Desktop widget v6 multi-instance config", () => {
       includeTimeblocks: false,
       includeCompleted: false,
       enabled: true,
-      pinMode: "normal",
+      pinMode: "bottom",
       locked: false,
       clickThrough: false,
     });
@@ -304,6 +305,22 @@ describe("Desktop widget v6 multi-instance config", () => {
     expect(fallback.type).toBe("list");
     expect(fallback.width).toBe(DESKTOP_WIDGET_TYPE_SIZES.list.width);
     expect(fallback.sourceIds).toBeUndefined();
+  });
+
+  it("maps old normal windows to desktop while preserving top and lock state per instance", () => {
+    const normalized = normalizeDesktopWidgetInstances([
+      { id: "old", pinMode: "normal", locked: true },
+      { id: "pinned", pinMode: "top", locked: false },
+      { id: "invalid", pinMode: "unknown" },
+    ]);
+    expect(normalized).toMatchObject([
+      { id: "old", pinMode: "bottom", locked: true },
+      { id: "pinned", pinMode: "top", locked: false },
+      { id: "invalid", pinMode: "bottom" },
+    ]);
+    expect(normalizeDesktopWidgetInstances(normalized)).toEqual(normalized);
+    expect(migrateLegacyDesktopWidget({ enabled: true, pinMode: "normal", locked: true }))
+      .toMatchObject([{ pinMode: "bottom", locked: true }]);
   });
 
   it("migrates enabled legacy single-window settings into one instance and never auto-adds when disabled", () => {
@@ -414,6 +431,7 @@ describe("Desktop widget v6 multi-instance config", () => {
       includeCompleted: false,
       includeTimeblocks: true,
       opacity: DEFAULT_DESKTOP_WIDGET_OPACITY,
+      pinMode: "bottom",
     });
     const auto = createDesktopWidgetInstance("day", {
       existingIds: ["w-abc"],

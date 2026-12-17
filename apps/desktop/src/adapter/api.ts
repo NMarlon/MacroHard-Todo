@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow, type Window as TauriWindow } from "@tauri-apps/api/window";
 import type { Attachment, DB } from "@macrohard-todo/core";
 
 export interface LoadResult {
@@ -76,6 +77,8 @@ export const api = {
   closeWidgetWindow: (instanceId: string) =>
     invoke<void>("close_widget_window", { instanceId }),
   widgetGlassActive: () => invoke<boolean>("widget_glass_active"),
+  resizeWidget: (direction: Parameters<TauriWindow["startResizeDragging"]>[0]) =>
+    getCurrentWindow().startResizeDragging(direction),
   setWidgetWindowOptions: (
     instanceId: string,
     options: {

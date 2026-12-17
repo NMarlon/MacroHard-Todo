@@ -162,7 +162,7 @@ export interface StoreState {
   removeAttachment: (taskId: string, attachmentId: string) => void;
   ensureAttachment: (relPath: string) => Promise<boolean>;
 
-  updateSettings: (patch: Partial<Settings>) => void;
+  updateSettings: (patch: Partial<Settings>, options?: { debounceSave?: boolean }) => void;
   updateProfile: (patch: Partial<SharedProfile>) => void;
   setSort: (key: string, sort: SortKey) => void;
 
@@ -1218,7 +1218,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
         }
       },
 
-      updateSettings: (patch) => {
+      updateSettings: (patch, options) => {
         if (patch.language !== undefined) {
           setActiveLocale(resolveLocale(patch.language));
         }
@@ -1240,7 +1240,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
         }
         commit(
           (db) => ({ ...db, settings: { ...db.settings, ...nextPatch } }),
-          true,
+          !options?.debounceSave,
         );
         if (
           patch.myDayRollover !== undefined ||

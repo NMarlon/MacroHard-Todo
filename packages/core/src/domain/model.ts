@@ -298,7 +298,7 @@ export function isValidMyDayRolloverMode(value: unknown): value is MyDayRollover
   return value === "off" || value === "prompt" || value === "auto";
 }
 
-/** PC 桌面小组件窗口层级：普通 / 置顶 / 贴靠桌面 */
+/** 旧版桌面小组件的窗口层级，保留 normal 用于兼容已有配置。 */
 export type DesktopWidgetPinMode = "normal" | "top" | "bottom";
 
 export function isValidDesktopWidgetPinMode(
@@ -573,7 +573,7 @@ export interface DesktopWidgetInstance {
   includeTimeblocks: boolean;
   themeMode: DesktopWidgetThemeMode;
   opacity: number;
-  pinMode: DesktopWidgetPinMode;
+  pinMode: "top" | "bottom";
   sizePreset: DesktopWidgetSizePreset;
   locked: boolean;
   clickThrough: boolean;
@@ -605,8 +605,12 @@ function isValidWidgetDateISO(value: unknown): value is string {
   );
 }
 
+type DesktopWidgetInstanceInput = Partial<Omit<DesktopWidgetInstance, "pinMode">> & {
+  pinMode?: DesktopWidgetPinMode;
+};
+
 export function normalizeDesktopWidgetInstance(
-  raw: Partial<DesktopWidgetInstance> | undefined,
+  raw: DesktopWidgetInstanceInput | undefined,
   index = 0,
 ): DesktopWidgetInstance {
   const type = isValidDesktopWidgetType(raw?.type) ? raw.type : "list";
@@ -657,9 +661,8 @@ export function normalizeDesktopWidgetInstance(
         DEFAULT_DESKTOP_WIDGET_OPACITY,
       ).toFixed(2),
     ),
-    pinMode: isValidDesktopWidgetPinMode(raw?.pinMode)
-      ? raw.pinMode
-      : DEFAULT_DESKTOP_WIDGET_SETTINGS.pinMode,
+    // 旧版普通窗口及新实例默认贴靠桌面，只有显式置顶才覆盖其他窗口。
+    pinMode: raw?.pinMode === "top" ? "top" : "bottom",
     sizePreset: isValidDesktopWidgetSizePreset(raw?.sizePreset)
       ? raw.sizePreset
       : matchDesktopWidgetSizePreset(width, height),
@@ -751,7 +754,7 @@ export function normalizeDesktopWidgetInstances(
     raw.forEach((entry, index) => {
       if (!entry || typeof entry !== "object") return;
       const instance = normalizeDesktopWidgetInstance(
-        entry as Partial<DesktopWidgetInstance>,
+        entry as DesktopWidgetInstanceInput,
         index,
       );
       if (seen.has(instance.id)) return;
@@ -796,7 +799,6 @@ export function createDesktopWidgetInstance(
       includeTimeblocks: true,
       themeMode: "follow",
       opacity: DEFAULT_DESKTOP_WIDGET_OPACITY,
-      pinMode: "normal",
       sizePreset: "custom",
       locked: false,
       clickThrough: false,

@@ -1,0 +1,41 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import {
+  WidgetResizeHandles,
+  WidgetWindowButtons,
+} from "../src/components/widget/WidgetWindowControls";
+
+describe("desktop widget window controls", () => {
+  it("describes the current state and the next lock and layer actions", () => {
+    const render = (locked: boolean, pinMode: "top" | "bottom") =>
+      renderToStaticMarkup(createElement(WidgetWindowButtons, {
+        instance: { locked, pinMode },
+        locale: "zh-CN",
+        onChange: vi.fn(),
+      }));
+    const onDesktop = render(false, "bottom");
+    expect(onDesktop).toContain('title="锁定位置与尺寸"');
+    expect(onDesktop).toContain("当前贴靠桌面，点击置顶");
+    expect(onDesktop.match(/aria-pressed="false"/g)).toHaveLength(2);
+    const pinned = render(true, "top");
+    expect(pinned).toContain('title="解锁位置与尺寸"');
+    expect(pinned).toContain("当前已置顶，点击贴靠桌面");
+    expect(pinned.match(/aria-pressed="true"/g)).toHaveLength(2);
+  });
+
+  it("exposes all four sides and corners only when mouse resizing is allowed", () => {
+    const render = (locked: boolean, clickThrough: boolean) =>
+      renderToStaticMarkup(createElement(WidgetResizeHandles, {
+        instance: { locked, clickThrough },
+      }));
+    const handles = render(false, false);
+    for (const direction of [
+      "North", "South", "East", "West", "NorthEast", "NorthWest", "SouthEast", "SouthWest",
+    ]) {
+      expect(handles).toContain(`data-resize="${direction}"`);
+    }
+    expect(render(true, false)).toBe("");
+    expect(render(false, true)).toBe("");
+  });
+});

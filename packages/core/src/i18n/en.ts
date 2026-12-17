@@ -409,6 +409,8 @@ export const en: MessageDictionary = {
   "widget.pinNormalShort": "Normal",
   "widget.pinTopShort": "On top",
   "widget.pinBottomShort": "Desktop",
+  "widget.switchToTop": "On desktop. Click to keep on top",
+  "widget.switchToDesktop": "Always on top. Click to pin to desktop",
   "widget.lock": "Lock position and size",
   "widget.unlock": "Unlock position and size",
   "widget.opacity": "Opacity",

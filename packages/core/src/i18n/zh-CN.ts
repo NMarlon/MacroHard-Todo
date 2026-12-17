@@ -407,6 +407,8 @@ export const zhCN = {
   "widget.pinNormalShort": "普通",
   "widget.pinTopShort": "置顶",
   "widget.pinBottomShort": "贴靠桌面",
+  "widget.switchToTop": "当前贴靠桌面，点击置顶",
+  "widget.switchToDesktop": "当前已置顶，点击贴靠桌面",
   "widget.lock": "锁定位置与尺寸",
   "widget.unlock": "解锁位置与尺寸",
   "widget.opacity": "透明度",

@@ -73,6 +73,7 @@ import {
 } from "./utils/updater";
 
 const updaterLog = createLogger("desktop.updater");
+const widgetLog = createLogger("desktop.widget");
 
 const notified = new Set<string>();
 const NARROW_QUERY = "(max-width: 760px)";
@@ -546,12 +547,20 @@ export default function App() {
                     patch.height !== undefined ||
                     patch.clickThrough !== undefined)
                 ) {
+                  // A lock or pin click may arrive before the pending resize is saved.
+                  // Only apply the changed options so the window keeps its current bounds.
                   void api
-                    .setWidgetWindowOptions(
-                      updated.id,
-                      windowOptions(updated),
-                    )
-                    .catch(() => {});
+                    .setWidgetWindowOptions(updated.id, {
+                      pinMode: patch.pinMode !== undefined ? updated.pinMode : undefined,
+                      locked: patch.locked,
+                      clickThrough: patch.clickThrough,
+                      opacity: patch.opacity !== undefined ? updated.opacity : undefined,
+                      width: patch.width !== undefined ? updated.width : undefined,
+                      height: patch.height !== undefined ? updated.height : undefined,
+                    })
+                    .catch((error) => widgetLog.warn("Failed to apply widget options", {
+                      error: formatLogError(error),
+                    }));
                 }
                 break;
               }

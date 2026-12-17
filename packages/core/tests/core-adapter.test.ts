@@ -7,6 +7,7 @@ import {
   MHT1_SALT_LEN,
   buildMyDayWidgetSnapshot,
   createDB,
+  createDesktopWidgetInstance,
   createTask,
   createTodoStore,
   packMht1Bytes,
@@ -149,6 +150,40 @@ describe("packages/core: buildMyDayWidgetSnapshot", () => {
 });
 
 describe("packages/core: createTodoStore with custom PlatformAdapter", () => {
+  it("updates slider values immediately but batches writes and flushes on a discrete setting", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 17, 12));
+      const adapter = createMemoryAdapter();
+      const store = createTodoStore(adapter);
+      await store.getState().init();
+      adapter.savedSnapshots.length = 0;
+      const widget = createDesktopWidgetInstance("month", { id: "month" });
+      const slide = (opacity: number) => store.getState().updateSettings(
+        { desktopWidgets: [{ ...widget, opacity }] },
+        { debounceSave: true },
+      );
+
+      slide(0.6);
+      expect(store.getState().db.settings.desktopWidgets?.[0].opacity).toBe(0.6);
+      await vi.advanceTimersByTimeAsync(150);
+      slide(0.72);
+      await vi.advanceTimersByTimeAsync(299);
+      expect(adapter.savedSnapshots).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(adapter.savedSnapshots).toHaveLength(1);
+      expect(adapter.savedSnapshots[0].settings.desktopWidgets?.[0].opacity).toBe(0.72);
+
+      slide(0.86);
+      store.getState().updateSettings({ theme: "dark" });
+      expect(adapter.savedSnapshots[1].settings.desktopWidgets?.[0].opacity).toBe(0.86);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(adapter.savedSnapshots).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("initializes, mutates, persists, and triggers onDbSaved hook", async () => {
     const adapter = createMemoryAdapter();
     const soundSpy = vi.fn();

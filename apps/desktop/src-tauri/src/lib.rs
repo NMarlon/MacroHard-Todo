@@ -350,7 +350,7 @@ fn apply_windows_desktop_pin(window: &tauri::WebviewWindow, pin_to_desktop: bool
     const WS_EX_TOOLWINDOW: isize = 0x0000_0080;
     const WS_EX_APPWINDOW: isize = 0x0004_0000;
     const HWND_BOTTOM: isize = 1;
-    const HWND_NOTOPMOST: isize = -2;
+    const HWND_TOPMOST: isize = -1;
     const SWP_NOSIZE: u32 = 0x0001;
     const SWP_NOMOVE: u32 = 0x0002;
     const SWP_NOACTIVATE: u32 = 0x0010;
@@ -432,7 +432,7 @@ fn apply_windows_desktop_pin(window: &tauri::WebviewWindow, pin_to_desktop: bool
             SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, 0);
             SetWindowPos(
                 hwnd,
-                HWND_NOTOPMOST,
+                HWND_TOPMOST,
                 0,
                 0,
                 0,
@@ -458,12 +458,17 @@ fn apply_widget_options(window: &tauri::WebviewWindow, opts: &WidgetWindowOption
         }
     }
     if let Some(pin) = opts.pin_mode.as_deref() {
-        let on_top = pin == "top";
-        let on_bottom = pin == "bottom";
+        let on_top = widget_on_top(Some(pin));
         #[cfg(windows)]
-        apply_windows_desktop_pin(window, on_bottom);
-        let _ = window.set_always_on_top(on_top);
-        let _ = window.set_always_on_bottom(on_bottom);
+        apply_windows_desktop_pin(window, !on_top);
+        // Tao 在取消置底时会发送 HWND_NOTOPMOST，必须先清除旧层级。
+        if on_top {
+            let _ = window.set_always_on_bottom(false);
+            let _ = window.set_always_on_top(true);
+        } else {
+            let _ = window.set_always_on_top(false);
+            let _ = window.set_always_on_bottom(true);
+        }
     }
     if let Some(locked) = opts.locked {
         let _ = window.set_resizable(!locked);
@@ -549,6 +554,10 @@ fn sync_widget_click_through_menu(app: &tauri::AppHandle, click_through: bool) {
     }
 }
 
+fn widget_on_top(pin: Option<&str>) -> bool {
+    pin == Some("top")
+}
+
 #[tauri::command]
 async fn open_widget_window(
     app: tauri::AppHandle,
@@ -571,7 +580,7 @@ async fn open_widget_window(
     }
 
     let (w, h) = sanitize_widget_size(opts.width, opts.height);
-    let pin = opts.pin_mode.as_deref().unwrap_or("normal");
+    let on_top = widget_on_top(opts.pin_mode.as_deref());
     let locked = opts.locked.unwrap_or(false);
     #[cfg(not(windows))]
     let show_shadow = opts.opacity.filter(|v| v.is_finite()).unwrap_or(0.9) >= 0.25;
@@ -592,8 +601,8 @@ async fn open_widget_window(
     .transparent(true)
     .skip_taskbar(true)
     .resizable(!locked)
-    .always_on_top(pin == "top")
-    .always_on_bottom(pin == "bottom")
+    .always_on_top(on_top)
+    .always_on_bottom(!on_top)
     .shadow(show_shadow);
 
     if let (Some(x), Some(y)) = (
@@ -612,7 +621,9 @@ async fn open_widget_window(
     #[cfg(windows)]
     {
         widget_frame::install(&win)?;
-        apply_windows_desktop_pin(&win, pin == "bottom");
+        if opts.pin_mode.is_none() {
+            apply_windows_desktop_pin(&win, true);
+        }
     }
     apply_widget_material(&win);
     apply_widget_options(&win, &opts);
@@ -1475,6 +1486,14 @@ mod badge_tests {
 #[cfg(test)]
 mod widget_tests {
     use super::*;
+
+    #[test]
+    fn only_explicit_top_widgets_cover_other_windows() {
+        assert!(widget_on_top(Some("top")));
+        for mode in [None, Some("normal"), Some("bottom"), Some("unknown")] {
+            assert!(!widget_on_top(mode));
+        }
+    }
 
     #[test]
     fn widget_labels_and_urls_route_per_instance() {

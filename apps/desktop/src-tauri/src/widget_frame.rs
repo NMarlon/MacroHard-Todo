@@ -16,8 +16,20 @@ const WM_NCPAINT: u32 = 0x0085;
 const WM_NCACTIVATE: u32 = 0x0086;
 const WM_STYLECHANGING: u32 = 0x007c;
 const GWL_STYLE: i32 = -16;
-// WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
-const SYSTEM_FRAME: u32 = 0x00cf_0000;
+// WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+// 保留 Tao 按锁定状态设置的 WS_THICKFRAME，供原生拖拽缩放使用。
+// 无边框外观由 WM_NCPAINT 和 Tao 的无装饰客户区处理维持。
+const SYSTEM_FRAME: u32 = 0x00cb_0000;
+
+#[test]
+fn frameless_widgets_keep_the_native_resize_flag_only_when_unlocked() {
+    const WS_THICKFRAME: u32 = 0x0004_0000;
+    const WS_OVERLAPPEDWINDOW: u32 = 0x00cf_0000;
+    let unlocked = WS_OVERLAPPEDWINDOW;
+    let locked = unlocked & !WS_THICKFRAME;
+    assert_eq!(unlocked & !SYSTEM_FRAME, WS_THICKFRAME);
+    assert_eq!(locked & !SYSTEM_FRAME, 0);
+}
 
 #[repr(C)]
 struct StyleChange {

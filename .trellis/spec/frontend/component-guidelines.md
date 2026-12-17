@@ -91,6 +91,23 @@ export interface TaskRowProps {
 
 ## Styling Patterns
 
+### Desktop month widget
+
+- Place the agenda on the right when at least 560px of inner width and 192px of height are available. Reserve 240px for the agenda and 320px for the calendar. Stack the panes in narrow windows and avoid nested scrollbars at very short heights.
+- Build the visible month with `buildWidgetCalendarSnapshot` and leave `maxItemsPerDay` unset. Applying the month limit to the snapshot loses rows from the selected day's agenda. Apply that limit only when rendering the cell preview.
+- Keep selection local to the window. Follow the local date on startup and after Today. Explicitly browsing another date keeps it selected across refreshes and resizes. Quick add uses the selected date.
+- Count a todo with both a focus block and a deadline on the same day once, retaining both times. Keep the two entries on their respective dates when they differ. For four distinct items, verify two titles plus overflow in a large cell and all four rows in the scrollable agenda. Check that narrow cells show dots and that an empty date clears the previous agenda.
+
+### Desktop widget editor
+
+- All widget headers own the lock and pin buttons. Use `updatePrefs` with a single field. Locking disables drag and resize only. Toggling the pin switches between `top` and `bottom`. Map legacy `normal` to `bottom`. Clear the opposite native layer first because disabling always-on-bottom also clears Windows topmost.
+- Render the eight native resize targets only when both `locked` and `clickThrough` are false. Restrict the resize capability to widget windows. Test that a lock or pin action after resizing cannot reset pending bounds.
+- Apply edits to the latest instance by ID. Closing the editor retains changes. Send only the changed native option for pin, lock or click-through to avoid overwriting pending bounds changes. Disabled instances retain edits without opening a window.
+- Use `updateSettings(patch, { debounceSave: true })` for the opacity slider. This updates the store immediately and coalesces disk saves over 300ms. Other settings use `updateSettings(patch)` for immediate persistence. Delaying the store update itself would also delay the visual change.
+- Test rapid slider input, an intervening bounds update, closing and reopening the editor, and isolation between two instances. Prevent deselecting the last source. Selecting all sources restores `sourceIds: undefined`.
+
+### Shared styles
+
 - All styling lives in `src/styles.css` with CSS variables (`--accent`, `--bg-main`, `--text-secondary`, …). Dark mode is `:root[data-theme="dark"]`.
 - Use inline styles only for dynamic data: theme colors, computed widths, `backgroundImage` from a theme.
 - Reuse existing classes (`.nav-item`, `.task-row`, `.detail-row`, `.quick-add`, `.suggest-row`, `.welcome-card`). Add a new class rather than one-off Tailwind strings.

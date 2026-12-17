@@ -425,7 +425,8 @@ function computeDayOverlaps(
   return overlaps;
 }
 
-function dayVisibleLimit(
+/** 月历只裁剪格内预览，选中日的议程仍可使用完整数据。 */
+export function widgetDayVisibleLimit(
   rule: WidgetCalendarSnapshotOptions["maxItemsPerDay"],
   total: number,
 ): number | undefined {
@@ -686,7 +687,7 @@ export function buildWidgetCalendarSnapshot(
     items.sort((a, b) => compareWidgetCalendarItems(a, b, orderByTaskId));
     const overlaps = computeDayOverlaps(items);
     const totalCount = items.length;
-    const limit = dayVisibleLimit(options?.maxItemsPerDay, totalCount);
+    const limit = widgetDayVisibleLimit(options?.maxItemsPerDay, totalCount);
     const visible = limit === undefined ? items : items.slice(0, limit);
     return {
       date,

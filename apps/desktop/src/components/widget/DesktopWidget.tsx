@@ -28,6 +28,7 @@ import {
   setActiveLocale,
   t,
   todayISO,
+  widgetDayVisibleLimit,
   type DB,
   type DesktopWidgetInstance,
   type DesktopWidgetType,
@@ -38,12 +39,15 @@ import {
   type WidgetCalendarSnapshot,
 } from "@macrohard-todo/core";
 import { api } from "../../adapter/api";
+import { WidgetResizeHandles, WidgetWindowButtons } from "./WidgetWindowControls";
 import {
   CalendarCheckIcon,
   CalendarDaysIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ChevronUpIcon,
   CloseIcon,
   MoreVerticalIcon,
   OpenIcon,
@@ -303,6 +307,7 @@ function AgendaEntry({
       tabIndex={0}
       onClick={() => onOpen(item)}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onOpen(item);
@@ -321,6 +326,7 @@ function AgendaEntry({
 
 function DayAgenda({
   day,
+  showSections = false,
   locale,
   today,
   emptyText,
@@ -328,6 +334,7 @@ function DayAgenda({
   onToggle,
 }: {
   day: WidgetCalendarDay | undefined;
+  showSections?: boolean;
   locale: Locale;
   today: string;
   emptyText: string;
@@ -342,6 +349,12 @@ function DayAgenda({
   const todos = items.filter((item) => item.kind === "todo");
   return (
     <div className="w6-agenda">
+      {showSections && events.length > 0 ? (
+        <div className="w6-divider">
+          <span>{t("task.kind.event", undefined, locale)}</span>
+          <span>{events.length}</span>
+        </div>
+      ) : null}
       {events.map((item) => (
         <AgendaEntry
           key={item.key}
@@ -352,9 +365,9 @@ function DayAgenda({
           onToggle={onToggle}
         />
       ))}
-      {events.length > 0 && todos.length > 0 ? (
+      {(showSections || events.length > 0) && todos.length > 0 ? (
         <div className="w6-divider">
-          <span>{t("widget.addTodo", undefined, locale)}</span>
+          <span>{t(showSections ? "task.kind.todo" : "widget.addTodo", undefined, locale)}</span>
           <span>{todos.length}</span>
         </div>
       ) : null}
@@ -635,6 +648,26 @@ function SelectedDayBottom({
   );
 }
 
+type MonthViewProps = {
+  cells: ReturnType<typeof calendarMonthGrid>;
+  dayMap: Map<string, WidgetCalendarDay>;
+  locale: Locale;
+  today: string;
+  selectedDate: string;
+  onPickDay: (iso: string) => void;
+  onOpen: (item: WidgetCalendarItem) => void;
+  onToggle: (item: WidgetCalendarItem) => void;
+};
+
+// 专注时间块的副标题已显示截止信息。同一天只展示一次，跨日则保留各自的条目。
+function monthDay(day: WidgetCalendarDay | undefined) {
+  if (!day) return undefined;
+  const items = day.items.filter(
+    (item) => item.display !== "due" || item.timeblock?.date !== day.date,
+  );
+  return { ...day, items, totalCount: items.length };
+}
+
 function MonthGrid({
   cells,
   dayMap,
@@ -644,16 +677,7 @@ function MonthGrid({
   onPickDay,
   onOpen,
   onToggle,
-}: {
-  cells: ReturnType<typeof calendarMonthGrid>;
-  dayMap: Map<string, WidgetCalendarDay>;
-  locale: Locale;
-  today: string;
-  selectedDate: string;
-  onPickDay: (iso: string) => void;
-  onOpen: (item: WidgetCalendarItem) => void;
-  onToggle: (item: WidgetCalendarItem) => void;
-}) {
+}: MonthViewProps) {
   const weekDays = Array.from({ length: 7 }, (_, i) =>
     locale === "zh-CN"
       ? ZH_WEEKDAYS[i]
@@ -669,41 +693,51 @@ function MonthGrid({
           <span key={idx}>{label}</span>
         ))}
       </div>
-      <div className="w6-month-grid">
+      <div
+        className="w6-month-grid"
+        style={{ "--w6-weeks": cells.length / 7 } as CSSProperties}
+      >
         {cells.map((cell) => {
-          const day = dayMap.get(cell.iso);
-          const items = day?.items ?? [];
+          const items = monthDay(dayMap.get(cell.iso))?.items ?? [];
+          const preview = items.slice(0, widgetDayVisibleLimit("month", items.length));
+          const more = items.length - preview.length;
           return (
             <div
               key={cell.iso}
               className={`w6-month-cell ${cell.inMonth ? "" : "outside"} ${cell.iso === selectedDate ? "selected" : ""}`}
-              role="button"
-              tabIndex={0}
-              onClick={() => onPickDay(cell.iso)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onPickDay(cell.iso);
-                }
-              }}
             >
-              <span
-                className={`w6-month-num ${cell.iso === today ? "today" : ""}`}
+              <button
+                type="button"
+                className="w6-month-date"
+                aria-label={`${formatDayTitle(cell.iso, locale)} · ${t("widget.taskCount", { count: items.length }, locale)}`}
+                aria-current={cell.iso === today ? "date" : undefined}
+                aria-pressed={cell.iso === selectedDate}
+                onClick={() => onPickDay(cell.iso)}
               >
-                {cell.day}
-              </span>
+                <span className={`w6-month-num ${cell.iso === today ? "today" : ""}`}>
+                  {cell.day}
+                </span>
+                <span className="w6-month-dots" aria-hidden="true">
+                  {items.slice(0, 3).map((item) => (
+                    <i
+                      key={item.key}
+                      style={{
+                        background: item.overdue ? "var(--w6-alert)" : item.color,
+                        opacity: item.completed || item.ended ? 0.45 : 1,
+                      }}
+                    />
+                  ))}
+                </span>
+              </button>
               <div className="w6-month-chips">
-                {items.map((item) => (
+                {preview.map((item) => (
                   <button
                     key={item.key}
                     type="button"
                     className={`w6-chip ${item.kind === "event" ? "is-event" : ""} ${item.completed ? "past" : ""} ${item.overdue ? "overdue" : ""}`}
                     style={{ "--w6-color": item.color } as CSSProperties}
                     title={`${item.title} · ${itemRightLabel(item, locale)}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpen(item);
-                    }}
+                    onClick={() => onOpen(item)}
                   >
                     <ItemLead
                       item={item}
@@ -714,22 +748,66 @@ function MonthGrid({
                     <span>{item.title}</span>
                   </button>
                 ))}
-                {day && day.overflowCount > 0 ? (
+                {more > 0 ? (
                   <button
                     type="button"
                     className="w6-chip-more"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onPickDay(cell.iso);
-                    }}
+                    onClick={() => onPickDay(cell.iso)}
                   >
-                    {t("widget.overflow", { count: day.overflowCount }, locale)}
+                    {t("widget.overflow", { count: more }, locale)}
                   </button>
                 ) : null}
               </div>
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+export function MonthView(props: MonthViewProps) {
+  const { selectedDate, locale, today, onOpen, onToggle } = props;
+  const [collapsed, setCollapsed] = useState(false);
+  const selectedDay = monthDay(props.dayMap.get(selectedDate));
+  return (
+    <div className={`w6-month-layout${collapsed ? " collapsed" : ""}`}>
+      <MonthGrid
+        {...props}
+        onPickDay={(date) => {
+          props.onPickDay(date);
+          setCollapsed(false);
+        }}
+      />
+      <div className="w6-month-panel">
+        <button
+          type="button"
+          className="w6-month-toggle"
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((value) => !value)}
+        >
+          <span>
+            {formatDayTitle(selectedDate, locale)}
+            {selectedDate === today ? ` · ${t("widget.today", undefined, locale)}` : ""}
+          </span>
+          <span className="w6-month-count">
+            {t("widget.taskCount", { count: selectedDay?.totalCount ?? 0 }, locale)}
+          </span>
+          {collapsed ? <ChevronDownIcon size={16} /> : <ChevronUpIcon size={16} />}
+        </button>
+        {!collapsed ? (
+          <div key={selectedDate} className="w6-month-scroll">
+            <DayAgenda
+              day={selectedDay}
+              showSections
+              locale={locale}
+              today={today}
+              emptyText={t("widget.emptyDay", undefined, locale)}
+              onOpen={onOpen}
+              onToggle={onToggle}
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -822,6 +900,8 @@ export function DesktopWidget() {
   const [now, setNow] = useState(() => new Date());
   const [width, setWidth] = useState(() => window.innerWidth);
   const [addOpen, setAddOpen] = useState(false);
+  // 未手动浏览时跟随本地日期，包括跨天和重启。
+  const [monthDate, setMonthDate] = useState<string>();
   const [draftTitle, setDraftTitle] = useState("");
   const [draftListId, setDraftListId] = useState(DEFAULT_LIST_ID);
   const [detail, setDetail] = useState<
@@ -951,8 +1031,8 @@ export function DesktopWidget() {
     [db?.settings.weekStartsOn],
   );
 
-  const selectedDate = instance?.dateISO ?? today;
   const type = instance?.type ?? "list";
+  const selectedDate = type === "month" ? monthDate ?? today : instance?.dateISO ?? today;
 
   const weekDays = useMemo(
     () => calendarWeekDays(selectedDate, weekStartsOn),
@@ -990,7 +1070,6 @@ export function DesktopWidget() {
       sourceIds: instance.sourceIds,
       includeCompleted: instance.includeCompleted,
       includeTimeblocks: instance.includeTimeblocks,
-      maxItemsPerDay: type === "month" ? "month" : undefined,
     });
   }, [
     db,
@@ -1001,7 +1080,6 @@ export function DesktopWidget() {
     locale,
     resolvedTheme,
     range,
-    type,
   ]);
 
   const dayMap = useMemo(() => {
@@ -1011,22 +1089,6 @@ export function DesktopWidget() {
   }, [snapshot]);
 
   const selectedDay = dayMap.get(selectedDate);
-  const detailDay = useMemo(() => {
-    if (!db || !instance || !detail || detail.kind !== "day") return undefined;
-    const full = buildWidgetCalendarSnapshot(db, {
-      today,
-      now: now.getTime(),
-      nowTime,
-      locale,
-      theme: resolvedTheme,
-      rangeStart: detail.date,
-      rangeEnd: detail.date,
-      sourceIds: instance.sourceIds,
-      includeCompleted: instance.includeCompleted,
-      includeTimeblocks: instance.includeTimeblocks,
-    });
-    return full.days[0];
-  }, [db, instance, detail, today, now, nowTime, locale, resolvedTheme]);
   const lists = useMemo(() => (db ? activeLists(db) : []), [db]);
   const effectiveLists = useMemo(() => {
     if (!snapshot) return [];
@@ -1090,11 +1152,6 @@ export function DesktopWidget() {
     void api.showMainWindow().catch(() => {});
   };
 
-  const pickDay = (iso: string) => {
-    updatePrefs({ dateISO: iso });
-    setDetail({ kind: "day", date: iso });
-  };
-
   const openItem = (item: WidgetCalendarItem) => {
     setDetail({ kind: "item", item });
   };
@@ -1114,6 +1171,10 @@ export function DesktopWidget() {
   }
 
   const updateInstanceDate = (nextDate: string) => {
+    if (type === "month") {
+      setMonthDate(nextDate === today ? undefined : nextDate);
+      return;
+    }
     updatePrefs({ dateISO: nextDate });
   };
 
@@ -1208,7 +1269,9 @@ export function DesktopWidget() {
               </button>
             </>
           ) : null}
-          <b className="w6-title">{headerTitle}</b>
+          <b className="w6-title" data-tauri-drag-region={instance.locked ? undefined : ""}>
+            {headerTitle}
+          </b>
           {type === "list" ? (
             <span className="w6-count">
               {snapshot?.list.openCount ?? 0}
@@ -1225,6 +1288,7 @@ export function DesktopWidget() {
           >
             <PlusIcon size={15} />
           </button>
+          <WidgetWindowButtons instance={instance} locale={locale} onChange={updatePrefs} />
           <button
             type="button"
             className="w6-icon-btn"
@@ -1302,18 +1366,16 @@ export function DesktopWidget() {
         ) : emptyForType && type === "list" ? (
           <div className="w6-empty">{t("widget.emptyList", undefined, locale)}</div>
         ) : type === "month" ? (
-          <>
-            <MonthGrid
-              cells={monthCells}
-              dayMap={dayMap}
-              locale={locale}
-              today={today}
-              selectedDate={selectedDate}
-              onPickDay={pickDay}
-              onOpen={openItem}
-              onToggle={(item) => toggleTask(item.taskId)}
-            />
-          </>
+          <MonthView
+            cells={monthCells}
+            dayMap={dayMap}
+            locale={locale}
+            today={today}
+            selectedDate={selectedDate}
+            onPickDay={updateInstanceDate}
+            onOpen={openItem}
+            onToggle={(item) => toggleTask(item.taskId)}
+          />
         ) : type === "week" && !compact ? (
           <TimelineGrid
             days={weekDays.map(
@@ -1427,6 +1489,7 @@ export function DesktopWidget() {
         )}
       </div>
 
+      <WidgetResizeHandles instance={instance} />
       {detail ? (
         <div className="w6-sheet-backdrop" onClick={() => setDetail(null)}>
           <div className="w6-sheet" onClick={(e) => e.stopPropagation()}>
@@ -1580,7 +1643,7 @@ export function DesktopWidget() {
               ) : null}
               {detail.kind === "day" ? (
                 <DayAgenda
-                  day={detailDay ?? dayMap.get(detail.date)}
+                  day={dayMap.get(detail.date)}
                   locale={locale}
                   today={today}
                   emptyText={t("widget.emptyDay", undefined, locale)}

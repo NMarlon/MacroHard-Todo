@@ -7,7 +7,9 @@ import { useI18n } from "../../hooks/useI18n";
 import {
   activeLists,
   createDesktopWidgetInstance,
+  createLogger,
   displayListName,
+  formatLogError,
   getAgentBridgeReadiness,
   getWeekStartOptions,
   listAccentColor,
@@ -19,7 +21,6 @@ import {
   updateDesktopWidgetInstance,
   type AppBadgeMode,
   type DesktopWidgetInstance,
-  type DesktopWidgetPinMode,
   type DesktopWidgetType,
   type LanguageSetting,
   type MessageKey,
@@ -77,6 +78,9 @@ import {
   consumeWidgetSettingsFocus,
   subscribeWidgetSettingsFocus,
 } from "./widgetSettingsFocus";
+import { applyWidgetEdit, selectedWidgetSources, type WidgetEdit } from "./widgetSettings";
+
+const widgetLog = createLogger("desktop.widgetSettings");
 
 type DataDirStatus =
   | { state: "loading" }
@@ -187,8 +191,6 @@ const CHANGELOG_URL = `${REPO_URL}/blob/master/CHANGELOG.md`;
 const BUG_REPORT_URL = `${REPO_URL}/issues/new?template=bug_report.yml`;
 const FEATURE_REQUEST_URL = `${REPO_URL}/issues/new?template=feature_request.yml`;
 
-const pinModes = ["normal", "top", "bottom"] as const;
-
 function WidgetPreview({ type }: { type: DesktopWidgetType }) {
   return (
     <div className={`widget-gallery-preview preview-${type}`} aria-hidden="true">
@@ -222,17 +224,6 @@ function WidgetPreview({ type }: { type: DesktopWidgetType }) {
   );
 }
 
-interface WidgetEditorDraft {
-  type: DesktopWidgetType;
-  sourceIds: string[];
-  includeCompleted: boolean;
-  includeTimeblocks: boolean;
-  opacity: number;
-  pinMode: DesktopWidgetPinMode;
-  locked: boolean;
-  clickThrough: boolean;
-}
-
 export function SettingsPage() {
   const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
@@ -252,7 +243,6 @@ export function SettingsPage() {
 
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
   const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null);
-  const [widgetDraft, setWidgetDraft] = useState<WidgetEditorDraft | null>(null);
   const [dataDirStatus, setDataDirStatus] = useState<DataDirStatus>({
     state: "loading",
   });
@@ -352,7 +342,6 @@ export function SettingsPage() {
   const removeWidgetInstance = (instance: DesktopWidgetInstance) => {
     if (editingWidgetId === instance.id) {
       setEditingWidgetId(null);
-      setWidgetDraft(null);
     }
     updateSettings({
       desktopWidgets: removeDesktopWidgetInstance(widgetInstances, instance.id),
@@ -388,75 +377,24 @@ export function SettingsPage() {
     );
 
   const widgetSources = activeLists(db);
-  const layerLabel = (mode: DesktopWidgetPinMode) =>
-    t(
-      mode === "top"
-        ? "widget.pinTopShort"
-        : mode === "bottom"
-          ? "widget.pinBottomShort"
-          : "widget.pinNormalShort",
-    );
+  const layerLabel = (mode: DesktopWidgetInstance["pinMode"]) =>
+    t(mode === "top" ? "widget.pinTopShort" : "widget.pinBottomShort");
   const widgetUiDark = document.documentElement.dataset.theme === "dark";
 
-  const draftForInstance = (
-    instance: DesktopWidgetInstance,
-    activeIds: string[],
-  ): WidgetEditorDraft => ({
-    type: instance.type,
-    sourceIds:
-      instance.sourceIds === undefined
-        ? activeIds
-        : instance.sourceIds.filter((id) => activeIds.includes(id)),
-    includeCompleted: instance.includeCompleted,
-    includeTimeblocks: instance.includeTimeblocks,
-    opacity: instance.opacity,
-    pinMode: instance.pinMode,
-    locked: instance.locked,
-    clickThrough: instance.clickThrough,
-  });
-
-  const openWidgetEditor = (instance: DesktopWidgetInstance) => {
-    setEditingWidgetId(instance.id);
-    setWidgetDraft(
-      draftForInstance(
-        instance,
-        widgetSources.map((list) => list.id),
-      ),
-    );
-  };
-
-  const closeWidgetEditor = () => {
-    setEditingWidgetId(null);
-    setWidgetDraft(null);
-  };
-
-  const saveWidgetEditor = () => {
-    if (!editingWidgetId || !widgetDraft) return;
-    const activeIds = widgetSources.map((list) => list.id);
-    const allSelected =
-      activeIds.length > 0 &&
-      activeIds.every((id) => widgetDraft.sourceIds.includes(id));
-    const next = updateDesktopWidgetInstance(widgetInstances, editingWidgetId, {
-      type: widgetDraft.type,
-      sourceIds: allSelected ? undefined : widgetDraft.sourceIds,
-      includeCompleted: widgetDraft.includeCompleted,
-      includeTimeblocks: widgetDraft.includeTimeblocks,
-      opacity: widgetDraft.opacity,
-      pinMode: widgetDraft.pinMode,
-      locked: widgetDraft.locked,
-      clickThrough: widgetDraft.clickThrough,
-    });
-    const current = widgetInstances.find(
-      (item) => item.id === editingWidgetId,
-    );
-    const updated = next.find((item) => item.id === editingWidgetId);
-    updateSettings({ desktopWidgets: next });
-    if (current?.enabled && updated) {
+  const editingWidget = widgetInstances.find((item) => item.id === editingWidgetId);
+  const selectedSources = editingWidget
+    ? selectedWidgetSources(editingWidget, widgetSources.map((list) => list.id))
+    : [];
+  const editWidget = (edit: WidgetEdit) => {
+    if (!editingWidgetId) return;
+    const options = applyWidgetEdit(useStore.getState(), editingWidgetId, edit);
+    if (options) {
       void api
-        .setWidgetWindowOptions(updated.id, widgetWindowOptions(updated))
-        .catch(() => {});
+        .setWidgetWindowOptions(editingWidgetId, options)
+        .catch((error) => widgetLog.warn("Failed to apply window options", {
+          error: formatLogError(error),
+        }));
     }
-    closeWidgetEditor();
   };
 
   useEffect(() => {
@@ -470,12 +408,6 @@ export function SettingsPage() {
       const target = list.find((item) => item.id === instanceId);
       if (!target) return;
       setEditingWidgetId(instanceId);
-      setWidgetDraft(
-        draftForInstance(
-          target,
-          activeLists(st.db).map((item) => item.id),
-        ),
-      );
       window.setTimeout(() => {
         document
           .querySelector(`[data-widget-instance="${instanceId}"]`)
@@ -1033,7 +965,7 @@ export function SettingsPage() {
                                 className="btn small widget-configure"
                                 aria-label={`${t("common.set")} · ${name} · ${sources}`}
                                 title={t("widget.settings")}
-                                onClick={() => openWidgetEditor(instance)}
+                                onClick={() => setEditingWidgetId(instance.id)}
                               >
                                 <SlidersIcon size={15} />
                                 <span>{t("common.set")}</span>
@@ -1055,30 +987,10 @@ export function SettingsPage() {
                   </div>
                 )}
               </SettingGroup>
-              {editingWidgetId && widgetDraft ? (
+              {editingWidget ? (
                 <Modal
                   title={t("widget.settings")}
-                  onClose={closeWidgetEditor}
-                  footer={
-                    <>
-                      <span className="spacer" />
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={closeWidgetEditor}
-                      >
-                        {t("common.cancel")}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn primary"
-                        disabled={widgetDraft.sourceIds.length === 0}
-                        onClick={saveWidgetEditor}
-                      >
-                        {t("common.save")}
-                      </button>
-                    </>
-                  }
+                  onClose={() => setEditingWidgetId(null)}
                 >
                   <div className="widget-editor-form">
                     <div className="settings-segmented widget-editor-types" role="group" aria-label={t("widget.type")}>
@@ -1086,9 +998,9 @@ export function SettingsPage() {
                         <button
                           type="button"
                           key={type}
-                          className={`settings-seg-tab ${widgetDraft.type === type ? "active" : ""}`}
-                          aria-pressed={widgetDraft.type === type}
-                          onClick={() => setWidgetDraft({ ...widgetDraft, type })}
+                          className={`settings-seg-tab ${editingWidget.type === type ? "active" : ""}`}
+                          aria-pressed={editingWidget.type === type}
+                          onClick={() => editWidget({ type })}
                         >
                           {widgetTypeIcon(type)}{widgetTypeLabel(type)}
                         </button>
@@ -1104,9 +1016,7 @@ export function SettingsPage() {
                         aria-label={t("widget.sources")}
                       >
                         {widgetSources.map((list) => {
-                          const checked = widgetDraft.sourceIds.includes(
-                            list.id,
-                          );
+                          const checked = selectedSources.includes(list.id);
                           return (
                             <label
                               key={list.id}
@@ -1115,17 +1025,8 @@ export function SettingsPage() {
                               <input
                                 type="checkbox"
                                 checked={checked}
-                                onChange={() => {
-                                  const next = checked
-                                    ? widgetDraft.sourceIds.filter(
-                                        (id) => id !== list.id,
-                                      )
-                                    : [...widgetDraft.sourceIds, list.id];
-                                  setWidgetDraft({
-                                    ...widgetDraft,
-                                    sourceIds: next,
-                                  });
-                                }}
+                                disabled={checked && selectedSources.length === 1}
+                                onChange={() => editWidget({ toggleSource: list.id })}
                               />
                               <i
                                 style={{
@@ -1140,7 +1041,7 @@ export function SettingsPage() {
                           );
                         })}
                       </div>
-                      {widgetDraft.sourceIds.length === 0 && (
+                      {selectedSources.length === 0 && (
                         <p className="widget-editor-hint" role="alert">{t("widget.noSource")}</p>
                       )}
                     </div>
@@ -1151,18 +1052,13 @@ export function SettingsPage() {
                       <div className="widget-editor-control">
                         <ToggleSwitch
                           showText={false}
-                          checked={widgetDraft.includeCompleted}
+                          checked={editingWidget.includeCompleted}
                           ariaLabel={t("widget.showCompleted")}
-                          onChange={(next) =>
-                            setWidgetDraft({
-                              ...widgetDraft,
-                              includeCompleted: next,
-                            })
-                          }
+                          onChange={(includeCompleted) => editWidget({ includeCompleted })}
                         />
                       </div>
                     </div>
-                    {widgetDraft.type !== "list" ? (
+                    {editingWidget.type !== "list" ? (
                       <div className="widget-editor-field">
                         <span className="widget-editor-label">
                           {t("widget.showTimeblocks")}
@@ -1170,14 +1066,9 @@ export function SettingsPage() {
                         <div className="widget-editor-control">
                           <ToggleSwitch
                             showText={false}
-                            checked={widgetDraft.includeTimeblocks}
+                            checked={editingWidget.includeTimeblocks}
                             ariaLabel={t("widget.showTimeblocks")}
-                            onChange={(next) =>
-                              setWidgetDraft({
-                                ...widgetDraft,
-                                includeTimeblocks: next,
-                              })
-                            }
+                            onChange={(includeTimeblocks) => editWidget({ includeTimeblocks })}
                           />
                         </div>
                       </div>
@@ -1193,57 +1084,27 @@ export function SettingsPage() {
                           min={50}
                           max={100}
                           step={2}
-                          value={Math.round(widgetDraft.opacity * 100)}
+                          value={Math.round(editingWidget.opacity * 100)}
                           aria-label={t("widget.opacity")}
                           onChange={(e) =>
-                            setWidgetDraft({
-                              ...widgetDraft,
-                              opacity: Number(e.target.value) / 100,
-                            })
+                            editWidget({ opacity: Number(e.target.value) / 100 })
                           }
                         />
                         <span className="widget-editor-value">
-                          {Math.round(widgetDraft.opacity * 100)}%
+                          {Math.round(editingWidget.opacity * 100)}%
                         </span>
                       </div>
-                    </div>
-                    <div className="widget-editor-field">
-                      <span className="widget-editor-label">
-                        {t("widget.layer")}
-                      </span>
-                      <div className="settings-segmented widget-editor-layer" role="group" aria-label={t("widget.layer")}>
-                        {pinModes.map((mode) => (
-                          <button
-                            key={mode}
-                            type="button"
-                            className={`settings-seg-tab ${widgetDraft.pinMode === mode ? "active" : ""}`}
-                            aria-pressed={widgetDraft.pinMode === mode}
-                            onClick={() => setWidgetDraft({ ...widgetDraft, pinMode: mode })}
-                          >
-                            {layerLabel(mode)}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="widget-editor-field">
-                      <span className="widget-editor-label">{t("widget.lock")}</span>
-                      <ToggleSwitch
-                        showText={false}
-                        checked={widgetDraft.locked}
-                        ariaLabel={t("widget.lock")}
-                        onChange={(locked) => setWidgetDraft({ ...widgetDraft, locked })}
-                      />
                     </div>
                     <div className="widget-editor-field">
                       <span className="widget-editor-label">{t("widget.clickThrough")}</span>
                       <ToggleSwitch
                         showText={false}
-                        checked={widgetDraft.clickThrough}
+                        checked={editingWidget.clickThrough}
                         ariaLabel={t("widget.clickThrough")}
-                        onChange={(clickThrough) => setWidgetDraft({ ...widgetDraft, clickThrough })}
+                        onChange={(clickThrough) => editWidget({ clickThrough })}
                       />
                     </div>
-                    {widgetDraft.clickThrough && (
+                    {editingWidget.clickThrough && (
                       <p className="widget-editor-hint">{t("widget.clickThroughHint")}</p>
                     )}
                   </div>
