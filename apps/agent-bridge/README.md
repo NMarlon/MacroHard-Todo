@@ -63,10 +63,25 @@ export TODO_WEBDAV_USER='you@example.com'
 export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
 
 todo tasks --myday --json
+todo tasks --kind event --tag work --json
 todo add "Review Q4 roadmap" --due tomorrow --importance high --myday
+todo add "Weekly review" --due 2026-12-20 --repeat weekly --repeat-weekday 5 --tag work
+todo add "Deep work" --due 2026-12-18 --timeblock-date 2026-12-18 --timeblock-start 09:00 --timeblock-end 11:00
 todo add "Call Mom" --remind-in 30m
+todo add "Bill" --reminders '[{"kind":"dayOffset","days":-1,"time":"09:00"}]'
+todo step rename <taskId> <stepId> "New title"
 todo --help
 ```
+
+## Task Fields & Platform Notes
+
+The CLI and MCP server stay aligned with the desktop baseline for the `Task` model:
+
+- Create/update: `kind` (create only), start/end date & time, `isAllDay`, `importance`, `myDay`, `notes`, `tags`, `recurrence` (todos only), `timeblock` (todos only), multi-reminder `reminders`, steps (add/rename/toggle/delete), and attachment metadata (read-only).
+- Filters: `todo tasks --kind todo|event --tag <tag>` (MCP `todo_list_tasks` accepts `kind` and `tag`).
+- MCP tools: 16 total, including `todo_update_step`.
+- Invariants: task `kind` is immutable after creation; events require a start date and cannot carry `recurrence` or `timeblock`; todos cannot carry a start date/time; recurring todos without a due date anchor to today; empty `tags` / `recurrence` / `timeblock` / `reminders` are cleared with `null`.
+- Platform exception: the AI bridge does **not** upload attachment files (binary upload needs local filesystem access); existing `attachments` data is returned as read-only. Attachment management stays in the desktop/mobile apps.
 
 ## Environment Variables
 
@@ -83,6 +98,6 @@ todo --help
 ## Documentation & Source
 
 - Beginner onboarding guide: [docs/ai-setup.md](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ai-setup.md) ([简体中文](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ai-setup.zh-CN.md))
-- Full MCP & CLI reference (all 15 tools, confirmation policies, error codes): [docs/mcp-setup.md](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.md) ([简体中文](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.zh-CN.md))
+- Full MCP & CLI reference (all 16 tools, confirmation policies, error codes): [docs/mcp-setup.md](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.md) ([简体中文](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.zh-CN.md))
 - Desktop & Mobile downloads: [GitHub Releases](https://github.com/lei-ctyh/MacroHardTodo/releases)
 - License: MIT

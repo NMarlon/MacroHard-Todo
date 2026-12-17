@@ -42,6 +42,7 @@ import {
   moveTask,
   setMyDay,
   toggleStep,
+  updateStep,
   updateTask,
   type ChangeSummary,
   type MutationOutcome,
@@ -144,6 +145,28 @@ const timeZoneSchema = z.string().min(1);
 
 const importanceSchema = z.enum(["normal", "high"]);
 const kindSchema = z.enum(["todo", "event"]);
+
+const recurrenceSchema = z
+  .object({
+    freq: z.enum(["daily", "weekly", "monthly", "yearly", "cn_workday"]),
+    interval: z.number().int().min(1),
+    byWeekday: z.array(z.number().int().min(0).max(6)).optional(),
+    anchorDay: z.number().int().min(1).max(31).optional(),
+    anchorMonth: z.number().int().min(0).max(11).optional(),
+    endDate: dateSchema("endDate").optional(),
+    totalOccurrences: z.number().int().min(1).optional(),
+    occurrenceIndex: z.number().int().min(1).optional(),
+    basis: z.enum(["schedule", "completion"]).optional(),
+  })
+  .strict();
+
+const timeblockSchema = z
+  .object({
+    date: dateSchema("timeblock.date"),
+    startTime: timeSchema("timeblock.startTime"),
+    endTime: timeSchema("timeblock.endTime"),
+  })
+  .strict();
 
 const myDayDateSchema = z.union([
   dateSchema("myDay"),
@@ -430,13 +453,15 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
 
     makeSpec(
       "todo_list_tasks",
-      "List tasks. Defaults to active (incomplete) tasks; use filter for My Day, today, overdue or completed. Optionally restrict to a list and/or search text.",
+      "List tasks. Defaults to active (incomplete) tasks; use filter for My Day, today, overdue or completed. Optionally restrict to a list, kind (todo or event) and/or tag, and/or search text.",
       z
         .object({
           filter: z
             .enum(["all", "myDay", "today", "overdue", "completed"])
             .optional(),
           listId: z.string().min(1).optional(),
+          kind: kindSchema.optional(),
+          tag: z.string().min(1).optional(),
           search: z.string().min(1).optional(),
         })
         .strict(),
@@ -454,6 +479,8 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           const filters: TaskFilters = {
             filter: args.filter,
             listId: args.listId,
+            kind: args.kind,
+            tag: args.tag,
             search: args.search,
           };
           const { result, summary } = listTasks(db, filters);
@@ -482,7 +509,7 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
 
     makeSpec(
       "todo_create_task",
-      "Create a task. Defaults to the app's default list when listId is omitted. myDay true adds it to today's My Day; a YYYY-MM-DD string pins a specific day. Set a reminder with reminderAt (ISO with offset, epoch ms, or YYYY-MM-DD HH:mm plus timeZone) or reminderInMinutes; warnings are returned when the reminder is under 20 minutes or reminders are disabled.",
+      "Create a task. Defaults to the app's default list when listId is omitted. myDay true adds it to today's My Day; a YYYY-MM-DD string pins a specific day. Supports todos and events, tags, recurrence rules (todos only; anchored to today when no dueDate), timeblocks (todos only), and multiple reminders via reminders or reminderAt/reminderInMinutes. Events cannot carry recurrence or timeblock. Set a reminder with reminderAt (ISO with offset, epoch ms, or YYYY-MM-DD HH:mm plus timeZone) or reminderInMinutes; warnings are returned when the reminder is under 20 minutes or reminders are disabled.",
       z
         .object({
           title: z.string().min(1),
@@ -495,6 +522,9 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           dueTime: timeSchema("dueTime").optional(),
           isAllDay: z.boolean().optional(),
           reminders: z.array(taskReminderSchema).optional(),
+          tags: z.array(z.string().min(1)).optional(),
+          recurrence: recurrenceSchema.optional(),
+          timeblock: timeblockSchema.optional(),
           importance: importanceSchema.optional(),
           myDay: z
             .union([z.boolean(), dateSchema("myDay")])
@@ -557,6 +587,9 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
                 isAllDay: args.isAllDay,
                 reminders: args.reminders,
                 reminderAt,
+                tags: args.tags,
+                recurrence: args.recurrence,
+                timeblock: args.timeblock,
                 importance: args.importance,
                 myDay: args.myDay,
                 steps: args.steps,
@@ -571,7 +604,7 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
 
     makeSpec(
       "todo_update_task",
-      "Update fields on an existing task. Omit fields to leave them unchanged; pass null (or an empty string for notes) to clear notes, dueDate, dueTime or myDay. Set reminderAt/reminderInMinutes to schedule a reminder, or clearReminder: true to remove it.",
+      "Update fields on an existing task. Omit fields to leave them unchanged; pass null (or an empty string for notes) to clear notes, dueDate, dueTime, myDay, tags, recurrence, timeblock or reminders. Tags replace the whole set; recurrence and timeblock are todo-only (events reject them). Set reminderAt/reminderInMinutes to schedule a reminder, reminders for multi-reminder rules, or clearReminder: true to remove all reminders.",
       z
         .object({
           id: z.string().min(1),
@@ -583,6 +616,9 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           dueTime: timeSchema("dueTime").nullable().optional(),
           isAllDay: z.boolean().nullable().optional(),
           reminders: z.array(taskReminderSchema).nullable().optional(),
+          tags: z.array(z.string().min(1)).nullable().optional(),
+          recurrence: recurrenceSchema.nullable().optional(),
+          timeblock: timeblockSchema.nullable().optional(),
           importance: importanceSchema.optional(),
           myDay: myDayDateSchema.optional(),
           reminderAt: reminderAtSchema.optional(),
@@ -604,6 +640,9 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
             if (args.dueTime !== undefined) patch.dueTime = args.dueTime;
             if (args.isAllDay !== undefined) patch.isAllDay = args.isAllDay;
             if (args.reminders !== undefined) patch.reminders = args.reminders;
+            if (args.tags !== undefined) patch.tags = args.tags;
+            if (args.recurrence !== undefined) patch.recurrence = args.recurrence;
+            if (args.timeblock !== undefined) patch.timeblock = args.timeblock;
             if (args.importance !== undefined) patch.importance = args.importance;
             if (args.myDay !== undefined) {
               patch.myDay = resolveMyDayDate(args.myDay);
@@ -629,13 +668,15 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
                 },
               );
               patch.reminderAt = resolved.reminderAt;
+              // clearReminder clears the multi-reminder rules too.
+              if (resolved.reminderAt === null) patch.reminders = null;
               warnings.push(...resolved.warnings);
             }
 
             if (Object.keys(patch).length === 0) {
               throw new BridgeError(
                 "INVALID_INPUT",
-                "Nothing to update. Provide at least one of title, notes, dueDate, dueTime, importance, myDay, reminderAt, reminderInMinutes or clearReminder.",
+                "Nothing to update. Provide at least one of title, notes, startDate, startTime, dueDate, dueTime, isAllDay, reminders, tags, recurrence, timeblock, importance, myDay, reminderAt, reminderInMinutes or clearReminder.",
               );
             }
             const outcome = updateTask(db, args.id, patch, agentId);
@@ -693,6 +734,48 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           (step) =>
             `Added step "${step.title}" (${step.id}) to task ${args.taskId}.`,
         ),
+    ),
+
+    makeSpec(
+      "todo_update_step",
+      "Rename a step and/or change its completed state.",
+      z
+        .object({
+          taskId: z.string().min(1),
+          stepId: z.string().min(1),
+          title: z.string().min(1).optional(),
+          completed: z.boolean().optional(),
+        })
+        .strict(),
+      async (args) => {
+        if (args.title === undefined && args.completed === undefined) {
+          return toResult({
+            ok: false,
+            error: {
+              code: "INVALID_INPUT",
+              message:
+                "Nothing to update. Provide at least one of title or completed.",
+            },
+          });
+        }
+        return withMutation(
+          deps,
+          (db, agentId) =>
+            updateStep(
+              db,
+              args.taskId,
+              args.stepId,
+              {
+                ...(args.title !== undefined ? { title: args.title } : {}),
+                ...(args.completed !== undefined
+                  ? { completed: args.completed }
+                  : {}),
+              },
+              agentId,
+            ),
+          (step) => `Updated step "${step.title}" (${step.id}).`,
+        );
+      },
     ),
 
     makeSpec(

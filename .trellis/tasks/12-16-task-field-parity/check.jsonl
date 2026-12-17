@@ -1,0 +1,3 @@
+{"file": ".trellis/spec/frontend/testing.md", "reason": "验证回归测试覆盖、确定性及门禁命令"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "复核 settings 保真与 DB 归一化语义"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "复核三端字段语义与平台例外是否一致"}

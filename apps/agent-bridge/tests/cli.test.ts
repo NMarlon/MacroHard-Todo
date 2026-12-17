@@ -911,3 +911,459 @@ describe("help and output shape", () => {
     }
   });
 });
+
+describe("task field parity flags", () => {
+  it("creates a todo with tags, recurrence and timeblock", async () => {
+    const server = serverWithTasks();
+    const result = await run(
+      [
+        "add",
+        "Weekly deep work",
+        "--due",
+        "2026-12-20",
+        "--tag",
+        " work ",
+        "--tag",
+        "Focus",
+        "--tag",
+        "work",
+        "--repeat",
+        "weekly",
+        "--repeat-interval",
+        "2",
+        "--repeat-weekday",
+        "1,3",
+        "--repeat-weekday",
+        "5",
+        "--repeat-end",
+        "2027-01-31",
+        "--repeat-basis",
+        "completion",
+        "--timeblock-date",
+        "2026-12-20",
+        "--timeblock-start",
+        "09:00",
+        "--timeblock-end",
+        "11:00",
+        "--json",
+      ],
+      server,
+    );
+    expect(result.code).toBe(0);
+    const task = parseJson(result).data as Task;
+    expect(task.tags).toEqual(["work", "Focus"]);
+    expect(task.recurrence).toEqual({
+      freq: "weekly",
+      interval: 2,
+      byWeekday: [1, 3, 5],
+      endDate: "2027-01-31",
+      basis: "completion",
+      occurrenceIndex: 1,
+    });
+    expect(task.timeblock).toEqual({
+      date: "2026-12-20",
+      startTime: "09:00",
+      endTime: "11:00",
+    });
+    expect(task.dueDate).toBe("2026-12-20");
+    expect(server.puts).toBe(1);
+  });
+
+  it("anchors recurrence to today when no due date is supplied", async () => {
+    const server = serverWithTasks();
+    const result = await run(
+      ["add", "Daily habit", "--repeat", "daily", "--json"],
+      server,
+    );
+    expect(result.code).toBe(0);
+    const task = parseJson(result).data as Task;
+    expect(task.dueDate).toBe(todayISO());
+    expect(task.recurrence?.freq).toBe("daily");
+    expect(task.recurrence?.interval).toBe(1);
+    expect(task.recurrence?.occurrenceIndex).toBe(1);
+  });
+
+  it("updates and clears tags, recurrence and timeblock", async () => {
+    const server = serverWithTasks();
+    const added = parseJson(
+      await run(
+        [
+          "add",
+          "Mutable",
+          "--due",
+          "2026-12-20",
+          "--tag",
+          "old",
+          "--repeat",
+          "daily",
+          "--timeblock-date",
+          "2026-12-20",
+          "--timeblock-start",
+          "08:00",
+          "--timeblock-end",
+          "09:00",
+          "--json",
+        ],
+        server,
+      ),
+    ).data as Task;
+
+    const replaced = parseJson(
+      await run(
+        [
+          "update",
+          added.id,
+          "--tag",
+          "new",
+          "--tag",
+          "later",
+          "--repeat",
+          "monthly",
+          "--repeat-interval",
+          "3",
+          "--timeblock-date",
+          "2026-12-21",
+          "--timeblock-start",
+          "10:00",
+          "--timeblock-end",
+          "12:00",
+          "--json",
+        ],
+        server,
+      ),
+    ).data as Task;
+    expect(replaced.tags).toEqual(["new", "later"]);
+    expect(replaced.recurrence).toEqual({
+      freq: "monthly",
+      interval: 3,
+      occurrenceIndex: 1,
+    });
+    expect(replaced.timeblock).toEqual({
+      date: "2026-12-21",
+      startTime: "10:00",
+      endTime: "12:00",
+    });
+
+    const cleared = parseJson(
+      await run(
+        [
+          "update",
+          added.id,
+          "--no-tags",
+          "--no-repeat",
+          "--no-timeblock",
+          "--json",
+        ],
+        server,
+      ),
+    ).data as Task;
+    expect(cleared.tags).toBeUndefined();
+    expect(cleared.recurrence).toBeUndefined();
+    expect(cleared.timeblock).toBeUndefined();
+  });
+
+  it("rejects invalid or conflicting field flags before any network call", async () => {
+    const server = serverWithTasks();
+    const cases: string[][] = [
+      ["add", "Bad", "--repeat", "hourly", "--json"],
+      ["add", "Bad", "--repeat-interval", "2", "--json"],
+      ["add", "Bad", "--repeat", "daily", "--repeat-weekday", "7", "--json"],
+      ["add", "Bad", "--repeat", "daily", "--no-repeat", "--json"],
+      [
+        "add",
+        "Bad",
+        "--timeblock-date",
+        "2026-12-20",
+        "--timeblock-start",
+        "10:00",
+        "--timeblock-end",
+        "09:00",
+        "--json",
+      ],
+      [
+        "add",
+        "Bad",
+        "--timeblock-date",
+        "2026-12-20",
+        "--timeblock-start",
+        "09:00",
+        "--json",
+      ],
+      ["add", "Bad", "--tag", "work", "--no-tags", "--json"],
+      ["add", "Bad", "--no-repeat", "--json"],
+      ["update", "task_today", "--no-tags", "--tag", "x", "--json"],
+      ["update", "task_today", "--no-repeat", "--repeat", "daily", "--json"],
+      [
+        "update",
+        "task_today",
+        "--no-timeblock",
+        "--timeblock-date",
+        "2026-12-20",
+        "--json",
+      ],
+    ];
+    for (const args of cases) {
+      const result = await run(args, server);
+      expect(result.code, args.join(" ")).toBe(2);
+      expect(
+        (parseJson(result).error as { code: string }).code,
+        args.join(" "),
+      ).toBe("INVALID_INPUT");
+    }
+    expect(server.gets).toBe(0);
+    expect(server.puts).toBe(0);
+  });
+
+  it("rejects recurrence and timeblock on events", async () => {
+    const server = serverWithTasks();
+    const withRecurrence = await run(
+      [
+        "add",
+        "Event",
+        "--kind",
+        "event",
+        "--due",
+        "2026-12-20",
+        "--repeat",
+        "daily",
+        "--json",
+      ],
+      server,
+    );
+    expect(withRecurrence.code).toBe(2);
+    expect(
+      (parseJson(withRecurrence).error as { code: string }).code,
+    ).toBe("INVALID_INPUT");
+
+    const withTimeblock = await run(
+      [
+        "add",
+        "Event",
+        "--kind",
+        "event",
+        "--due",
+        "2026-12-20",
+        "--timeblock-date",
+        "2026-12-20",
+        "--timeblock-start",
+        "09:00",
+        "--timeblock-end",
+        "10:00",
+        "--json",
+      ],
+      server,
+    );
+    expect(withTimeblock.code).toBe(2);
+    expect(
+      (parseJson(withTimeblock).error as { code: string }).code,
+    ).toBe("INVALID_INPUT");
+    expect(server.puts).toBe(0);
+  });
+
+  it("accepts reminders JSON and clears them with an empty array or --no-remind", async () => {
+    const server = serverWithTasks();
+    const reminders = [
+      { kind: "dayOffset", days: -1, time: "09:00" },
+      { kind: "dayOffset", days: 0, time: "09:00" },
+    ];
+    const added = parseJson(
+      await run(
+        [
+          "add",
+          "Trip",
+          "--due",
+          "2030-12-20",
+          "--time",
+          "09:00",
+          "--reminders",
+          JSON.stringify(reminders),
+          "--json",
+        ],
+        server,
+      ),
+    ).data as Task;
+    expect(added.reminders).toEqual(reminders);
+    expect(typeof added.reminderAt).toBe("number");
+
+    const updated = parseJson(
+      await run(
+        [
+          "update",
+          added.id,
+          "--reminders",
+          JSON.stringify([{ kind: "offset", minutes: -30 }]),
+          "--json",
+        ],
+        server,
+      ),
+    ).data as Task;
+    expect(updated.reminders).toEqual([{ kind: "offset", minutes: -30 }]);
+
+    const cleared = parseJson(
+      await run(["update", added.id, "--reminders", "[]", "--json"], server),
+    ).data as Task;
+    expect(cleared.reminders).toBeUndefined();
+    expect(cleared.reminderAt).toBeUndefined();
+
+    // --no-remind clears stored multi-reminder rules as well
+    await run(
+      [
+        "update",
+        added.id,
+        "--reminders",
+        JSON.stringify(reminders),
+        "--json",
+      ],
+      server,
+    );
+    const noRemind = parseJson(
+      await run(["update", added.id, "--no-remind", "--json"], server),
+    ).data as Task;
+    expect(noRemind.reminders).toBeUndefined();
+    expect(noRemind.reminderAt).toBeUndefined();
+  });
+
+  it("rejects malformed --reminders and conflicts before any network call", async () => {
+    const server = serverWithTasks();
+    const cases: string[][] = [
+      ["add", "Bad", "--reminders", "{not json", "--json"],
+      ["add", "Bad", "--reminders", "{}", "--json"],
+      [
+        "add",
+        "Bad",
+        "--reminders",
+        '[{"kind":"offset","minutes":-10}]',
+        "--remind-in",
+        "30m",
+        "--json",
+      ],
+      [
+        "add",
+        "Bad",
+        "--reminders",
+        "[]",
+        "--no-remind",
+        "--json",
+      ],
+      [
+        "update",
+        "task_today",
+        "--reminders",
+        '[{"kind":"dayOffset","days":0,"time":"25:00"}]',
+        "--json",
+      ],
+    ];
+    for (const args of cases) {
+      const result = await run(args, server);
+      expect(result.code, args.join(" ")).toBe(2);
+      expect(
+        (parseJson(result).error as { code: string }).code,
+        args.join(" "),
+      ).toBe("INVALID_INPUT");
+    }
+    expect(server.gets).toBe(0);
+    expect(server.puts).toBe(0);
+  });
+
+  it("filters tasks by --kind and --tag", async () => {
+    const server = serverWithTasks();
+    const added = await run(
+      ["add", "Tagged todo", "--due", "2026-12-20", "--tag", "Work", "--json"],
+      server,
+    );
+    expect(added.code).toBe(0);
+    const event = await run(
+      [
+        "add",
+        "Tagged event",
+        "--kind",
+        "event",
+        "--due",
+        "2026-12-20",
+        "--tag",
+        "work",
+        "--json",
+      ],
+      server,
+    );
+    expect(event.code).toBe(0);
+    const todoId = (parseJson(added).data as Task).id;
+    const eventId = (parseJson(event).data as Task).id;
+
+    const events = parseJson(
+      await run(["tasks", "--kind", "event", "--tag", " WORK ", "--json"], server),
+    );
+    expect((events.data as Task[]).map((task) => task.id)).toEqual([eventId]);
+
+    const todos = parseJson(
+      await run(["tasks", "--kind", "todo", "--tag", "work", "--json"], server),
+    );
+    expect((todos.data as Task[]).map((task) => task.id)).toEqual([todoId]);
+
+    const badKind = await run(["tasks", "--kind", "meeting", "--json"], server);
+    expect(badKind.code).toBe(2);
+
+    const multipleTags = await run(
+      ["tasks", "--tag", "a", "--tag", "b", "--json"],
+      server,
+    );
+    expect(multipleTags.code).toBe(2);
+  });
+
+  it("renames a step and supports readable summaries for new fields", async () => {
+    const server = serverWithTasks();
+    const added = parseJson(
+      await run(
+        [
+          "add",
+          "Step owner",
+          "--due",
+          "2026-12-20",
+          "--tag",
+          "Work",
+          "--repeat",
+          "daily",
+          "--timeblock-date",
+          "2026-12-20",
+          "--timeblock-start",
+          "09:00",
+          "--timeblock-end",
+          "10:00",
+          "--step",
+          "Old title",
+          "--json",
+        ],
+        server,
+      ),
+    ).data as Task;
+    const stepId = added.steps[0]?.id as string;
+
+    const renamed = await run(
+      ["step", "rename", added.id, stepId, "New", "title", "--json"],
+      server,
+    );
+    expect(renamed.code).toBe(0);
+    expect((parseJson(renamed).data as { title: string }).title).toBe("New title");
+
+    const human = await run(["task", added.id], server);
+    expect(human.code).toBe(0);
+    expect(human.stdout).toContain("tags: Work");
+    expect(human.stdout).toContain("repeat: daily");
+    expect(human.stdout).toContain("timeblock: 2026-12-20 09:00-10:00");
+
+    const list = await run(["tasks", "--tag", "work"], server);
+    expect(list.code).toBe(0);
+    expect(list.stdout).toContain("tags=Work");
+    expect(list.stdout).toContain("repeat=daily");
+    expect(list.stdout).toContain("timeblock=2026-12-20 09:00-10:00");
+  });
+
+  it("documents new flags in help text", () => {
+    expect(HELP_TEXT).toContain("--repeat");
+    expect(HELP_TEXT).toContain("--timeblock-date");
+    expect(HELP_TEXT).toContain("--no-tags");
+    expect(HELP_TEXT).toContain("--reminders");
+    expect(HELP_TEXT).toContain("todo step rename");
+    expect(HELP_TEXT).toContain("--kind todo|event");
+  });
+});

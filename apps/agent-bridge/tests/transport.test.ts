@@ -443,3 +443,81 @@ describe("mutateRemote", () => {
     }
   });
 });
+
+describe("settings preservation with legacy remote documents", () => {
+  it("uploads original settings verbatim when normalizeDb migrates legacy desktopWidget", async () => {
+    const seeded = seedDb();
+    const rawSettings = {
+      theme: "dark",
+      lastSyncAt: LAST_SYNC_AT,
+      desktopWidget: {
+        enabled: true,
+        viewKey: "myday",
+        displayMode: "list",
+      },
+    };
+    const rawDocument = {
+      schemaVersion: 1,
+      deviceId: "dev_legacy",
+      lists: seeded.lists,
+      groups: [],
+      tasks: [],
+      shared: {},
+      settings: rawSettings,
+    };
+    const server = createServer(rawDocument as unknown as DB);
+    const transport = new WebdavTransport({ fetchImpl: server.fetchImpl });
+
+    const outcome = await mutateRemote(
+      config,
+      (remoteDb) =>
+        createTask(
+          remoteDb,
+          { listId: DEFAULT_LIST_ID, title: "Legacy-safe task" },
+          AGENT_ID,
+        ),
+      { transport },
+    );
+
+    expect(outcome.uploaded).toBe(true);
+    const uploaded = JSON.parse(
+      server.puts[server.puts.length - 1]?.body ?? "{}",
+    ) as Record<string, unknown>;
+    expect(uploaded.deviceId).toBe("dev_legacy");
+    expect(uploaded.settings).toEqual(rawSettings);
+    expect(JSON.stringify(uploaded.settings)).toBe(JSON.stringify(rawSettings));
+    expect(uploaded.settings).not.toHaveProperty("desktopWidgets");
+    expect(uploaded.settings).not.toHaveProperty("language");
+  });
+
+  it("leaves remote settings untouched when the mutator makes no change", async () => {
+    const seeded = seedDb();
+    const rawSettings = {
+      lastSyncAt: LAST_SYNC_AT,
+      desktopWidget: { enabled: true, viewKey: "myday", displayMode: "list" },
+    };
+    const rawDocument = {
+      schemaVersion: 1,
+      deviceId: "dev_legacy",
+      lists: seeded.lists,
+      groups: [],
+      tasks: [],
+      shared: {},
+      settings: rawSettings,
+    };
+    const server = createServer(rawDocument as unknown as DB);
+    const transport = new WebdavTransport({ fetchImpl: server.fetchImpl });
+
+    const outcome = await mutateRemote(
+      config,
+      (remoteDb) => ({
+        db: remoteDb,
+        result: null,
+        summary: { action: "noop", taskIds: [] },
+      }),
+      { transport },
+    );
+    expect(outcome.uploaded).toBe(false);
+    expect(server.puts).toHaveLength(0);
+  });
+});

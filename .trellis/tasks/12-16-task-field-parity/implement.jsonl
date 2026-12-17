@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "任务字段属于持久化 DB 模型，需保持归一化与不变量一致"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "桥接 schema 与 core 类型对齐、输入校验边界"}
+{"file": ".trellis/spec/frontend/testing.md", "reason": "回归测试与确定性要求"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨 core / agent-bridge / mobile / desktop 字段契约与数据流"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "复用 core 归一化与校验助手，避免重复实现"}

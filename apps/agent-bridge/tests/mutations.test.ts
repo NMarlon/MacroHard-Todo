@@ -606,3 +606,507 @@ describe("event semantics", () => {
     );
   });
 });
+
+describe("task field parity (tags, recurrence, timeblock, reminders)", () => {
+  it("normalizes tags on create and replaces or clears them on update", () => {
+    const db = seedDb();
+    const created = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "Tagged",
+        tags: ["  Work  ", "", "Urgent", "Work"],
+      },
+      AGENT_ID,
+    );
+    expect(created.result.tags).toEqual(["Work", "Urgent"]);
+    expectPreserved(db, created.db);
+
+    const replaced = updateTask(
+      created.db,
+      created.result.id,
+      { tags: [" Home ", "home"] },
+      AGENT_ID,
+    );
+    expect(replaced.result.tags).toEqual(["Home", "home"]);
+
+    const clearedByNull = updateTask(
+      replaced.db,
+      created.result.id,
+      { tags: null },
+      AGENT_ID,
+    );
+    expect(clearedByNull.result.tags).toBeUndefined();
+
+    const emptyOnCreate = createTask(
+      db,
+      { listId: DEFAULT_LIST_ID, title: "No tags", tags: ["   ", ""] },
+      AGENT_ID,
+    );
+    expect(emptyOnCreate.result.tags).toBeUndefined();
+
+    const clearedByEmpty = updateTask(
+      created.db,
+      created.result.id,
+      { tags: [] },
+      AGENT_ID,
+    );
+    expect(clearedByEmpty.result.tags).toBeUndefined();
+
+    expectCode(
+      () =>
+        createTask(
+          db,
+          {
+            listId: DEFAULT_LIST_ID,
+            title: "Bad tags",
+            tags: "work" as unknown as string[],
+          },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () =>
+        createTask(
+          db,
+          {
+            listId: DEFAULT_LIST_ID,
+            title: "Bad tags",
+            tags: [1 as unknown as string],
+          },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+  });
+
+  it("validates recurrence rules and anchors missing due dates to today", () => {
+    const db = seedDb();
+    const fullRule = {
+      freq: "weekly" as const,
+      interval: 2,
+      byWeekday: [1, 3, 5],
+      endDate: "2026-12-31",
+      basis: "completion" as const,
+      totalOccurrences: 10,
+      anchorDay: 15,
+      anchorMonth: 11,
+      occurrenceIndex: 2,
+    };
+    const created = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "Recurring",
+        dueDate: "2026-12-01",
+        recurrence: fullRule,
+      },
+      AGENT_ID,
+    );
+    expect(created.result.recurrence).toEqual(fullRule);
+    expect(created.result.dueDate).toBe("2026-12-01");
+    expectPreserved(db, created.db);
+
+    const anchored = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "No due",
+        recurrence: { freq: "daily", interval: 1 },
+      },
+      AGENT_ID,
+    );
+    expect(anchored.result.dueDate).toBe(todayISO());
+    expect(anchored.result.recurrence).toEqual({
+      freq: "daily",
+      interval: 1,
+      occurrenceIndex: 1,
+    });
+
+    const updated = updateTask(
+      created.db,
+      created.result.id,
+      { recurrence: { freq: "monthly", interval: 1 } },
+      AGENT_ID,
+    );
+    expect(updated.result.recurrence).toEqual({
+      freq: "monthly",
+      interval: 1,
+      occurrenceIndex: 1,
+    });
+    expect(updated.result.dueDate).toBe("2026-12-01");
+
+    const anchoredOnUpdate = updateTask(
+      updateTask(anchored.db, anchored.result.id, { dueDate: null }, AGENT_ID).db,
+      anchored.result.id,
+      { recurrence: { freq: "cn_workday", interval: 1 } },
+      AGENT_ID,
+    );
+    expect(anchoredOnUpdate.result.dueDate).toBe(todayISO());
+    expect(anchoredOnUpdate.result.recurrence?.freq).toBe("cn_workday");
+
+    const cleared = updateTask(
+      created.db,
+      created.result.id,
+      { recurrence: null },
+      AGENT_ID,
+    );
+    expect(cleared.result.recurrence).toBeUndefined();
+
+    const invalidRules: unknown[] = [
+      { freq: "hourly", interval: 1 },
+      { freq: "daily", interval: 0 },
+      { freq: "daily", interval: 1.5 },
+      { freq: "daily" },
+      { freq: "weekly", interval: 1, byWeekday: [7] },
+      { freq: "weekly", interval: 1, byWeekday: ["1"] },
+      { freq: "daily", interval: 1, endDate: "2026-02-30" },
+      { freq: "daily", interval: 1, basis: "later" },
+      { freq: "daily", interval: 1, totalOccurrences: 0 },
+      { freq: "daily", interval: 1, anchorDay: 32 },
+      { freq: "daily", interval: 1, anchorMonth: 12 },
+      { freq: "daily", interval: 1, occurrenceIndex: 0 },
+      { freq: "daily", interval: 1, extra: true },
+      "daily",
+      null,
+    ];
+    for (const rule of invalidRules) {
+      expectCode(
+        () =>
+          createTask(
+            db,
+            {
+              listId: DEFAULT_LIST_ID,
+              title: "Bad rule",
+              dueDate: "2026-12-01",
+              recurrence: rule as CreateTaskInput["recurrence"],
+            },
+            AGENT_ID,
+          ),
+        "INVALID_INPUT",
+      );
+    }
+
+    expectCode(
+      () =>
+        updateTask(
+          created.db,
+          created.result.id,
+          { kind: "event" } as unknown as TaskPatch,
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+  });
+
+  it("rejects recurrence and timeblock on events but keeps kind immutable", () => {
+    const db = seedDb();
+    const event = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "Meeting",
+        kind: "event",
+        startDate: "2026-12-10",
+        startTime: "09:00",
+        dueTime: "10:00",
+      },
+      AGENT_ID,
+    );
+    expect(event.result.kind).toBe("event");
+
+    expectCode(
+      () =>
+        createTask(
+          db,
+          {
+            listId: DEFAULT_LIST_ID,
+            title: "Bad event",
+            kind: "event",
+            startDate: "2026-12-10",
+            recurrence: { freq: "daily", interval: 1 },
+          },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () =>
+        createTask(
+          db,
+          {
+            listId: DEFAULT_LIST_ID,
+            title: "Bad event",
+            kind: "event",
+            startDate: "2026-12-10",
+            timeblock: {
+              date: "2026-12-10",
+              startTime: "09:00",
+              endTime: "10:00",
+            },
+          },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () =>
+        updateTask(
+          event.db,
+          event.result.id,
+          { recurrence: { freq: "daily", interval: 1 } },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () =>
+        updateTask(
+          event.db,
+          event.result.id,
+          { recurrence: null },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () =>
+        updateTask(
+          event.db,
+          event.result.id,
+          {
+            timeblock: {
+              date: "2026-12-10",
+              startTime: "09:00",
+              endTime: "10:00",
+            },
+          },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () => updateTask(event.db, event.result.id, { timeblock: null }, AGENT_ID),
+      "INVALID_INPUT",
+    );
+  });
+
+  it("validates, replaces and clears todo timeblocks", () => {
+    const db = seedDb();
+    const timeblock = {
+      date: "2026-12-18",
+      startTime: "09:00",
+      endTime: "11:00",
+    };
+    const created = createTask(
+      db,
+      { listId: DEFAULT_LIST_ID, title: "Deep work", timeblock },
+      AGENT_ID,
+    );
+    expect(created.result.timeblock).toEqual(timeblock);
+    expectPreserved(db, created.db);
+
+    const replaced = updateTask(
+      created.db,
+      created.result.id,
+      {
+        timeblock: {
+          date: "2026-12-19",
+          startTime: "14:00",
+          endTime: "15:30",
+        },
+      },
+      AGENT_ID,
+    );
+    expect(replaced.result.timeblock).toEqual({
+      date: "2026-12-19",
+      startTime: "14:00",
+      endTime: "15:30",
+    });
+
+    const cleared = updateTask(
+      replaced.db,
+      created.result.id,
+      { timeblock: null },
+      AGENT_ID,
+    );
+    expect(cleared.result.timeblock).toBeUndefined();
+
+    const invalidTimeblocks: unknown[] = [
+      { date: "2026-02-30", startTime: "09:00", endTime: "10:00" },
+      { date: "2026-12-18", startTime: "9:00", endTime: "10:00" },
+      { date: "2026-12-18", startTime: "10:00", endTime: "10:00" },
+      { date: "2026-12-18", startTime: "11:00", endTime: "10:00" },
+      { date: "2026-12-18", startTime: "09:00" },
+    ];
+    for (const bad of invalidTimeblocks) {
+      expectCode(
+        () =>
+          createTask(
+            db,
+            {
+              listId: DEFAULT_LIST_ID,
+              title: "Bad block",
+              timeblock: bad as CreateTaskInput["timeblock"],
+            },
+            AGENT_ID,
+          ),
+        "INVALID_INPUT",
+      );
+      expectCode(
+        () =>
+          updateTask(
+            created.db,
+            created.result.id,
+            { timeblock: bad as TaskPatch["timeblock"] },
+            AGENT_ID,
+          ),
+        "INVALID_INPUT",
+      );
+    }
+  });
+
+  it("supports multi-reminder arrays and clears reminderAt with the rules", () => {
+    const db = seedDb();
+    const reminders = [
+      { kind: "dayOffset" as const, days: -1, time: "09:00" },
+      { kind: "dayOffset" as const, days: 0, time: "09:00" },
+    ];
+    const created = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "Trip",
+        dueDate: "2026-12-20",
+        isAllDay: true,
+        reminders,
+      },
+      AGENT_ID,
+    );
+    expect(created.result.reminders).toEqual(reminders);
+    expect(typeof created.result.reminderAt).toBe("number");
+
+    const clearedNull = updateTask(
+      created.db,
+      created.result.id,
+      { reminders: null },
+      AGENT_ID,
+    );
+    expect(clearedNull.result.reminders).toBeUndefined();
+    expect(clearedNull.result.reminderAt).toBeUndefined();
+
+    const clearedEmpty = updateTask(
+      created.db,
+      created.result.id,
+      { reminders: [] },
+      AGENT_ID,
+    );
+    expect(clearedEmpty.result.reminders).toBeUndefined();
+    expect(clearedEmpty.result.reminderAt).toBeUndefined();
+
+    expectCode(
+      () =>
+        createTask(
+          db,
+          {
+            listId: DEFAULT_LIST_ID,
+            title: "Bad reminders",
+            reminders: [{ kind: "offset", minutes: "15" }] as unknown as NonNullable<
+              CreateTaskInput["reminders"]
+            >,
+          },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () =>
+        updateTask(
+          created.db,
+          created.result.id,
+          {
+            reminders: [{ kind: "nope" }] as unknown as NonNullable<
+              TaskPatch["reminders"]
+            >,
+          },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+  });
+
+  it("filters tasks by kind and case-insensitive tag", () => {
+    const db = seedDb();
+    const today = todayISO();
+    const todo = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "Todo",
+        dueDate: today,
+        tags: ["Work", "Urgent"],
+      },
+      AGENT_ID,
+    );
+    const event = createTask(
+      todo.db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "Event",
+        kind: "event",
+        startDate: today,
+        tags: ["work"],
+      },
+      AGENT_ID,
+    );
+
+    expect(
+      listTasks(event.db, { kind: "todo" }).result.map((task) => task.id),
+    ).toEqual([todo.result.id]);
+    expect(
+      listTasks(event.db, { kind: "event" }).result.map((task) => task.id),
+    ).toEqual([event.result.id]);
+    expect(
+      listTasks(event.db, { tag: "  WORK " }).result.map((task) => task.id),
+    ).toEqual([event.result.id, todo.result.id]);
+    expect(
+      listTasks(event.db, { kind: "todo", tag: "urgent" }).result.map((task) => task.id),
+    ).toEqual([todo.result.id]);
+    expect(listTasks(event.db, { tag: "missing" }).result).toEqual([]);
+    expectCode(
+      () => listTasks(event.db, { kind: "other" as unknown as "todo" }),
+      "INVALID_INPUT",
+    );
+  });
+
+  it("clears notes with null or an empty string", () => {
+    const db = seedDb();
+    const created = createTask(
+      db,
+      { listId: DEFAULT_LIST_ID, title: "Notes", notes: "keep it" },
+      AGENT_ID,
+    );
+    const clearedEmpty = updateTask(
+      created.db,
+      created.result.id,
+      { notes: "" },
+      AGENT_ID,
+    );
+    expect(clearedEmpty.result.notes).toBeUndefined();
+
+    const withNotes = updateTask(
+      clearedEmpty.db,
+      created.result.id,
+      { notes: "again" },
+      AGENT_ID,
+    );
+    const clearedNull = updateTask(
+      withNotes.db,
+      created.result.id,
+      { notes: null },
+      AGENT_ID,
+    );
+    expect(clearedNull.result.notes).toBeUndefined();
+  });
+});

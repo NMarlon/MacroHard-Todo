@@ -21,7 +21,7 @@ flowchart TB
     end
 
     subgraph Bridge["macrohard-todo-mcp（Node 20+）"]
-        MCP["MCP 服务器<br/>（15 个 todo_* 工具）"]
+        MCP["MCP 服务器<br/>（16 个 todo_* 工具）"]
         CLI["todo 命令行<br/>（JSON / 人类可读输出）"]
         Core["共享 LWW 合并 +<br/>If-Match 冲突重试"]
         MCP --> Core
@@ -181,7 +181,7 @@ sequenceDiagram
 
 ---
 
-## 6. MCP 工具清单（共 15 个）
+## 6. MCP 工具清单（共 16 个）
 
 | 工具名 | 参数 | 说明 |
 | --- | --- | --- |
@@ -189,17 +189,54 @@ sequenceDiagram
 | `todo_list_groups` | 无 | 获取全部有效分组及 ID |
 | `todo_create_list` | `name`、`groupId?` | 新建列表（先通过 elicitation 向用户确认） |
 | `todo_create_group` | `name` | 新建分组（先通过 elicitation 向用户确认） |
-| `todo_list_tasks` | `filter?: "all" \| "myDay" \| "today" \| "overdue" \| "completed"`、`listId?`、`search?` | 查询任务（默认 `all` 为全部未完成任务） |
+| `todo_list_tasks` | `filter?: "all" \| "myDay" \| "today" \| "overdue" \| "completed"`、`listId?`、`kind?: "todo" \| "event"`、`tag?`、`search?` | 查询任务（默认 `all` 为全部未完成任务）；`tag` 按去空白、不区分大小写精确匹配 |
 | `todo_get_task` | `id` | 获取单个任务详情（含子步骤） |
-| `todo_create_task` | `title`、`listId?`、`notes?`、`dueDate?`、`dueTime?`、`importance?: "normal" \| "high"`、`myDay?: boolean \| "YYYY-MM-DD"`、`steps?: string[]`、`reminderAt?: string \| number`、`reminderInMinutes?: number`、`timeZone?: string` | 创建新任务 |
-| `todo_update_task` | `id` 及 `title?`、`notes?`、`dueDate?`、`dueTime?`、`importance?`、`myDay?`、`reminderAt?`、`reminderInMinutes?`、`clearReminder?`、`timeZone?` | 更新任务字段（传 `null` 清空对应可空字段） |
+| `todo_create_task` | `title`、`listId?`、`kind?: "todo" \| "event"`、`notes?`、`startDate?`、`startTime?`、`dueDate?`、`dueTime?`、`isAllDay?`、`reminders?`、`tags?`、`recurrence?`、`timeblock?`、`importance?: "normal" \| "high"`、`myDay?: boolean \| "YYYY-MM-DD"`、`steps?: string[]`、`reminderAt?: string \| number`、`reminderInMinutes?`、`timeZone?` | 创建待办或日程（日程不能设置 `recurrence` / `timeblock`） |
+| `todo_update_task` | `id` 及 `title?`、`notes?`、`startDate?`、`startTime?`、`dueDate?`、`dueTime?`、`isAllDay?`、`reminders?`、`tags?`、`recurrence?`、`timeblock?`、`importance?`、`myDay?`、`reminderAt?`、`reminderInMinutes?`、`clearReminder?`、`timeZone?` | 更新任务字段（传 `null` 清空可空字段；`tags` / `reminders` 为整体替换） |
 | `todo_complete_task` | `id`、`completed?: boolean` | 标记完成/未完成（重复任务自动生成下一周期） |
 | `todo_set_my_day` | `id`、`date: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null` | 添加到或移出「我的一天」 |
 | `todo_add_step` | `taskId`、`title` | 添加子步骤 |
+| `todo_update_step` | `taskId`、`stepId`、`title?`、`completed?` | 重命名子步骤和/或修改完成状态 |
 | `todo_toggle_step` | `taskId`、`stepId` | 切换子步骤勾选状态 |
 | `todo_delete_step` | `taskId`、`stepId` | 删除子步骤 |
 | `todo_move_task` | `id`、`listId` | 移动任务到目标列表 |
 | `todo_delete_task` | `id`、`confirm: true` | 软删除任务（必须传 `confirm: true`） |
+
+### 任务字段与模型语义
+
+AI 桥接与桌面端/移动端共用同一套 `Task` 模型不变量：
+
+| 字段 | 说明 |
+| --- | --- |
+| `kind` | `"todo"` 或 `"event"`，仅创建时确定，创建后不可变。日程必须有 `startDate`，不参与完成、不带重复与时间块；待办不能有 `startDate` / `startTime`。 |
+| `tags` | 字符串数组，自动去首尾空白并忽略空项/重复项；为空时省略字段。更新传 `null` 或 `[]` 清空。 |
+| `timeblock` | `{ date: "YYYY-MM-DD", startTime: "HH:mm", endTime: "HH:mm" }`，`endTime` 必须晚于 `startTime`，仅待办可用；`null` 清空。 |
+| `recurrence` | 仅待办可用；`null` 清空。缺少日期锚点且待办无 `dueDate` 时按 PC 行为补当天为 `dueDate`；未提供 `occurrenceIndex` 时默认 `1`。 |
+| `reminders` | `TaskReminder[]`（`offset` / `dayOffset` / `absolute`）；更新传 `null` 或 `[]` 清空；`reminderAt` 同步为最早待触发提醒。 |
+| `startDate`/`startTime`/`dueDate`/`dueTime`/`isAllDay` | 与 App 相同的归一化规则：全天清空时间；仅给开始时间的日程默认 1 小时跨度；无截止日期的重复待办锚定当天。 |
+| `attachments` | AI 桥接只读：任务数据会返回已有附件信息，但不支持上传二进制附件文件。 |
+
+#### 重复规则结构
+
+```json
+{
+  "freq": "weekly",
+  "interval": 2,
+  "byWeekday": [1, 3, 5],
+  "endDate": "2027-01-31",
+  "basis": "completion",
+  "totalOccurrences": 10,
+  "anchorDay": 15,
+  "anchorMonth": 11,
+  "occurrenceIndex": 1
+}
+```
+
+- `freq`：`daily | weekly | monthly | yearly | cn_workday`
+- `interval`：整数 `>= 1`；`byWeekday`：`0`（周日）– `6`（周六）
+- `endDate`：真实 `YYYY-MM-DD` 日期；`basis`：`schedule | completion`
+- `totalOccurrences` / `occurrenceIndex`：整数 `>= 1`；`anchorDay`：`1–31`；`anchorMonth`：`0–11`
+- 非法规则、非法时间块，或在日程上设置重复/时间块都会返回 `INVALID_INPUT`。
 
 ### 提醒时间输入格式
 
@@ -212,6 +249,7 @@ sequenceDiagram
 
 - 过去的时间会被拒绝（`INVALID_INPUT`）。
 - 距离现在**不足 20 分钟**，或 App 内关闭了提醒开关（`reminderEnabled: false`）时，写入仍会成功并在 JSON 信封里附带 `warnings` 数组提示。
+- 多提醒使用 `reminders` 数组，形状与 App 一致（`offset` / `dayOffset` / `absolute`）；相对提醒需要日期锚点。
 
 ---
 
@@ -239,13 +277,19 @@ export TODO_AGENT_ID='agent:cli'
 todo lists --json
 todo groups --json
 todo tasks --myday --json            # all | --myday | --today | --overdue | --completed
+todo tasks --kind event --tag work --json
 todo tasks --search "周报" --json
 todo task <taskId> --json
 
 # 创建与更新
 todo add "交周报" --due tomorrow --time 15:00 --importance high --myday --step "整理数据"
+todo add "每周复盘" --due 2026-12-20 --repeat weekly --repeat-weekday 5 --tag work
+todo add "深度工作" --due 2026-12-18 --timeblock-date 2026-12-18 --timeblock-start 09:00 --timeblock-end 11:00
 todo add "给妈妈打电话" --remind-in 30m
+todo add "交账单" --reminders '[{"kind":"dayOffset","days":-1,"time":"09:00"}]'
 todo add "赶飞机" --remind "2026-12-10 09:00" --timezone Asia/Shanghai
+todo update <taskId> --tag urgent --repeat monthly --repeat-interval 2
+todo update <taskId> --no-tags --no-repeat --no-timeblock
 todo update <taskId> --due 2026-12-12 --notes "补充会议纪要"
 todo update <taskId> --no-remind
 todo complete <taskId>
@@ -253,6 +297,7 @@ todo myday <taskId> --remove
 
 # 步骤、移动、删除与新建清单
 todo step add <taskId> "确认时间"
+todo step rename <taskId> <stepId> "确认时间和地点"
 todo step toggle <taskId> <stepId>
 todo move <taskId> --list list_work
 todo delete <taskId> --yes           # 经用户确认后加 --yes
@@ -260,12 +305,17 @@ todo list add "工作" --confirm       # 经用户确认后加 --confirm
 todo group add "生活" --confirm
 ```
 
+- `--repeat` 支持 `daily | weekly | monthly | yearly | cn_workday`；细节参数（`--repeat-interval`、`--repeat-weekday`、`--repeat-end`、`--repeat-basis`）必须搭配 `--repeat`；`--no-repeat` 清除。无截止日期的重复待办会锚定当天。
+- `--timeblock-date/--timeblock-start/--timeblock-end` 必须同时提供，仅待办可用；`--no-timeblock` 清除。
+- `--tag` 可重复传入，写入时整体替换标签集合；`--no-tags` 清空。
+- `--reminders <json>` 接收 `TaskReminder[]` JSON 数组，与 `--remind`、`--remind-in`、`--no-remind` 互斥。
+
 ---
 
 ## 8. 限制、安全与错误码排查
 
 - **安全建议**：务必使用**限定范围的 WebDAV 应用密码**；凭据放在环境变量或密钥管理器中，不要提交到仓库；桥接仅支持明文 JSON 同步（不支持旧版端到端加密文档）。
-- **当前不支持的操作**：附件上传、列表/分组重命名与删除、列表跨分组移动、主题样式修改、软件设置修改。
+- **当前不支持的操作**：上传附件文件（已有附件只读返回）、列表/分组重命名与删除、列表跨分组移动、主题样式修改、创建后修改任务 `kind`、在日程上设置重复/时间块、软件设置修改。
 - **同步延迟**：桌面端约 5 分钟自动同步；移动端前台超过 60 秒或后台约 15 分钟同步。
 
 ### 错误码与 CLI 退出码对照表
@@ -280,7 +330,7 @@ todo group add "生活" --confirm
 | `ENCRYPTED_OR_INVALID_REMOTE` | `4` | 远端是旧版加密文档或损坏的 JSON | 关闭旧加密开关并在 App 重新同步一次明文 JSON |
 | `CONFLICT` | `3` | 并发写入触发两次 HTTP 412 冲突 | 重新读取后拆小批次重试 |
 | `NOT_FOUND` | `2` | 任务/列表/分组/步骤 ID 不存在或已删除 | 用 `todo_list_tasks` / `todo_list_lists` 重新获取最新 ID |
-| `INVALID_INPUT` | `2` | 参数缺失、删除未带确认、提醒时间为过去或墙钟提醒缺时区 | 按错误提示补全或修正格式 |
+| `INVALID_INPUT` | `2` | 参数缺失/非法、删除未带确认、提醒时间为过去、重复/时间块非法、日程设置重复/时间块或墙钟提醒缺时区 | 按错误提示补全或修正格式 |
 | `USER_DECLINED` | `2` | 用户取消确认，或 CLI 未加 `--confirm` | 先征得用户同意后再带确认标志执行 |
 | `CONFIRMATION_UNSUPPORTED` | `2` | MCP 客户端不支持 elicitation 确认弹窗 | 换用支持的客户端（如 Claude Code）或在 App 内直接新建列表/分组 |
 | `UNAUTHORIZED` | HTTP `401` | HTTP MCP 缺少或填错 Bearer Token | 核对 `TODO_MCP_TOKEN` 与请求头 `Authorization: Bearer <token>` |

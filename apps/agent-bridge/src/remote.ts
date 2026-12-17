@@ -11,6 +11,13 @@ export interface RemoteDocument {
   db: DB;
   /** ETag captured from the GET, when the server exposes one. */
   etag: string | null;
+  /**
+   * Verbatim `settings` from the remote JSON captured before `normalizeDb`
+   * fills defaults or migrates legacy fields (e.g. `desktopWidget` →
+   * `desktopWidgets`). Uploads restore this snapshot so the bridge never
+   * rewrites the user's settings.
+   */
+  rawSettings?: unknown;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -76,5 +83,12 @@ export async function fetchRemote(
     );
   }
 
-  return { db: normalizeDb(parsed as Partial<DB>), etag: download.etag ?? null };
+  const rawSettings = isRecord(parsed.settings)
+    ? (JSON.parse(JSON.stringify(parsed.settings)) as unknown)
+    : undefined;
+  return {
+    db: normalizeDb(parsed as Partial<DB>),
+    etag: download.etag ?? null,
+    rawSettings,
+  };
 }

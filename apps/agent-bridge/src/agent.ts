@@ -116,7 +116,7 @@ export async function mutateRemote<T>(
   options: MutateOptions = {},
 ): Promise<MutateRemoteOutcome<T>> {
   const transport = options.transport ?? createWebdavTransport();
-  const { db } = await fetchRemote(config, transport);
+  const { db, rawSettings } = await fetchRemote(config, transport);
   const url = resolveDataUrl(config.webdavUrl);
 
   let outcome: MutationOutcome<T>;
@@ -156,8 +156,16 @@ export async function mutateRemote<T>(
     };
   }
 
+  // `normalizeDb` may add defaults or migrate legacy settings (e.g.
+  // `desktopWidget` → `desktopWidgets`). Upload the original remote settings
+  // verbatim so AI writes never rewrite user settings.
+  const uploadDb: DB =
+    rawSettings !== undefined
+      ? { ...outcome.db, settings: rawSettings as DB["settings"] }
+      : outcome.db;
+
   try {
-    const sync = await doSyncWith(outcome.db, toSyncConfig(config), transport);
+    const sync = await doSyncWith(uploadDb, toSyncConfig(config), transport);
     return {
       result,
       summary,

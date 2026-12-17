@@ -87,7 +87,7 @@ npm install -g macrohard-todo-mcp
 
 Then paste the environment variables copied from the **CLI / Environment Variables** tab, fill in your App Password, and run `todo tasks --myday`.
 
-> Need HTTP MCP mode, custom timezones, all 15 MCP tool parameters, or error-code troubleshooting? See the [**MCP Setup & Full Reference**](mcp-setup.md).
+> Need HTTP MCP mode, custom timezones, all 16 MCP tool parameters, or error-code troubleshooting? See the [**MCP Setup & Full Reference**](mcp-setup.md).
 
 ---
 

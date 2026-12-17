@@ -13,16 +13,21 @@ import {
   normalizeTaskSchedule,
   resolveTaskKind,
   sanitizeTaskReminders,
+  sanitizeTaskTimeblock,
   taskById,
   todayISO,
   uid,
   type DB,
+  type RecurrenceBasis,
+  type RecurrenceFreq,
+  type RecurrenceRule,
   type Step,
   type Task,
   type TaskGroup,
   type TaskKind,
   type TaskList,
   type TaskReminder,
+  type TaskTimeblock,
 } from "@macrohard-todo/core";
 import { BridgeError } from "./errors";
 
@@ -55,6 +60,10 @@ export interface TaskFilters {
   listId?: string;
   /** Case-insensitive full-text search over title, notes, tags and steps. */
   search?: string;
+  /** Restrict to todos or events. */
+  kind?: TaskKind;
+  /** Case-insensitive exact tag match (trimmed). */
+  tag?: string;
 }
 
 export interface CreateTaskInput {
@@ -77,6 +86,12 @@ export interface CreateTaskInput {
    */
   myDay?: string | boolean | null;
   steps?: Array<string | { title: string; completed?: boolean }>;
+  /** Trimmed, de-duplicated tag labels. Empty entries are dropped. */
+  tags?: string[];
+  /** Recurrence rule (todos only). Anchored to today's due date when missing. */
+  recurrence?: RecurrenceRule;
+  /** Planned focus block (todos only). */
+  timeblock?: TaskTimeblock;
 }
 
 export interface TaskPatch {
@@ -91,6 +106,9 @@ export interface TaskPatch {
   reminderAt?: number | null;
   importance?: "normal" | "high";
   myDay?: string | null;
+  tags?: string[] | null;
+  recurrence?: RecurrenceRule | null;
+  timeblock?: TaskTimeblock | null;
 }
 
 export interface StepPatch {
@@ -126,7 +144,30 @@ const MUTABLE_TASK_FIELDS = [
   "reminderAt",
   "importance",
   "myDay",
+  "tags",
+  "recurrence",
+  "timeblock",
 ] as const;
+
+const RECURRENCE_FREQS: readonly RecurrenceFreq[] = [
+  "daily",
+  "weekly",
+  "monthly",
+  "yearly",
+  "cn_workday",
+];
+const RECURRENCE_BASES: readonly RecurrenceBasis[] = ["schedule", "completion"];
+const RECURRENCE_KEYS = new Set([
+  "freq",
+  "interval",
+  "byWeekday",
+  "anchorDay",
+  "anchorMonth",
+  "endDate",
+  "totalOccurrences",
+  "occurrenceIndex",
+  "basis",
+]);
 
 function isMutableTaskField(key: string): boolean {
   return (MUTABLE_TASK_FIELDS as readonly string[]).includes(key);
@@ -190,6 +231,164 @@ function requireKind(value: unknown): TaskKind {
     throw invalidInput('kind must be either "todo" or "event".');
   }
   return value;
+}
+
+function normalizeTags(raw: unknown): string[] | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    throw invalidInput("tags must be an array of strings.");
+  }
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string") {
+      throw invalidInput("tags must contain only strings.");
+    }
+    const trimmed = entry.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    tags.push(trimmed);
+  }
+  return tags.length > 0 ? tags : undefined;
+}
+
+function requireIntegerInRange(
+  value: unknown,
+  field: string,
+  min: number,
+  max: number,
+): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+    throw invalidInput(
+      max === Number.MAX_SAFE_INTEGER
+        ? `${field} must be an integer >= ${min}.`
+        : `${field} must be an integer between ${min} and ${max}.`,
+    );
+  }
+  return value;
+}
+
+/**
+ * Validate a full `RecurrenceRule` shape. Mirrors the app's rule fields and
+ * defaults `occurrenceIndex` to 1 like the PC/mobile editors do.
+ */
+export function validateRecurrenceRule(raw: unknown): RecurrenceRule {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    throw invalidInput("recurrence must be an object.");
+  }
+  const obj = raw as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (!RECURRENCE_KEYS.has(key)) {
+      throw invalidInput(`recurrence field "${key}" is not supported.`);
+    }
+  }
+  if (typeof obj.freq !== "string" || !(RECURRENCE_FREQS as readonly string[]).includes(obj.freq)) {
+    throw invalidInput(
+      "recurrence.freq must be one of daily, weekly, monthly, yearly or cn_workday.",
+    );
+  }
+  const rule: RecurrenceRule = {
+    freq: obj.freq as RecurrenceFreq,
+    interval: requireIntegerInRange(
+      obj.interval,
+      "recurrence.interval",
+      1,
+      Number.MAX_SAFE_INTEGER,
+    ),
+    occurrenceIndex:
+      obj.occurrenceIndex === undefined
+        ? 1
+        : requireIntegerInRange(
+            obj.occurrenceIndex,
+            "recurrence.occurrenceIndex",
+            1,
+            Number.MAX_SAFE_INTEGER,
+          ),
+  };
+  if (obj.byWeekday !== undefined) {
+    if (!Array.isArray(obj.byWeekday)) {
+      throw invalidInput("recurrence.byWeekday must be an array of integers 0-6.");
+    }
+    const weekdays: number[] = [];
+    for (const day of obj.byWeekday) {
+      const value = requireIntegerInRange(day, "recurrence.byWeekday", 0, 6);
+      if (!weekdays.includes(value)) weekdays.push(value);
+    }
+    if (weekdays.length > 0) rule.byWeekday = weekdays;
+  }
+  if (obj.endDate !== undefined) {
+    if (typeof obj.endDate !== "string") {
+      throw invalidInput("recurrence.endDate must be a YYYY-MM-DD date string.");
+    }
+    rule.endDate = requireDate(obj.endDate, "recurrence.endDate");
+  }
+  if (obj.basis !== undefined) {
+    if (
+      typeof obj.basis !== "string" ||
+      !(RECURRENCE_BASES as readonly string[]).includes(obj.basis)
+    ) {
+      throw invalidInput('recurrence.basis must be either "schedule" or "completion".');
+    }
+    rule.basis = obj.basis as RecurrenceBasis;
+  }
+  if (obj.totalOccurrences !== undefined) {
+    rule.totalOccurrences = requireIntegerInRange(
+      obj.totalOccurrences,
+      "recurrence.totalOccurrences",
+      1,
+      Number.MAX_SAFE_INTEGER,
+    );
+  }
+  if (obj.anchorDay !== undefined) {
+    rule.anchorDay = requireIntegerInRange(obj.anchorDay, "recurrence.anchorDay", 1, 31);
+  }
+  if (obj.anchorMonth !== undefined) {
+    rule.anchorMonth = requireIntegerInRange(obj.anchorMonth, "recurrence.anchorMonth", 0, 11);
+  }
+  return rule;
+}
+
+/** Validate a `TaskReminder[]` payload and return its sanitized form. */
+export function validateTaskReminders(raw: unknown): TaskReminder[] {
+  if (!Array.isArray(raw)) {
+    throw invalidInput("reminders must be an array of reminder objects.");
+  }
+  for (const entry of raw) {
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+      throw invalidInput("Each reminder must be an object with a kind.");
+    }
+    const obj = entry as Record<string, unknown>;
+    if (obj.kind === "offset") {
+      if (typeof obj.minutes !== "number" || !Number.isFinite(obj.minutes)) {
+        throw invalidInput("offset reminders require a finite minutes number.");
+      }
+    } else if (obj.kind === "dayOffset") {
+      if (typeof obj.days !== "number" || !Number.isFinite(obj.days)) {
+        throw invalidInput("dayOffset reminders require a finite days number.");
+      }
+      if (typeof obj.time !== "string") {
+        throw invalidInput("dayOffset reminders require a HH:mm time string.");
+      }
+      requireTime(obj.time, "reminder.time");
+    } else if (obj.kind === "absolute") {
+      if (typeof obj.at !== "number" || !Number.isFinite(obj.at) || obj.at <= 0) {
+        throw invalidInput("absolute reminders require a positive epoch millisecond value.");
+      }
+    } else {
+      throw invalidInput('Reminder kind must be "offset", "dayOffset" or "absolute".');
+    }
+  }
+  return sanitizeTaskReminders(raw) ?? [];
+}
+
+function requireTimeblock(raw: unknown): TaskTimeblock {
+  const timeblock = sanitizeTaskTimeblock(raw);
+  if (!timeblock) {
+    throw invalidInput(
+      "timeblock must have a valid YYYY-MM-DD date, HH:mm startTime and HH:mm endTime with endTime after startTime.",
+    );
+  }
+  return timeblock;
 }
 
 function requireTask(db: DB, id: string): Task {
@@ -306,15 +505,38 @@ function buildSteps(
 
 function applyTaskPatch(task: Task, patch: TaskPatch): Task {
   const next: Task = { ...task };
+  // 类型创建后不可变：更新时按任务现有 kind 维护 todo ⇔ 无 startDate 的不变量
+  const kind: TaskKind = task.kind === "event" ? "event" : "todo";
+
   if (patch.title !== undefined) next.title = requireTitle(patch.title);
-  if (patch.notes !== undefined) next.notes = patch.notes === null ? undefined : patch.notes;
+  if (patch.notes !== undefined) {
+    next.notes = patch.notes === null || patch.notes === "" ? undefined : patch.notes;
+  }
+  if (patch.tags !== undefined) {
+    next.tags = patch.tags === null ? undefined : normalizeTags(patch.tags);
+  }
+  if (patch.recurrence !== undefined) {
+    if (kind === "event") {
+      throw invalidInput("Events cannot have a recurrence rule.");
+    }
+    next.recurrence =
+      patch.recurrence === null ? undefined : validateRecurrenceRule(patch.recurrence);
+  }
+  if (patch.timeblock !== undefined) {
+    if (kind === "event") {
+      throw invalidInput("Events cannot have a timeblock; timeblocks are only for todos.");
+    }
+    next.timeblock = patch.timeblock === null ? undefined : requireTimeblock(patch.timeblock);
+  }
+
   const touchesSchedule =
     patch.startDate !== undefined ||
     patch.startTime !== undefined ||
     patch.dueDate !== undefined ||
     patch.dueTime !== undefined ||
     patch.isAllDay !== undefined ||
-    patch.reminders !== undefined;
+    patch.reminders !== undefined ||
+    patch.recurrence !== undefined;
 
   if (patch.startDate !== undefined) {
     next.startDate =
@@ -338,15 +560,17 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
   }
   if (patch.reminders !== undefined) {
     next.reminders =
-      patch.reminders === null ? undefined : sanitizeTaskReminders(patch.reminders);
+      patch.reminders === null ? undefined : validateTaskReminders(patch.reminders);
   }
   if (patch.reminderAt !== undefined) {
     next.reminderAt =
       patch.reminderAt === null ? undefined : requireTimestamp(patch.reminderAt, "reminderAt");
   }
+  // 没有截止日期时设置重复：与 PC 一致，默认用今天作为锚点
+  if (patch.recurrence !== undefined && patch.recurrence !== null && !next.dueDate) {
+    next.dueDate = todayISO();
+  }
   if (touchesSchedule) {
-    // 类型创建后不可变：更新时按任务现有 kind 维护 todo ⇔ 无 startDate 的不变量
-    const kind: TaskKind = task.kind === "event" ? "event" : "todo";
     if (
       kind === "todo" &&
       (typeof patch.startDate === "string" || typeof patch.startTime === "string")
@@ -372,8 +596,10 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
             : patch.startTime !== undefined || patch.dueTime !== undefined
               ? !(next.startTime || next.dueTime)
               : next.isAllDay,
-        reminders: patch.reminders === null ? [] : next.reminders,
+        reminders:
+          patch.reminders !== undefined ? (next.reminders ?? []) : next.reminders,
         reminderAt: next.reminderAt,
+        recurrence: next.recurrence,
       },
       {
         startDate: task.startDate,
@@ -390,6 +616,7 @@ function applyTaskPatch(task: Task, patch: TaskPatch): Task {
     next.dueTime = normalized.dueTime;
     next.isAllDay = normalized.isAllDay;
     next.reminders = normalized.reminders;
+    next.recurrence = normalized.recurrence;
     if (patch.reminders !== undefined || (next.reminders && next.reminders.length > 0)) {
       next.reminderAt = normalized.reminderAt;
     }
@@ -466,6 +693,22 @@ export function listTasks(db: DB, filters: TaskFilters = {}): OperationResult<Ta
       break;
   }
 
+  if (filters.kind !== undefined) {
+    if (filters.kind !== "todo" && filters.kind !== "event") {
+      throw invalidInput('kind must be either "todo" or "event".');
+    }
+    const wantEvent = filters.kind === "event";
+    result = result.filter((task) => isEventTask(task) === wantEvent);
+  }
+
+  const tag = filters.tag?.trim();
+  if (tag) {
+    const needle = tag.toLocaleLowerCase();
+    result = result.filter((task) =>
+      (task.tags ?? []).some((entry) => entry.trim().toLocaleLowerCase() === needle),
+    );
+  }
+
   const search = filters.search?.trim();
   if (search) {
     result = result.filter((task) => matchesQuery(task, search));
@@ -476,7 +719,7 @@ export function listTasks(db: DB, filters: TaskFilters = {}): OperationResult<Ta
     summary: {
       action: "task.list",
       taskIds: result.map((task) => task.id),
-      details: { filter: mode, count: result.length },
+      details: { filter: mode, count: result.length, kind: filters.kind, tag: tag || undefined },
     },
   };
 }
@@ -603,7 +846,7 @@ export function createTask(
     throw invalidInput("isAllDay must be a boolean.");
   }
   const reminders =
-    input.reminders !== undefined ? sanitizeTaskReminders(input.reminders) : undefined;
+    input.reminders !== undefined ? validateTaskReminders(input.reminders) : undefined;
   const reminderAt =
     input.reminderAt !== undefined
       ? requireTimestamp(input.reminderAt, "reminderAt")
@@ -618,6 +861,21 @@ export function createTask(
       'Todos cannot have a start date or start time; use kind: "event".',
     );
   }
+  if (kind === "event" && input.recurrence !== undefined && input.recurrence !== null) {
+    throw invalidInput("Events cannot have a recurrence rule.");
+  }
+  if (kind === "event" && input.timeblock !== undefined && input.timeblock !== null) {
+    throw invalidInput("Events cannot have a timeblock; timeblocks are only for todos.");
+  }
+  const recurrence =
+    kind === "todo" && input.recurrence !== undefined
+      ? validateRecurrenceRule(input.recurrence)
+      : undefined;
+  const timeblock =
+    kind === "todo" && input.timeblock !== undefined
+      ? requireTimeblock(input.timeblock)
+      : undefined;
+  const tags = normalizeTags(input.tags);
   let eventStartDate = startDate;
   if (kind === "event" && !eventStartDate) {
     eventStartDate = dueDate;
@@ -625,17 +883,23 @@ export function createTask(
       throw invalidInput("Events require startDate or dueDate.");
     }
   }
+  // 没有截止日期时设置重复：与 PC 一致，默认用今天作为锚点
+  let todoDueDate = dueDate;
+  if (kind === "todo" && recurrence && !todoDueDate) {
+    todoDueDate = todayISO();
+  }
   const myDay = kind === "event" ? null : resolveMyDay(input.myDay);
 
   const normalizedSchedule = normalizeTaskSchedule(
     {
       startDate: kind === "event" ? eventStartDate : undefined,
       startTime: kind === "event" ? startTime : undefined,
-      dueDate,
+      dueDate: kind === "event" ? dueDate : todoDueDate,
       dueTime,
       isAllDay: input.isAllDay,
       reminders,
       reminderAt,
+      recurrence,
     },
     undefined,
     { kind },
@@ -669,6 +933,9 @@ export function createTask(
     myDay,
     order,
     steps,
+    tags,
+    recurrence: normalizedSchedule.recurrence,
+    timeblock,
   });
   const task: Task = { ...base, updatedBy: agentId };
   const nextDb: DB = { ...db, tasks: [...db.tasks, task] };

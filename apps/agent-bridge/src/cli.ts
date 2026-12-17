@@ -10,7 +10,9 @@
  */
 import {
   DEFAULT_LIST_ID,
+  sanitizeTaskTimeblock,
   type DB,
+  type RecurrenceRule,
   type Step,
   type SyncTransport,
   type Task,
@@ -25,6 +27,9 @@ import {
   parseCliArgs,
   parseImportance,
   parseKind,
+  parseRecurrenceFlags,
+  parseRemindersJson,
+  parseTimeblockFlags,
   requireArg,
   resolveDateArg,
   resolveTimeArg,
@@ -46,6 +51,7 @@ import {
   moveTask,
   setMyDay,
   toggleStep,
+  updateStep,
   updateTask,
   type ChangeSummary,
   type MutationOutcome,
@@ -127,19 +133,34 @@ Environment (required):
 Read commands:
   todo lists [--json]
   todo groups [--json]
-  todo tasks [--myday] [--today] [--overdue] [--completed] [--list <id>] [--search <text>] [--json]
+  todo tasks [--myday] [--today] [--overdue] [--completed] [--list <id>]
+             [--kind todo|event] [--tag <tag>] [--search <text>] [--json]
   todo task <id> [--json]
 
 Write commands:
   todo add <title> [--list <id>] [--due today|tomorrow|YYYY-MM-DD] [--time HH:mm]
-                   [--remind <value>] [--remind-in <30m|2h|1d>] [--timezone <IANA>]
-                   [--kind todo|event] [--importance normal|high] [--myday] [--notes <text>] [--step <title>]...
-  todo update <id> [--title <text>] [--due <date>] [--time <time>] [--importance <level>] [--notes <text>]
-                   [--remind <value>] [--remind-in <duration>] [--no-remind] [--timezone <IANA>]
+                   [--start <date>] [--start-time HH:mm] [--all-day]
+                   [--kind todo|event] [--importance normal|high] [--myday]
+                   [--notes <text>] [--step <title>]...
+                   [--tag <tag>]... [--repeat <freq>] [--repeat-interval <n>]
+                   [--repeat-weekday <0..6|0,1,2>]... [--repeat-end <date>]
+                   [--repeat-basis schedule|completion]
+                   [--timeblock-date <date> --timeblock-start HH:mm --timeblock-end HH:mm]
+                   [--remind <value>] [--remind-in <30m|2h|1d>] [--reminders <json>]
+                   [--timezone <IANA>]
+  todo update <id> [--title <text>] [--due <date>] [--time <time>] [--importance <level>]
+                   [--notes <text>] [--tag <tag>]... [--no-tags]
+                   [--repeat <freq>] [--repeat-interval <n>] [--repeat-weekday <0..6>]...
+                   [--repeat-end <date>] [--repeat-basis schedule|completion] [--no-repeat]
+                   [--timeblock-date <date> --timeblock-start HH:mm --timeblock-end HH:mm]
+                   [--no-timeblock]
+                   [--remind <value>] [--remind-in <duration>] [--reminders <json>]
+                   [--no-remind] [--timezone <IANA>]
   todo complete <id>
   todo uncomplete <id>
   todo myday <id> [--date today|tomorrow|YYYY-MM-DD] [--remove]
   todo step add <taskId> <title>
+  todo step rename <taskId> <stepId> <title...>
   todo step toggle <taskId> <stepId>
   todo step delete <taskId> <stepId>
   todo move <id> --list <id>
@@ -150,15 +171,22 @@ Write commands:
 Examples:
   todo lists --json
   todo tasks --overdue --json
+  todo tasks --kind event --tag work --json
   todo add "Submit weekly report" --due tomorrow --time 15:00 --importance high --myday
   todo add "Groceries" --list list_default --step "Milk" --step "Eggs"
+  todo add "Weekly review" --due 2026-12-20 --repeat weekly --repeat-weekday 5
+  todo add "Deep work" --due 2026-12-18 --timeblock-date 2026-12-18 --timeblock-start 09:00 --timeblock-end 11:00
   todo add "Call mom" --remind-in 30m --json
-  todo add "Flight" --remind "2026-12-02 09:00" --timezone Asia/Shanghai --json
+  todo add "Bill" --remind "2026-12-02 09:00" --timezone Asia/Shanghai --json
+  todo update task_abc --tag work --tag urgent --repeat monthly --repeat-interval 2
+  todo update task_abc --no-tags --no-repeat --no-timeblock
+  todo update task_abc --reminders '[{"kind":"offset","minutes":-15}]'
   todo update task_abc --remind 2026-12-02T09:00:00+08:00
   todo update task_abc --no-remind
   todo update task_abc --due 2026-12-03 --notes ""
   todo complete task_abc
   todo myday task_abc --remove
+  todo step rename task_abc step_xyz "New title"
   todo step toggle task_abc step_xyz
   todo move task_abc --list list_work
   todo delete task_abc --yes
@@ -170,12 +198,21 @@ Notes:
   - Dates accept today, tomorrow and YYYY-MM-DD (local time).
   - --remind accepts an ISO timestamp with offset, epoch milliseconds, or
     YYYY-MM-DD HH:mm (which needs --timezone or TODO_TIMEZONE).
-  - --remind-in accepts 30m, 2h or 1d; --no-remind clears a reminder.
+  - --remind-in accepts 30m, 2h or 1d; --no-remind clears all reminders.
+  - --reminders takes a JSON TaskReminder[] array and is mutually exclusive
+    with --remind/--remind-in/--no-remind. Relative reminders need a date.
+  - --repeat accepts daily, weekly, monthly, yearly or cn_workday; repeat
+    rules are todo-only and anchor to today when no due date is set.
+  - --timeblock-* is todo-only and requires all three date/start/end values.
+  - --tag may be repeated; writes replace the whole tag set, --no-tags clears.
+  - --kind todo|event filters tasks; events cannot carry recurrence/timeblock.
   - Reminders under 20 minutes and disabled reminders return warnings.
   - Deleting is a tombstone and requires --yes.
   - Creating a list or group requires --confirm. Ask the user first: this is a
     policy gate, not proof that a human approved.
   - Use --json for machine-readable output; every error has a stable code.
+  - Attachments cannot be uploaded through the AI bridge; read existing ones
+    from task data.
 
 Exit codes: 0 ok, 1 unexpected, 2 usage/config/not-found, 3 conflict,
             4 remote invalid/encrypted, 5 auth/network.
@@ -205,6 +242,21 @@ function formatGroupLine(group: TaskGroup): string {
   return `- ${group.name}  id=${group.id}`;
 }
 
+function formatRecurrenceSummary(rule: RecurrenceRule): string {
+  const parts = [rule.interval > 1 ? `${rule.freq} x${rule.interval}` : rule.freq];
+  if (rule.byWeekday && rule.byWeekday.length > 0) {
+    parts.push(`weekdays=${rule.byWeekday.join(",")}`);
+  }
+  if (rule.endDate) parts.push(`until=${rule.endDate}`);
+  if (rule.basis === "completion") parts.push("basis=completion");
+  return parts.join(" ");
+}
+
+function formatTimeblockSummary(task: Task): string | undefined {
+  const tb = sanitizeTaskTimeblock(task.timeblock);
+  return tb ? `${tb.date} ${tb.startTime}-${tb.endTime}` : undefined;
+}
+
 function formatTaskLine(task: Task): string {
   const marker = task.completed ? "x" : " ";
   const parts = [
@@ -212,6 +264,7 @@ function formatTaskLine(task: Task): string {
     `id=${task.id}`,
     `list=${task.listId}`,
   ];
+  if (task.kind === "event") parts.push("kind=event");
   if (task.startDate) {
     parts.push(
       `start=${task.startDate}${task.startTime ? ` ${task.startTime}` : ""}`,
@@ -222,6 +275,10 @@ function formatTaskLine(task: Task): string {
   }
   if (task.myDay) parts.push(`myday=${task.myDay}`);
   if (task.importance === "high") parts.push("importance=high");
+  if (task.tags && task.tags.length > 0) parts.push(`tags=${task.tags.join(",")}`);
+  if (task.recurrence) parts.push(`repeat=${formatRecurrenceSummary(task.recurrence)}`);
+  const timeblock = formatTimeblockSummary(task);
+  if (timeblock) parts.push(`timeblock=${timeblock}`);
   return parts.join("  ");
 }
 
@@ -235,6 +292,7 @@ function formatTaskDetail(task: Task): string {
     `  id: ${task.id}`,
     `  list: ${task.listId}`,
   ];
+  if (task.kind === "event") lines.push("  kind: event");
   if (task.startDate) {
     lines.push(
       `  start: ${task.startDate}${task.startTime ? ` ${task.startTime}` : ""}`,
@@ -243,11 +301,20 @@ function formatTaskDetail(task: Task): string {
   if (task.dueDate) {
     lines.push(`  due: ${task.dueDate}${task.dueTime ? ` ${task.dueTime}` : ""}`);
   }
+  const timeblock = formatTimeblockSummary(task);
+  if (timeblock) lines.push(`  timeblock: ${timeblock}`);
   if (task.reminderAt) {
     lines.push(`  reminder: ${new Date(task.reminderAt).toISOString()}`);
   }
+  if (task.reminders && task.reminders.length > 0) {
+    lines.push(`  reminders: ${task.reminders.length}`);
+  }
   lines.push(`  importance: ${task.importance}`);
   if (task.myDay !== undefined) lines.push(`  my day: ${task.myDay ?? "no"}`);
+  if (task.tags && task.tags.length > 0) lines.push(`  tags: ${task.tags.join(", ")}`);
+  if (task.recurrence) {
+    lines.push(`  repeat: ${formatRecurrenceSummary(task.recurrence)}`);
+  }
   if (task.notes) lines.push(`  notes: ${task.notes}`);
   if (task.steps.length > 0) {
     lines.push("  steps:");
@@ -265,9 +332,21 @@ function describeWrite(
   return done;
 }
 
+function assertReminderFlagExclusivity(flags: CliFlags): void {
+  if (
+    flags.reminders !== undefined &&
+    (flags.remind !== undefined || flags.remindIn !== undefined || flags.noRemind)
+  ) {
+    throw new BridgeError(
+      "INVALID_INPUT",
+      "Use either --reminders or --remind/--remind-in/--no-remind, not both.",
+    );
+  }
+}
+
 /**
  * Translate reminder flags into a `ReminderInput`, or `null` when the command
- * does not touch the reminder. Conflicting flags fail before any write.
+ * does not touch the legacy reminder. Conflicting flags fail before any write.
  */
 function reminderInputFromFlags(flags: CliFlags): ReminderInput | null {
   const hasRemind = flags.remind !== undefined;
@@ -381,10 +460,19 @@ function buildTaskFilters(flags: CliFlags): TaskFilters {
       "Use only one of --myday, --today, --overdue or --completed.",
     );
   }
+  if (flags.tags.length > 1) {
+    throw new BridgeError(
+      "INVALID_INPUT",
+      "Use a single --tag when filtering tasks.",
+    );
+  }
+  const tag = flags.tags[0]?.trim();
   return {
     filter: active[0]?.[1] ?? "all",
     listId: flags.list,
     search: flags.search,
+    kind: flags.kind !== undefined ? parseKind(flags.kind) : undefined,
+    tag: tag || undefined,
   };
 }
 
@@ -447,7 +535,25 @@ async function runAdd(
   }
 
   const flags = ctx.flags;
+  if (flags.noTags) {
+    throw new BridgeError("INVALID_INPUT", "--no-tags is only valid with update.");
+  }
+  if (flags.noRepeat) {
+    throw new BridgeError("INVALID_INPUT", "--no-repeat is only valid with update.");
+  }
+  if (flags.noTimeblock) {
+    throw new BridgeError("INVALID_INPUT", "--no-timeblock is only valid with update.");
+  }
+  assertReminderFlagExclusivity(flags);
   const reminderInput = reminderInputFromFlags(flags);
+  const remindersJson =
+    flags.reminders !== undefined ? parseRemindersJson(flags.reminders) : undefined;
+  const recurrenceFlag = parseRecurrenceFlags(flags);
+  const recurrence = recurrenceFlag && "rule" in recurrenceFlag ? recurrenceFlag.rule : undefined;
+  const timeblockFlag = parseTimeblockFlags(flags);
+  const timeblock = timeblockFlag && "timeblock" in timeblockFlag ? timeblockFlag.timeblock : undefined;
+  const tags = flags.tags.length > 0 ? flags.tags : undefined;
+
   const input = {
     title,
     notes: flags.notes,
@@ -460,6 +566,10 @@ async function runAdd(
     importance: flags.importance ? parseImportance(flags.importance) : ("normal" as const),
     myDay: flags.myday ? true : undefined,
     steps: flags.steps.length > 0 ? flags.steps : undefined,
+    tags,
+    recurrence,
+    timeblock,
+    reminders: remindersJson,
   };
 
   return withMutation(
@@ -518,7 +628,18 @@ async function runUpdate(
 ): Promise<CommandSuccess<Task>> {
   const id = requireArg(args[0], "task id");
   const flags = ctx.flags;
+  if (flags.noTags && flags.tags.length > 0) {
+    throw new BridgeError(
+      "INVALID_INPUT",
+      "Use either --tag or --no-tags, not both.",
+    );
+  }
+  assertReminderFlagExclusivity(flags);
   const reminderInput = reminderInputFromFlags(flags);
+  const remindersJson =
+    flags.reminders !== undefined ? parseRemindersJson(flags.reminders) : undefined;
+  const recurrenceFlag = parseRecurrenceFlags(flags);
+  const timeblockFlag = parseTimeblockFlags(flags);
 
   const patch: TaskPatch = {};
   if (flags.title !== undefined) patch.title = flags.title;
@@ -540,11 +661,20 @@ async function runUpdate(
   }
   if (flags.importance !== undefined) patch.importance = parseImportance(flags.importance);
   if (flags.notes !== undefined) patch.notes = flags.notes === "" ? null : flags.notes;
+  if (flags.noTags) patch.tags = null;
+  else if (flags.tags.length > 0) patch.tags = flags.tags;
+  if (recurrenceFlag) {
+    patch.recurrence = "clear" in recurrenceFlag ? null : recurrenceFlag.rule;
+  }
+  if (timeblockFlag) {
+    patch.timeblock = "clear" in timeblockFlag ? null : timeblockFlag.timeblock;
+  }
+  if (remindersJson !== undefined) patch.reminders = remindersJson;
 
   if (Object.keys(patch).length === 0 && !reminderInput) {
     throw new BridgeError(
       "INVALID_INPUT",
-      "Nothing to update. Provide at least one of --title, --due, --time, --importance, --notes, --remind, --remind-in or --no-remind.",
+      "Nothing to update. Provide at least one of --title, --due, --time, --start, --start-time, --all-day, --importance, --notes, --tag, --no-tags, --repeat, --no-repeat, --timeblock, --no-timeblock, --remind, --remind-in, --reminders or --no-remind.",
     );
   }
 
@@ -560,6 +690,8 @@ async function runUpdate(
           reminderEnabled: db.settings.reminderEnabled,
         });
         nextPatch.reminderAt = resolved.reminderAt;
+        // --no-remind clears the multi-reminder rules too.
+        if (resolved.reminderAt === null) nextPatch.reminders = null;
         warnings.push(...resolved.warnings);
       }
       const outcome = updateTask(db, id, nextPatch, ctx.config.agentId);
@@ -667,6 +799,29 @@ async function runStep(
         }),
       );
     }
+    case "rename": {
+      const taskId = requireArg(rest[0], "task id");
+      const stepId = requireArg(rest[1], "step id");
+      const title = rest.slice(2).join(" ").trim();
+      if (!title) {
+        throw new BridgeError(
+          "INVALID_INPUT",
+          "Missing step title. Usage: todo step rename <taskId> <stepId> <title>.",
+        );
+      }
+      return withMutation(
+        ctx,
+        (db) => updateStep(db, taskId, stepId, { title }, ctx.config.agentId),
+        (step) => ({
+          message: describeWrite(
+            ctx,
+            `Renamed step "${step.title}" (${step.id}).`,
+            `would rename step "${step.id}" to "${step.title}"`,
+          ),
+          human: `${ctx.dryRun ? "Would rename" : "Renamed"} step "${step.title}" (${step.id}).`,
+        }),
+      );
+    }
     case "toggle": {
       const taskId = requireArg(rest[0], "task id");
       const stepId = requireArg(rest[1], "step id");
@@ -706,8 +861,8 @@ async function runStep(
       throw new BridgeError(
         "INVALID_INPUT",
         sub
-          ? `Unknown step subcommand "${sub}". Use add, toggle or delete.`
-          : "Missing step subcommand. Use todo step add|toggle|delete.",
+          ? `Unknown step subcommand "${sub}". Use add, rename, toggle or delete.`
+          : "Missing step subcommand. Use todo step add|rename|toggle|delete.",
       );
   }
 }

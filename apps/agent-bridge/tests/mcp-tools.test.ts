@@ -187,6 +187,7 @@ describe("tool matrix", () => {
       "todo_complete_task",
       "todo_set_my_day",
       "todo_add_step",
+      "todo_update_step",
       "todo_toggle_step",
       "todo_delete_step",
       "todo_move_task",
@@ -738,6 +739,11 @@ describe("missing configuration", () => {
       todo_complete_task: { id: "task_x" },
       todo_set_my_day: { id: "task_x", date: null },
       todo_add_step: { taskId: "task_x", title: "Step" },
+      todo_update_step: {
+        taskId: "task_x",
+        stepId: "step_x",
+        title: "Renamed",
+      },
       todo_toggle_step: { taskId: "task_x", stepId: "step_x" },
       todo_delete_step: { taskId: "task_x", stepId: "step_x" },
       todo_move_task: { id: "task_x", listId: "list_x" },
@@ -808,5 +814,333 @@ describe("backend error propagation", () => {
     expect(JSON.parse(text)).toEqual(
       expect.objectContaining({ ok: true, uploaded: false }),
     );
+  });
+});
+
+describe("task field parity tools", () => {
+  it("creates, updates and clears tags, recurrence, timeblock and reminders", async () => {
+    const server = serverWithTasks();
+    const created = await call(
+      "todo_create_task",
+      {
+        title: "Parity task",
+        dueDate: "2026-12-20",
+        tags: [" Work ", "Work", "Focus"],
+        recurrence: {
+          freq: "weekly",
+          interval: 2,
+          byWeekday: [1, 3],
+          basis: "completion",
+        },
+        timeblock: {
+          date: "2026-12-20",
+          startTime: "09:00",
+          endTime: "11:00",
+        },
+        reminders: [{ kind: "dayOffset", days: 0, time: "09:00" }],
+      },
+      server,
+    );
+    expectOk(created);
+    const task = created.envelope.data as Task;
+    expect(task.tags).toEqual(["Work", "Focus"]);
+    expect(task.recurrence).toEqual({
+      freq: "weekly",
+      interval: 2,
+      byWeekday: [1, 3],
+      basis: "completion",
+      occurrenceIndex: 1,
+    });
+    expect(task.timeblock).toEqual({
+      date: "2026-12-20",
+      startTime: "09:00",
+      endTime: "11:00",
+    });
+    expect(task.reminders).toEqual([{ kind: "dayOffset", days: 0, time: "09:00" }]);
+    expect(typeof task.reminderAt).toBe("number");
+
+    const cleared = await call(
+      "todo_update_task",
+      {
+        id: task.id,
+        tags: null,
+        recurrence: null,
+        timeblock: null,
+        reminders: null,
+      },
+      server,
+    );
+    expectOk(cleared);
+    const after = cleared.envelope.data as Task;
+    expect(after.tags).toBeUndefined();
+    expect(after.recurrence).toBeUndefined();
+    expect(after.timeblock).toBeUndefined();
+    expect(after.reminders).toBeUndefined();
+    expect(after.reminderAt).toBeUndefined();
+
+    const replaced = await call(
+      "todo_update_task",
+      {
+        id: task.id,
+        tags: ["home"],
+        recurrence: { freq: "monthly", interval: 1 },
+        timeblock: {
+          date: "2026-12-21",
+          startTime: "14:00",
+          endTime: "15:00",
+        },
+      },
+      server,
+    );
+    expectOk(replaced);
+    const updated = replaced.envelope.data as Task;
+    expect(updated.tags).toEqual(["home"]);
+    expect(updated.recurrence?.freq).toBe("monthly");
+    expect(updated.timeblock?.startTime).toBe("14:00");
+  });
+
+  it("anchors recurrence to today when dueDate is omitted", async () => {
+    const server = serverWithTasks();
+    const result = await call(
+      "todo_create_task",
+      { title: "Habit", recurrence: { freq: "daily", interval: 1 } },
+      server,
+    );
+    expectOk(result);
+    const task = result.envelope.data as Task;
+    expect(task.dueDate).toBe(todayISO());
+    expect(task.recurrence?.freq).toBe("daily");
+    expect(task.recurrence?.occurrenceIndex).toBe(1);
+  });
+
+  it("rejects invalid schema values before any network call", async () => {
+    const server = serverWithTasks();
+    const invalidArgs: unknown[] = [
+      {
+        title: "Bad recurrence",
+        recurrence: { freq: "hourly", interval: 1 },
+      },
+      {
+        title: "Bad interval",
+        recurrence: { freq: "daily", interval: 0 },
+      },
+      {
+        title: "Bad weekday",
+        recurrence: { freq: "weekly", interval: 1, byWeekday: [9] },
+      },
+      {
+        title: "Bad basis",
+        recurrence: { freq: "daily", interval: 1, basis: "later" },
+      },
+      {
+        title: "Bad timeblock",
+        timeblock: { date: "2026-12-20", startTime: "9:00", endTime: "10:00" },
+      },
+      {
+        title: "Bad tags",
+        tags: [""],
+      },
+    ];
+    for (const args of invalidArgs) {
+      const result = await call("todo_create_task", args, server);
+      expectErrorCode(result, "INVALID_INPUT");
+    }
+    expect(server.gets).toBe(0);
+    expect(server.puts).toBe(0);
+  });
+
+  it("enforces event rules and timeblock semantics", async () => {
+    const server = serverWithTasks();
+    const eventRecurrence = await call(
+      "todo_create_task",
+      {
+        title: "Event",
+        kind: "event",
+        startDate: "2026-12-20",
+        recurrence: { freq: "daily", interval: 1 },
+      },
+      server,
+    );
+    expectErrorCode(eventRecurrence, "INVALID_INPUT");
+
+    const eventTimeblock = await call(
+      "todo_create_task",
+      {
+        title: "Event",
+        kind: "event",
+        startDate: "2026-12-20",
+        timeblock: {
+          date: "2026-12-20",
+          startTime: "09:00",
+          endTime: "10:00",
+        },
+      },
+      server,
+    );
+    expectErrorCode(eventTimeblock, "INVALID_INPUT");
+
+    const todoWithStart = await call(
+      "todo_create_task",
+      { title: "Todo", kind: "todo", startDate: "2026-12-20" },
+      server,
+    );
+    expectErrorCode(todoWithStart, "INVALID_INPUT");
+
+    const reversedTimeblock = await call(
+      "todo_create_task",
+      {
+        title: "Todo",
+        timeblock: {
+          date: "2026-12-20",
+          startTime: "11:00",
+          endTime: "10:00",
+        },
+      },
+      server,
+    );
+    expectErrorCode(reversedTimeblock, "INVALID_INPUT");
+
+    const event = await call(
+      "todo_create_task",
+      { title: "Event", kind: "event", startDate: "2026-12-20" },
+      server,
+    );
+    expectOk(event);
+    const eventId = (event.envelope.data as Task).id;
+    const eventUpdate = await call(
+      "todo_update_task",
+      { id: eventId, recurrence: { freq: "daily", interval: 1 } },
+      server,
+    );
+    expectErrorCode(eventUpdate, "INVALID_INPUT");
+
+    const eventTimeblockUpdate = await call(
+      "todo_update_task",
+      { id: eventId, timeblock: null },
+      server,
+    );
+    expectErrorCode(eventTimeblockUpdate, "INVALID_INPUT");
+    expect(server.puts).toBe(1);
+  });
+
+  it("filters by kind and tag", async () => {
+    const server = serverWithTasks();
+    const todo = await call(
+      "todo_create_task",
+      { title: "Todo", dueDate: todayISO(), tags: ["Work"] },
+      server,
+    );
+    expectOk(todo);
+    const event = await call(
+      "todo_create_task",
+      {
+        title: "Event",
+        kind: "event",
+        startDate: todayISO(),
+        tags: ["work"],
+      },
+      server,
+    );
+    expectOk(event);
+    const todoId = (todo.envelope.data as Task).id;
+    const eventId = (event.envelope.data as Task).id;
+
+    const events = await call(
+      "todo_list_tasks",
+      { kind: "event", tag: " WORK " },
+      server,
+    );
+    expectOk(events);
+    expect((events.envelope.data as Task[]).map((task) => task.id)).toEqual([
+      eventId,
+    ]);
+
+    const todos = await call(
+      "todo_list_tasks",
+      { kind: "todo", tag: "work" },
+      server,
+    );
+    expectOk(todos);
+    expect((todos.envelope.data as Task[]).map((task) => task.id)).toEqual([
+      todoId,
+    ]);
+  });
+
+  it("renames and updates steps through todo_update_step", async () => {
+    const server = serverWithTasks();
+    const added = await call(
+      "todo_add_step",
+      { taskId: "task_today", title: "Old" },
+      server,
+    );
+    expectOk(added);
+    const stepId = (added.envelope.data as { id: string }).id;
+
+    const updated = await call(
+      "todo_update_step",
+      { taskId: "task_today", stepId, title: "New title", completed: true },
+      server,
+    );
+    expectOk(updated);
+    expect(updated.envelope.data).toEqual(
+      expect.objectContaining({ title: "New title", completed: true }),
+    );
+    const stored = server
+      .db()
+      .tasks.find((task) => task.id === "task_today")
+      ?.steps.find((step) => step.id === stepId);
+    expect(stored?.title).toBe("New title");
+    expect(stored?.completed).toBe(true);
+
+    const empty = await call(
+      "todo_update_step",
+      { taskId: "task_today", stepId },
+      server,
+    );
+    expectErrorCode(empty, "INVALID_INPUT");
+  });
+
+  it("clears multi-reminder rules with clearReminder", async () => {
+    const server = serverWithTasks();
+    const created = await call(
+      "todo_create_task",
+      {
+        title: "Multi",
+        dueDate: "2030-12-20",
+        dueTime: "09:00",
+        reminders: [{ kind: "offset", minutes: -15 }],
+      },
+      server,
+    );
+    expectOk(created);
+    const task = created.envelope.data as Task;
+    expect(task.reminders).toEqual([{ kind: "offset", minutes: -15 }]);
+
+    const cleared = await call(
+      "todo_update_task",
+      { id: task.id, clearReminder: true },
+      server,
+    );
+    expectOk(cleared);
+    expect((cleared.envelope.data as Task).reminders).toBeUndefined();
+    expect((cleared.envelope.data as Task).reminderAt).toBeUndefined();
+  });
+
+  it("clears notes with an empty string as documented", async () => {
+    const server = serverWithTasks();
+    const created = await call(
+      "todo_create_task",
+      { title: "Notes", notes: "some notes" },
+      server,
+    );
+    expectOk(created);
+    const task = created.envelope.data as Task;
+    const updated = await call(
+      "todo_update_task",
+      { id: task.id, notes: "" },
+      server,
+    );
+    expectOk(updated);
+    expect((updated.envelope.data as Task).notes).toBeUndefined();
   });
 });

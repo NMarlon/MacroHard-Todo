@@ -87,7 +87,7 @@ npm install -g macrohard-todo-mcp
 
 然后粘贴从 **「CLI / 环境变量」** 标签页复制的环境变量、填入应用密码，即可运行 `todo tasks --myday` 查看待办。
 
-> 需要配置 HTTP 模式 MCP、指定时区、查看全部 15 个 MCP 工具参数或错误码排查？请查看 [**MCP 完整配置与参考**](mcp-setup.zh-CN.md)。
+> 需要配置 HTTP 模式 MCP、指定时区、查看全部 16 个 MCP 工具参数或错误码排查？请查看 [**MCP 完整配置与参考**](mcp-setup.zh-CN.md)。
 
 ---
 

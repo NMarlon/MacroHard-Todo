@@ -21,7 +21,7 @@ flowchart TB
     end
 
     subgraph Bridge["macrohard-todo-mcp (Node 20+)"]
-        MCP["MCP Server<br/>(15 todo_* tools)"]
+        MCP["MCP Server<br/>(16 todo_* tools)"]
         CLI["todo CLI<br/>(JSON & human output)"]
         Core["Shared LWW Merge +<br/>If-Match Conflict Retry"]
         MCP --> Core
@@ -181,7 +181,7 @@ sequenceDiagram
 
 ---
 
-## 6. MCP Tools Reference (15 Tools)
+## 6. MCP Tools Reference (16 Tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -189,17 +189,54 @@ sequenceDiagram
 | `todo_list_groups` | *(none)* | List all active list groups and IDs |
 | `todo_create_list` | `name`, `groupId?` | Create a list (prompts user via elicitation first) |
 | `todo_create_group` | `name` | Create a list group (prompts user via elicitation first) |
-| `todo_list_tasks` | `filter?: "all" \| "myDay" \| "today" \| "overdue" \| "completed"`, `listId?`, `search?` | Query tasks (default `all` = incomplete tasks) |
+| `todo_list_tasks` | `filter?: "all" \| "myDay" \| "today" \| "overdue" \| "completed"`, `listId?`, `kind?: "todo" \| "event"`, `tag?`, `search?` | Query tasks (default `all` = incomplete tasks); `tag` matches trimmed tags case-insensitively |
 | `todo_get_task` | `id` | Fetch full task details including steps |
-| `todo_create_task` | `title`, `listId?`, `notes?`, `dueDate?`, `dueTime?`, `importance?: "normal" \| "high"`, `myDay?: boolean \| "YYYY-MM-DD"`, `steps?: string[]`, `reminderAt?: string \| number`, `reminderInMinutes?: number`, `timeZone?: string` | Create a new task |
-| `todo_update_task` | `id`, `title?`, `notes?`, `dueDate?`, `dueTime?`, `importance?`, `myDay?`, `reminderAt?`, `reminderInMinutes?`, `clearReminder?`, `timeZone?` | Update task fields (`null` clears nullable fields) |
+| `todo_create_task` | `title`, `listId?`, `kind?: "todo" \| "event"`, `notes?`, `startDate?`, `startTime?`, `dueDate?`, `dueTime?`, `isAllDay?`, `reminders?`, `tags?: string[]`, `recurrence?`, `timeblock?`, `importance?: "normal" \| "high"`, `myDay?: boolean \| "YYYY-MM-DD"`, `steps?: string[]`, `reminderAt?: string \| number`, `reminderInMinutes?: number`, `timeZone?` | Create a new task or event (events reject `recurrence` / `timeblock`) |
+| `todo_update_task` | `id`, `title?`, `notes?`, `startDate?`, `startTime?`, `dueDate?`, `dueTime?`, `isAllDay?`, `reminders?`, `tags?`, `recurrence?`, `timeblock?`, `importance?`, `myDay?`, `reminderAt?`, `reminderInMinutes?`, `clearReminder?`, `timeZone?` | Update task fields (`null` clears nullable fields; `tags`/`reminders` replace the whole set) |
 | `todo_complete_task` | `id`, `completed?: boolean` | Mark task completed/incomplete (auto-spawns next recurrence) |
 | `todo_set_my_day` | `id`, `date: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null` | Add to or remove from *My Day* |
 | `todo_add_step` | `taskId`, `title` | Add a subtask step |
+| `todo_update_step` | `taskId`, `stepId`, `title?`, `completed?` | Rename a step and/or change its completion state |
 | `todo_toggle_step` | `taskId`, `stepId` | Toggle subtask completion |
 | `todo_delete_step` | `taskId`, `stepId` | Delete a subtask step |
 | `todo_move_task` | `id`, `listId` | Move a task to another list |
 | `todo_delete_task` | `id`, `confirm: true` | Soft-delete task with tombstone (`confirm: true` required) |
+
+### Task Fields & Model Semantics
+
+The bridge follows the same `Task` model invariants as the desktop and mobile apps:
+
+| Field | Notes |
+| --- | --- |
+| `kind` | `"todo"` or `"event"`. Chosen at creation and immutable afterwards. Events always have a `startDate` and never complete, repeat, or carry a timeblock. Todos cannot have `startDate` / `startTime`. |
+| `tags` | Array of strings; leading/trailing spaces are trimmed and duplicates/empty items dropped. Empty -> field omitted. Pass `null` or `[]` on update to clear. |
+| `timeblock` | `{ date: "YYYY-MM-DD", startTime: "HH:mm", endTime: "HH:mm" }`; `endTime` must be later than `startTime`. Todos only; `null` clears. |
+| `recurrence` | Todos only; `null` clears. Requires a date anchor: when a todo has no `dueDate`, it is set to today like the apps do. If omitted, `occurrenceIndex` defaults to `1`. |
+| `reminders` | `TaskReminder[]` (`offset`, `dayOffset`, `absolute`). Pass `null` or `[]` on update to clear. `reminderAt` is kept in sync with the earliest pending reminder. |
+| `startDate`/`startTime`/`dueDate`/`dueTime`/`isAllDay` | Same normalization as the apps: all-day clears times; timed events default to a one-hour span when only a start is given; recurring todos anchor to today without a due date. |
+| `attachments` | Read-only in the AI bridge: existing attachments are returned with task data, but uploading binary files is not supported. |
+
+#### Recurrence rule shape
+
+```json
+{
+  "freq": "weekly",
+  "interval": 2,
+  "byWeekday": [1, 3, 5],
+  "endDate": "2027-01-31",
+  "basis": "completion",
+  "totalOccurrences": 10,
+  "anchorDay": 15,
+  "anchorMonth": 11,
+  "occurrenceIndex": 1
+}
+```
+
+- `freq`: `daily | weekly | monthly | yearly | cn_workday`
+- `interval`: integer `>= 1`; `byWeekday`: integers `0` (Sunday) – `6` (Saturday)
+- `endDate`: real `YYYY-MM-DD` date; `basis`: `schedule | completion`
+- `totalOccurrences` / `occurrenceIndex`: integers `>= 1`; `anchorDay`: `1–31`; `anchorMonth`: `0–11`
+- Invalid rules, invalid timeblocks, or recurrence/timeblock on an event return `INVALID_INPUT`.
 
 ### Reminder Input Formats
 
@@ -212,6 +249,7 @@ sequenceDiagram
 
 - Past timestamps are rejected (`INVALID_INPUT`).
 - Reminders less than **20 minutes** from now or when `settings.reminderEnabled` is `false` succeed with a `warnings` array in the JSON envelope (giving devices time to sync before scheduling native notifications).
+- Multi-reminder rules use the `reminders` array with the same `offset` / `dayOffset` / `absolute` shapes as the app; relative rules require a date anchor.
 
 ---
 
@@ -239,13 +277,19 @@ Common commands (all support `--json`, `--dry-run`, `--agent <name>`):
 todo lists --json
 todo groups --json
 todo tasks --myday --json            # all | --myday | --today | --overdue | --completed
+todo tasks --kind event --tag work --json
 todo tasks --search "roadmap" --json
 todo task <taskId> --json
 
 # Create & Update
 todo add "Review Q4 roadmap" --due tomorrow --time 15:00 --importance high --myday --step "Draft outline"
+todo add "Weekly review" --due 2026-12-20 --repeat weekly --repeat-weekday 5 --tag work
+todo add "Deep work" --due 2026-12-18 --timeblock-date 2026-12-18 --timeblock-start 09:00 --timeblock-end 11:00
 todo add "Call Mom" --remind-in 30m
+todo add "Bill" --reminders '[{"kind":"dayOffset","days":-1,"time":"09:00"}]'
 todo add "Catch flight" --remind "2026-12-10 09:00" --timezone Asia/Shanghai
+todo update <taskId> --tag urgent --repeat monthly --repeat-interval 2
+todo update <taskId> --no-tags --no-repeat --no-timeblock
 todo update <taskId> --due 2026-12-12 --notes "Updated scope"
 todo update <taskId> --no-remind
 todo complete <taskId>
@@ -253,6 +297,7 @@ todo myday <taskId> --remove
 
 # Steps, Move, Delete & Structure
 todo step add <taskId> "Confirm venue"
+todo step rename <taskId> <stepId> "Confirm venue and time"
 todo step toggle <taskId> <stepId>
 todo move <taskId> --list list_work
 todo delete <taskId> --yes           # requires --yes after user approval
@@ -260,12 +305,17 @@ todo list add "Work" --confirm       # requires --confirm after user approval
 todo group add "Personal" --confirm
 ```
 
+- `--repeat` accepts `daily | weekly | monthly | yearly | cn_workday`; detail flags (`--repeat-interval`, `--repeat-weekday`, `--repeat-end`, `--repeat-basis`) require `--repeat`; `--no-repeat` clears. Recurring todos without a due date anchor to today.
+- `--timeblock-date/--timeblock-start/--timeblock-end` must be supplied together and are todo-only; `--no-timeblock` clears.
+- `--tag` may be repeated and replaces the full tag set; `--no-tags` clears.
+- `--reminders <json>` takes a `TaskReminder[]` JSON array and is mutually exclusive with `--remind`, `--remind-in` and `--no-remind`.
+
 ---
 
 ## 8. Limits, Security & Error Codes
 
 - **Security**: Always use a scoped **WebDAV App Password**; keep secrets in env vars or a secret manager; never enable legacy E2E encryption on the WebDAV file used with the bridge (the bridge expects plain JSON).
-- **Not Supported by Bridge**: Attachments, renaming/deleting lists or groups, moving lists across groups, themes, or modifying app settings.
+- **Not Supported by Bridge**: uploading attachment files (existing attachments are read-only), renaming/deleting lists or groups, moving lists across groups, themes, changing task `kind` after creation, recurrence/timeblock on events, or modifying app settings.
 - **Sync Cadence**: Desktop syncs ~every 5 min; mobile foreground >60s / background ~15 min.
 
 ### Error Codes & CLI Exit Codes
@@ -280,7 +330,7 @@ todo group add "Personal" --confirm
 | `ENCRYPTED_OR_INVALID_REMOTE` | `4` | Remote file is encrypted or corrupted JSON | Disable legacy encryption and re-sync plain JSON from the app |
 | `CONFLICT` | `3` | Repeated HTTP 412 concurrent writes | Re-read tasks and retry in smaller batches |
 | `NOT_FOUND` | `2` | Task / list / group / step ID not found or deleted | Re-fetch IDs via `todo_list_tasks` / `todo_list_lists` |
-| `INVALID_INPUT` | `2` | Invalid arguments, missing `confirm: true`, past reminder, or wall-clock reminder missing timezone | Fix parameters per error message |
+| `INVALID_INPUT` | `2` | Invalid arguments, missing `confirm: true`, past reminder, invalid recurrence/timeblock, recurrence/timeblock on an event, or wall-clock reminder missing timezone | Fix parameters per error message |
 | `USER_DECLINED` | `2` | User declined creation or CLI missing `--confirm` | Ask user before retrying with confirmation |
 | `CONFIRMATION_UNSUPPORTED` | `2` | MCP client does not support elicitation | Use an elicitation-capable client (e.g. Claude Code) or create the list/group in the app |
 | `UNAUTHORIZED` | HTTP `401` | Missing or invalid HTTP Bearer token | Set `TODO_MCP_TOKEN` and send `Authorization: Bearer <token>` |

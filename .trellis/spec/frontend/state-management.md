@@ -98,11 +98,14 @@ External agents (Hermes/OpenClaw on a cloud server, Claude Code on a PC) maintai
 ```ts
 // apps/agent-bridge public surface
 loadConfig(env?): BridgeConfig            // WebDAV env required
-readRemote(config, transport?): Promise<{ db: DB; etag: string | null }>
+readRemote(config, transport?): Promise<{ db: DB; etag: string | null; rawSettings: unknown }>
 mutateRemote<T>(config, mutator: (db: DB) => MutationOutcome<T>, options?): Promise<MutateRemoteOutcome<T>>
 completeTask(db, id, completed, agentId): MutationOutcome<Task>
 createList(db, { name, groupId? }, agentId): MutationOutcome<TaskList>  // MCP elicitation / CLI --confirm first
 createGroup(db, { name }, agentId): MutationOutcome<TaskGroup>        // MCP elicitation / CLI --confirm first
+// task mutators accept full Task fields: kind (create only), schedule dates/times/isAllDay,
+// reminders/reminderAt, recurrence (todo only), timeblock (todo only), tags, notes, steps, importance, myDay.
+// TaskFilters adds kind?: "todo" | "event" and tag?: string (trimmed, case-insensitive exact).
 ```
 
 `MutationOutcome<T> = { db: DB; result: T; summary: { action, taskIds, details? } }`.
@@ -114,6 +117,8 @@ createGroup(db, { name }, agentId): MutationOutcome<TaskGroup>        // MCP eli
 - Every touched entity: `updatedAt = max(now, previous + 1)`.
 - Writes start from the downloaded remote document, then go through core `doSyncWith` (ETag `If-Match`, single 412 re-merge + retry).
 - Never change `settings`, `deviceId`, or `lastSyncAt`; never hard-delete. Lists/groups are add-only: `createList`/`createGroup` append one entity (trimmed, case-insensitively unique among active peers, `order = max(active order) + 1`) only after the user confirms; rename/delete stay out of scope.
+- Task field writes match desktop/mobile semantics by reusing core `normalizeTaskSchedule`, `sanitizeTaskTimeblock`, and reminder sanitization: `kind` is create-only/immutable, todos reject `startDate`/`startTime`, events reject `recurrence`/`timeblock`, and a todo recurrence without a date anchor sets `dueDate` to today.
+- Settings fidelity: `fetchRemote` snapshots the raw remote `settings` before `normalizeDb`; `mutateRemote` uploads with that raw snapshot restored, because `normalizeDb` may migrate legacy `desktopWidget` → `desktopWidgets` and that migration must never be written back to the remote document. Mutators may read normalized defaults, but never rewrite remote `settings`.
 - Completing an incomplete recurring task appends `buildNextTask` unless an active task with the same `occurrenceKey` exists (same as `toggleComplete`).
 - Merge remains entity-level last-writer-wins; agents must read before write and avoid tasks the user is editing.
 
@@ -161,9 +166,9 @@ await doSyncWith(db, cfg, transport);      // uploads default settings
 #### Correct
 
 ```ts
-const { db } = await fetchRemote(cfg, transport); // keep remote settings/deviceId
+const { db, rawSettings } = await fetchRemote(cfg, transport); // keep remote settings/deviceId
 const outcome = createTask(db, input, cfg.agentId);
-await doSyncWith(outcome.db, cfg, transport);     // ETag + merge + retry
+await doSyncWith({ ...outcome.db, settings: rawSettings ?? outcome.db.settings }, cfg, transport); // ETag + merge + retry, raw settings restored
 ```
 
 ---
@@ -180,4 +185,4 @@ await doSyncWith(outcome.db, cfg, transport);     // ETag + merge + retry
 - Re-migrating legacy single-window `settings.desktopWidget` over an existing `settings.desktopWidgets` array (including explicit `[]`, which means the user removed every widget); normalizeDb only migrates when `desktopWidgets` is absent, and omits it entirely for unconfigured legacy DBs so settings comparisons stay stable.
 - Routing desktop widget actions without validating `instanceId` against current enabled instances; stale/closed-window callbacks must be ignored rather than mutating another instance.
 - Calling `commit` inside an effect that depends on `db` → infinite save loop.
-- External agent writes: building a fresh DB instead of mutating the downloaded remote (resets `settings`/`deviceId`), editing `data.json` directly, touching `lastSyncAt` (disturbs client auto-sync), completing a recurring task without `buildNextTask` (stalls the series), or creating a list/group without the user's confirmation (MCP elicitation or CLI `--confirm`).
+- External agent writes: building a fresh DB instead of mutating the downloaded remote (resets `settings`/`deviceId`), editing `data.json` directly, touching `lastSyncAt` (disturbs client auto-sync), uploading `normalizeDb`-mutated settings instead of the raw remote `settings` (injects legacy `desktopWidget` → `desktopWidgets` migration into the remote), completing a recurring task without `buildNextTask` (stalls the series), or creating a list/group without the user's confirmation (MCP elicitation or CLI `--confirm`).
