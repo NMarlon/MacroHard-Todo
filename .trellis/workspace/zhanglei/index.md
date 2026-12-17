@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 34
-- **Last Active**: 2026-12-13
+- **Total Sessions**: 35
+- **Last Active**: 2026-12-17
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1039 | Active |
+| `journal-1.md` | ~1075 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 35 | 2026-12-17 | 任务字段三端能力对齐（PC 基准） | `9c5fea3`, `b59d914` | `master` |
 | 34 | 2026-12-13 | 补齐 Codex 的 Trellis 项目配置 | `fb11661` | `master` |
 | 33 | 2026-12-13 | 移动端空态插画、Issue #24 修复、日程两步选区间与双端 Fluent 2 完成音效/分级震动 | `ced4bf2`..`927aed4` | `master` |
 | 32 | 2026-12-12 | 移动端四档抽屉规范统一、提醒与 PC 对齐、我的一天对称分组与丝滑日切换 | `d89d2e5`..`05ff262` | `master` |

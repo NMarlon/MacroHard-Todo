@@ -1037,3 +1037,39 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 在 Codex /hooks 中核对授权并验证新会话自动注入。
+
+
+## Session 35: 任务字段三端能力对齐（PC 基准）
+<!-- trellis-session: v=2 fp=e8934f670507c7a6 -->
+
+**Date**: 2026-12-17
+**Task**: 任务字段三端能力对齐（PC 基准）
+**Branch**: `master`
+
+### Summary
+
+补齐 AI CLI/MCP 对 Task 模型字段的创建、修改与筛选，修复远端 settings 保真，并完成 PC CDP / Android adb UI E2E 与归档。
+
+### Main Changes
+
+- AI CLI/MCP 支持 tags/recurrence/timeblock/多提醒/update_step/kind+tag 筛选，复用 core 归一化与校验
+- 远端 settings 原样上传，避免 normalizeDb 的 desktopWidget→desktopWidgets 迁移写回远端
+- 新增真实 WebDAV CLI/MCP 自动化 E2E 与 PC CDP / Android adb UI E2E 脚本及截图产物
+- 同步文档与 state-management spec，归档任务 12-16-task-field-parity
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9c5fea3` | feat(agent-bridge): align task fields with PC baseline |
+| `b59d914` | chore(task): archive 12-16-task-field-parity |
+
+### Testing
+
+- [OK] npm run agent:typecheck 通过；npm run agent:test 9 文件 199 测试通过；npm run mobile:typecheck 通过
+- [OK] Windows CDP E2E Phase1 59 checks + Phase2 14 checks 通过，0 JS 异常
+- [OK] Android adb E2E 38 checks 通过（MuMu Android 15，重启持久化）
+
+### Status
+
+[OK] **Completed**
