@@ -21,7 +21,8 @@
   "children": [
     "12-15-widgets-v6-core",
     "12-15-widgets-v6-windows",
-    "12-15-widgets-v6-android"
+    "12-15-widgets-v6-android",
+    "12-17-widgets-list-smart-views"
   ],
   "parent": null,
   "relatedFiles": [],

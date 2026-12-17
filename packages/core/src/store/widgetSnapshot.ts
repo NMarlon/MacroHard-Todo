@@ -11,19 +11,24 @@ import {
   isEventTask,
   isTaskAllDay,
   isTaskOverdueOnDate,
+  isTaskActiveOnDate,
   isValidHHmm,
   isValidISODate,
   minutesToHHmm,
   sanitizeTaskTimeblock,
 } from "../domain/schedule";
 import { isCalendarItemEnded, taskCalendarRange } from "../domain/calendar";
-import { resolveLocale, type Locale } from "../i18n";
+import { resolveLocale, t, type Locale, type MessageKey } from "../i18n";
 import {
+  DEFAULT_LIST_ID,
+  DESKTOP_WIDGET_SMART_VIEWS,
   activeLists,
   activeTasks,
   displayListName,
+  isDesktopWidgetListViewKey,
   resolveWeekStartsOn,
   type DB,
+  type DesktopWidgetListViewKey,
   type Task,
   type TaskTimeblock,
   type WeekStartDay,
@@ -33,6 +38,10 @@ import {
   isTaskInMyDay,
   myDayOptionsFromSettings,
   sortTasks,
+  completedTasksForView,
+  eventsForView,
+  tasksForView,
+  type View,
 } from "../domain/views";
 import {
   buildCompletionStats,
@@ -320,6 +329,209 @@ export interface WidgetCalendarSnapshotOptions {
 
 function formatLocalHHmm(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+export interface WidgetTaskListViewOption {
+  key: DesktopWidgetListViewKey;
+  label: string;
+  kind: "smart" | "list";
+  color?: string;
+}
+
+const WIDGET_SMART_OPTIONS: readonly {
+  key: DesktopWidgetListViewKey;
+  labelKey: MessageKey;
+}[] = [
+  { key: "smart:myday", labelKey: "view.myday" },
+  { key: "smart:tomorrow", labelKey: "view.tomorrow" },
+  { key: "smart:important", labelKey: "view.important" },
+  { key: "smart:planned", labelKey: "view.planned" },
+  { key: "smart:all", labelKey: "view.all" },
+  { key: "smart:completed", labelKey: "view.completed" },
+];
+
+/** 清单组件下拉选项：核心智能列表，后接启用中的自建清单。 */
+export function desktopWidgetListViewOptions(
+  db: DB,
+  locale = resolveLocale(db.settings.language),
+): WidgetTaskListViewOption[] {
+  return [
+    ...WIDGET_SMART_OPTIONS.map((option) => ({
+      key: option.key,
+      label: t(option.labelKey, undefined, locale),
+      kind: "smart" as const,
+    })),
+    ...activeLists(db).map((list) => ({
+      key: `list:${list.id}` as const,
+      label: displayListName(list, locale),
+      kind: "list" as const,
+      color: listAccentColor(list.theme, true),
+    })),
+  ];
+}
+
+export interface WidgetTaskListSnapshot {
+  viewKey: DesktopWidgetListViewKey;
+  title: string;
+  entries: WidgetCalendarListEntry[];
+  events: WidgetCalendarItem[];
+  todoCount: number;
+  eventCount: number;
+  totalCount: number;
+  openCount: number;
+  hasValidView: boolean;
+  defaultListId: string;
+}
+
+export interface WidgetTaskListSnapshotOptions {
+  viewKey?: string;
+  today?: string;
+  now?: number;
+  nowTime?: string;
+  locale?: Locale;
+  includeCompleted?: boolean;
+  includeTimeblocks?: boolean;
+}
+
+/** 清单组件快照：与主应用共享智能清单筛选和排序，保留独立实例的视图选择。 */
+export function buildDesktopWidgetTaskListSnapshot(
+  db: DB,
+  options: WidgetTaskListSnapshotOptions = {},
+): WidgetTaskListSnapshot {
+  const now = options.now ?? Date.now();
+  const today = options.today ?? todayISO();
+  const nowTime = options.nowTime ?? formatLocalHHmm(new Date(now));
+  const locale = options.locale ?? resolveLocale(db.settings.language);
+  const key = isDesktopWidgetListViewKey(options.viewKey)
+    ? options.viewKey
+    : "smart:myday";
+  const lists = activeLists(db);
+  const listById = new Map(lists.map((list) => [list.id, list]));
+  let view: View;
+  let title: string;
+  let hasValidView = true;
+  if (key.startsWith("list:")) {
+    const list = listById.get(key.slice(5));
+    view = { type: "list", id: key.slice(5) };
+    title = list ? displayListName(list, locale) : t("widget.listUnavailable", undefined, locale);
+    hasValidView = Boolean(list);
+  } else {
+    const id = key.slice(6) as (typeof DESKTOP_WIDGET_SMART_VIEWS)[number];
+    view = { type: "smart", id };
+    const option = WIDGET_SMART_OPTIONS.find((item) => item.key === key);
+    title = option ? t(option.labelKey, undefined, locale) : t("view.myday", undefined, locale);
+  }
+  if (!hasValidView) {
+    return { viewKey: key, title, entries: [], events: [], todoCount: 0, eventCount: 0, totalCount: 0, openCount: 0, hasValidView, defaultListId: DEFAULT_LIST_ID };
+  }
+
+  const isCompletedView = view.type === "smart" && view.id === "completed";
+  const sort = db.settings.sortBy?.[key] ?? "manual";
+  const openTasks = sortTasks(
+    tasksForView(db, view, today).filter((task) => !isEventTask(task)),
+    sort,
+  );
+  const completed = !isCompletedView && options.includeCompleted
+    ? completedTasksForView(db, view, today)
+    : [];
+  const ordered = isCompletedView ? openTasks : [...openTasks, ...completed];
+  const includeTimeblocks = options.includeTimeblocks ?? true;
+  const entries: WidgetCalendarListEntry[] = ordered.map((task) => {
+    const list = listById.get(task.listId);
+    const steps = task.steps.filter((step) => !step.deletedAt);
+    const validDueDate = isValidISODate(task.dueDate) ? task.dueDate : undefined;
+    const dueTime = validDueDate && isValidHHmm(task.dueTime) ? task.dueTime : undefined;
+    const overdue = !task.completed && isTaskOverdueOnDate(task, today, nowTime);
+    const timeblock = includeTimeblocks ? sanitizeTaskTimeblock(task.timeblock) : undefined;
+    return {
+      taskId: task.id,
+      occurrenceId: task.occurrenceKey ?? task.id,
+      title: task.title,
+      listId: task.listId,
+      listName: displayListName(list, locale),
+      color: listAccentColor(list?.theme, true),
+      important: task.importance === "high",
+      checkable: true,
+      completed: task.completed,
+      overdue,
+      status: task.completed ? "completed" : overdue ? "overdue" : "open",
+      dueDate: validDueDate,
+      dueTime,
+      timeblock,
+      stepsTotal: steps.length,
+      stepsDone: steps.filter((step) => step.completed).length,
+    };
+  });
+  const focusDate = view.type === "smart" && view.id === "myday"
+    ? today
+    : view.type === "smart" && view.id === "tomorrow"
+      ? addDaysISO(today, 1)
+      : undefined;
+  const allEvents = eventsForView(db, { type: "smart", id: "all" }, today);
+  const eventTasks = focusDate
+    ? allEvents.filter((task) => isTaskActiveOnDate(task, focusDate))
+    : eventsForView(db, view, today);
+  const events: WidgetCalendarItem[] = [];
+  for (const task of eventTasks) {
+    const list = listById.get(task.listId);
+    const range = taskCalendarRange(task);
+    if (!range) continue;
+    const steps = task.steps.filter((step) => !step.deletedAt);
+    const validDueDate = isValidISODate(task.dueDate) ? task.dueDate : undefined;
+    const totalSpan = Math.max(0, daysBetweenISO(range.start, range.end));
+    const allDay = isTaskAllDay(task) || totalSpan > 0;
+    const startTime = !allDay && isValidHHmm(task.startTime) ? task.startTime : undefined;
+    const endTime = !allDay && isValidHHmm(task.dueTime)
+      ? task.dueTime
+      : startTime
+        ? formatEndMinutes(Math.min(1440, hhmmToMinutes(startTime) + 60))
+        : undefined;
+    const ended = isCalendarItemEnded(task, today);
+    const date = focusDate ?? range.start;
+    events.push({
+      key: `event:${task.occurrenceKey ?? task.id}:${date}`,
+      taskId: task.id,
+      occurrenceId: task.occurrenceKey ?? task.id,
+      date,
+      kind: "event",
+      display: allDay ? "allDayEvent" : "event",
+      status: ended ? "ended" : "open",
+      checkable: false,
+      title: task.title,
+      listId: task.listId,
+      listName: displayListName(list, locale),
+      color: listAccentColor(list?.theme, true),
+      important: task.importance === "high",
+      completed: false,
+      overdue: false,
+      ended,
+      allDay,
+      startDate: range.start,
+      endDate: range.end,
+      startTime,
+      endTime,
+      dueDate: validDueDate,
+      dueTime: validDueDate && isValidHHmm(task.dueTime) ? task.dueTime : undefined,
+      spanDayIndex: Math.max(1, daysBetweenISO(range.start, date) + 1),
+      spanDays: totalSpan + 1,
+      continuesBefore: date > range.start,
+      continuesAfter: date < range.end,
+      stepsTotal: steps.length,
+      stepsDone: steps.filter((step) => step.completed).length,
+    });
+  }
+  return {
+    viewKey: key,
+    title,
+    entries,
+    events,
+    todoCount: entries.length,
+    eventCount: events.length,
+    totalCount: entries.length + events.length,
+    openCount: entries.filter((entry) => !entry.completed).length,
+    hasValidView,
+    defaultListId: view.type === "list" ? view.id : DEFAULT_LIST_ID,
+  };
 }
 
 /** 解析含 `24:00` 结束时间的分钟数 */

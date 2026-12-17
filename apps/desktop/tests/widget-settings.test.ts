@@ -64,4 +64,15 @@ describe("desktop widget editor", () => {
     expect(applyWidgetEdit(state, "removed", { clickThrough: true })).toBeUndefined();
     expect(state.updateSettings).toHaveBeenCalledTimes(1);
   });
+
+  it("applies a selected smart list or custom list view immediately to the edited instance", () => {
+    const state = setup();
+    expect(applyWidgetEdit(state, "first", { type: "list" })).toBeUndefined();
+    expect(state.db.settings.desktopWidgets?.[0]).toMatchObject({ type: "list", viewKey: "smart:myday" });
+    expect(applyWidgetEdit(state, "second", { viewKey: "smart:completed" })).toBeUndefined();
+    expect(state.db.settings.desktopWidgets?.[1].viewKey).toBe("smart:completed");
+    expect(state.db.settings.desktopWidgets?.[0].viewKey).toBe("smart:myday");
+    expect(applyWidgetEdit(state, "second", { viewKey: "list:work" })).toBeUndefined();
+    expect(state.db.settings.desktopWidgets?.[1].viewKey).toBe("list:work");
+  });
 });

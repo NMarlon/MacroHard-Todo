@@ -9,7 +9,7 @@ import {
 type WindowEdit = Pick<DesktopWidgetInstance, "clickThrough">;
 export type WidgetEdit =
   | WindowEdit
-  | Partial<Pick<DesktopWidgetInstance, "type" | "includeCompleted" | "includeTimeblocks" | "opacity">>
+  | Partial<Pick<DesktopWidgetInstance, "type" | "viewKey" | "includeCompleted" | "includeTimeblocks" | "opacity">>
   | { toggleSource: string };
 
 export function selectedWidgetSources(instance: DesktopWidgetInstance, activeIds: string[]) {
@@ -41,7 +41,7 @@ export function applyWidgetEdit(
     if (next.length === 0) return;
     patch = { sourceIds: next.length === ids.length ? undefined : next };
   } else {
-    patch = edit;
+    patch = { ...edit };
   }
 
   updateSettings(

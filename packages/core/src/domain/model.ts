@@ -540,6 +540,29 @@ export function normalizeDesktopWidgetSettings(
 /** 第六版小组件类型：日 / 周 / 月 / 清单 */
 export type DesktopWidgetType = "day" | "week" | "month" | "list";
 
+/** 清单组件可选的智能列表；日历由日/周/月组件承载。 */
+export const DESKTOP_WIDGET_SMART_VIEWS = [
+  "myday",
+  "tomorrow",
+  "important",
+  "planned",
+  "all",
+  "completed",
+] as const;
+export type DesktopWidgetSmartViewId = (typeof DESKTOP_WIDGET_SMART_VIEWS)[number];
+export type DesktopWidgetListViewKey =
+  | `smart:${DesktopWidgetSmartViewId}`
+  | `list:${string}`;
+
+export function isDesktopWidgetListViewKey(
+  value: unknown,
+): value is DesktopWidgetListViewKey {
+  if (typeof value !== "string") return false;
+  if (value.startsWith("list:")) return value.length > 5;
+  return value.startsWith("smart:") &&
+    (DESKTOP_WIDGET_SMART_VIEWS as readonly string[]).includes(value.slice(6));
+}
+
 export function isValidDesktopWidgetType(
   value: unknown,
 ): value is DesktopWidgetType {
@@ -564,6 +587,8 @@ export interface DesktopWidgetInstance {
   enabled: boolean;
   /** 当前选中的日期（YYYY-MM-DD），用于日/周/月组件翻页与切回今天 */
   dateISO: string;
+  /** 清单组件当前选择的智能列表或自建清单，每个实例独立保存 */
+  viewKey?: DesktopWidgetListViewKey;
   /**
    * 勾选的来源清单 ID；`undefined` 表示全部启用清单。
    * 显式空数组表示无有效来源（显示重新配置入口），不会自动放宽筛选。
@@ -638,11 +663,18 @@ export function normalizeDesktopWidgetInstance(
         ),
       )
     : undefined;
+  const viewKey: DesktopWidgetListViewKey | undefined =
+    type !== "list"
+      ? undefined
+      : isDesktopWidgetListViewKey(raw?.viewKey)
+        ? raw.viewKey
+        : "smart:myday";
   return {
     id: normalizeWidgetInstanceId(raw?.id, index),
     type,
     enabled: typeof raw?.enabled === "boolean" ? raw.enabled : true,
     dateISO: isValidWidgetDateISO(raw?.dateISO) ? raw.dateISO : todayISO(),
+    viewKey,
     sourceIds,
     includeCompleted:
       typeof raw?.includeCompleted === "boolean" ? raw.includeCompleted : false,
@@ -793,6 +825,7 @@ export function createDesktopWidgetInstance(
       id,
       type,
       enabled: true,
+      viewKey: type === "list" ? "smart:myday" : undefined,
       dateISO: options?.dateISO,
       sourceIds: undefined,
       includeCompleted: false,

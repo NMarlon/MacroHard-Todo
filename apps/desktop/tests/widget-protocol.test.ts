@@ -7,6 +7,8 @@ import {
   LEGACY_WIDGET_INSTANCE_ID,
   findActionInstance,
   normalizeWidgetAction,
+  parseWidgetViewKey,
+  widgetListAddDefaults,
   parseWidgetInstanceParam,
   resolveWidgetInstance,
   widgetWindowLabel,
@@ -155,5 +157,21 @@ describe("v6 widget protocol instance routing", () => {
         remaining,
       ),
     ).not.toBeNull();
+  });
+
+  it("maps every list widget view to the corresponding main-app view", () => {
+    expect(parseWidgetViewKey("smart:all")).toEqual({ type: "smart", id: "all" });
+    expect(parseWidgetViewKey("smart:completed")).toEqual({ type: "smart", id: "completed" });
+    expect(parseWidgetViewKey("smart:planned")).toEqual({ type: "smart", id: "planned" });
+    expect(parseWidgetViewKey("list:work")).toEqual({ type: "list", id: "work" });
+  });
+
+  it("assigns quick-add defaults according to the selected smart list", () => {
+    expect(widgetListAddDefaults("smart:myday", "2026-12-17")).toEqual({ myDay: "2026-12-17" });
+    expect(widgetListAddDefaults("smart:important", "2026-12-17")).toEqual({ important: true });
+    expect(widgetListAddDefaults("smart:planned", "2026-12-17")).toEqual({ dueDate: "2026-12-17" });
+    expect(widgetListAddDefaults("smart:tomorrow", "2026-12-17")).toEqual({ dueDate: "2026-12-18" });
+    expect(widgetListAddDefaults("smart:all", "2026-12-17")).toEqual({});
+    expect(widgetListAddDefaults("list:work", "2026-12-17")).toEqual({});
   });
 });

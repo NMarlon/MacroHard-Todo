@@ -8,6 +8,7 @@ import {
   activeLists,
   createDesktopWidgetInstance,
   createLogger,
+  desktopWidgetListViewOptions,
   displayListName,
   formatLogError,
   getAgentBridgeReadiness,
@@ -21,6 +22,7 @@ import {
   updateDesktopWidgetInstance,
   type AppBadgeMode,
   type DesktopWidgetInstance,
+  type DesktopWidgetListViewKey,
   type DesktopWidgetType,
   type LanguageSetting,
   type MessageKey,
@@ -377,6 +379,7 @@ export function SettingsPage() {
     );
 
   const widgetSources = activeLists(db);
+  const widgetViewOptions = desktopWidgetListViewOptions(db, locale);
   const layerLabel = (mode: DesktopWidgetInstance["pinMode"]) =>
     t(mode === "top" ? "widget.pinTopShort" : "widget.pinBottomShort");
   const widgetUiDark = document.documentElement.dataset.theme === "dark";
@@ -926,12 +929,15 @@ export function SettingsPage() {
                   <div className="widget-instance-list">
                     {widgetInstances.map((instance) => {
                       const name = widgetTypeLabel(instance.type);
-                      const sources = instance.sourceIds === undefined
-                        ? t("widget.allSources")
-                        : widgetSources
-                            .filter((source) => instance.sourceIds?.includes(source.id))
-                            .map((source) => displayListName(source, locale))
-                            .join(" / ") || t("widget.noSource");
+                      const sources = instance.type === "list"
+                        ? widgetViewOptions.find((option) => option.key === instance.viewKey)?.label ??
+                          t("widget.listUnavailable")
+                        : instance.sourceIds === undefined
+                          ? t("widget.allSources")
+                          : widgetSources
+                              .filter((source) => instance.sourceIds?.includes(source.id))
+                              .map((source) => displayListName(source, locale))
+                              .join(" / ") || t("widget.noSource");
                       const description = `${layerLabel(instance.pinMode)} · ${sources}`;
                       return (
                         <div
@@ -1006,45 +1012,77 @@ export function SettingsPage() {
                         </button>
                       ))}
                     </div>
-                    <div className="widget-editor-field widget-editor-field-top">
-                      <span className="widget-editor-label">
-                        {t("widget.sources")}
-                      </span>
-                      <div
-                        className="widget-editor-sources"
-                        role="group"
-                        aria-label={t("widget.sources")}
-                      >
-                        {widgetSources.map((list) => {
-                          const checked = selectedSources.includes(list.id);
-                          return (
-                            <label
-                              key={list.id}
-                              className="widget-editor-source"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                disabled={checked && selectedSources.length === 1}
-                                onChange={() => editWidget({ toggleSource: list.id })}
-                              />
-                              <i
-                                style={{
-                                  background: listAccentColor(
-                                    list.theme,
-                                    widgetUiDark,
-                                  ),
-                                }}
-                              />
-                              <span title={displayListName(list, locale)}>{displayListName(list, locale)}</span>
-                            </label>
-                          );
-                        })}
+                    {editingWidget.type === "list" ? (
+                      <div className="widget-editor-field">
+                        <span className="widget-editor-label">
+                          {t("widget.chooseView")}
+                        </span>
+                        <select
+                          className="settings-select widget-editor-view"
+                          aria-label={t("widget.chooseView")}
+                          value={editingWidget.viewKey ?? "smart:myday"}
+                          onChange={(event) =>
+                            editWidget({ viewKey: event.target.value as DesktopWidgetListViewKey })
+                          }
+                        >
+                          {!widgetViewOptions.some((option) => option.key === editingWidget.viewKey) ? (
+                            <option value={editingWidget.viewKey ?? "smart:myday"} disabled>
+                              {t("widget.listUnavailable")}
+                            </option>
+                          ) : null}
+                          <optgroup label={t("widget.smartLists")}>
+                            {widgetViewOptions.filter((option) => option.kind === "smart").map((option) => (
+                              <option key={option.key} value={option.key}>{option.label}</option>
+                            ))}
+                          </optgroup>
+                          <optgroup label={t("widget.customLists")}>
+                            {widgetViewOptions.filter((option) => option.kind === "list").map((option) => (
+                              <option key={option.key} value={option.key}>{option.label}</option>
+                            ))}
+                          </optgroup>
+                        </select>
                       </div>
-                      {selectedSources.length === 0 && (
-                        <p className="widget-editor-hint" role="alert">{t("widget.noSource")}</p>
-                      )}
-                    </div>
+                    ) : (
+                      <div className="widget-editor-field widget-editor-field-top">
+                        <span className="widget-editor-label">
+                          {t("widget.sources")}
+                        </span>
+                        <div
+                          className="widget-editor-sources"
+                          role="group"
+                          aria-label={t("widget.sources")}
+                        >
+                          {widgetSources.map((list) => {
+                            const checked = selectedSources.includes(list.id);
+                            return (
+                              <label
+                                key={list.id}
+                                className="widget-editor-source"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={checked && selectedSources.length === 1}
+                                  onChange={() => editWidget({ toggleSource: list.id })}
+                                />
+                                <i
+                                  style={{
+                                    background: listAccentColor(
+                                      list.theme,
+                                      widgetUiDark,
+                                    ),
+                                  }}
+                                />
+                                <span title={displayListName(list, locale)}>{displayListName(list, locale)}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                        {selectedSources.length === 0 && (
+                          <p className="widget-editor-hint" role="alert">{t("widget.noSource")}</p>
+                        )}
+                      </div>
+                    )}
                     <div className="widget-editor-field">
                       <span className="widget-editor-label">
                         {t("widget.showCompleted")}

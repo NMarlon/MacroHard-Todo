@@ -190,7 +190,7 @@ export function isSmartViewVisible(
   return true;
 }
 
-export function tasksForView(db: DB, view: View): Task[] {
+export function tasksForView(db: DB, view: View, today = todayISO()): Task[] {
   const all = activeTasks(db);
   if (view.type === "list") {
     return all
@@ -199,14 +199,13 @@ export function tasksForView(db: DB, view: View): Task[] {
   }
   switch (view.id) {
     case "myday": {
-      const today = todayISO();
       const myDayOpts = myDayOptionsFromSettings(db.settings);
       return all
         .filter((t) => !t.completed && isTaskInMyDay(t, today, myDayOpts))
         .sort((a, b) => a.order - b.order);
     }
     case "tomorrow": {
-      const tomorrow = tomorrowISO();
+      const tomorrow = tomorrowISO(today);
       const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
       return all
         .filter((t) => !t.completed && isTaskInTomorrow(t, tomorrow, includeDueTomorrow))
@@ -510,7 +509,11 @@ export function defaultCollapsedSections(viewKey: string): string[] {
 }
 
 /** 底部「已完成 N」区；返回 [] 表示该视图不显示已完成区 */
-export function completedTasksForView(db: DB, view: View): Task[] {
+export function completedTasksForView(
+  db: DB,
+  view: View,
+  today = todayISO(),
+): Task[] {
   const all = activeTasks(db);
   if (view.type === "list") {
     return all
@@ -519,7 +522,6 @@ export function completedTasksForView(db: DB, view: View): Task[] {
   }
   switch (view.id) {
     case "myday": {
-      const today = todayISO();
       const myDayOpts = myDayOptionsFromSettings(db.settings);
       return all
         .filter(
@@ -529,7 +531,7 @@ export function completedTasksForView(db: DB, view: View): Task[] {
         .sort(byCompletedAtDesc);
     }
     case "tomorrow": {
-      const tomorrow = tomorrowISO();
+      const tomorrow = tomorrowISO(today);
       const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
       return all
         .filter(

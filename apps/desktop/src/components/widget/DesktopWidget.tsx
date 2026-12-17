@@ -11,6 +11,7 @@ import {
   DEFAULT_LIST_ID,
   activeLists,
   addDaysISO,
+  buildDesktopWidgetTaskListSnapshot,
   buildWidgetCalendarSnapshot,
   calendarMonthGrid,
   calendarWeekDays,
@@ -18,6 +19,7 @@ import {
   daysBetweenISO,
   displayListName,
   dueDateLabel,
+  desktopWidgetListViewOptions,
   formatYearMonth,
   isoToDate,
   normalizeDb,
@@ -40,6 +42,7 @@ import {
 } from "@macrohard-todo/core";
 import { api } from "../../adapter/api";
 import { WidgetResizeHandles, WidgetWindowButtons } from "./WidgetWindowControls";
+import { WidgetListViewPicker } from "./WidgetListViewPicker";
 import {
   CalendarCheckIcon,
   CalendarDaysIcon,
@@ -59,6 +62,7 @@ import {
   WIDGET_EVENT_STATE,
   parseWidgetInstanceParam,
   resolveWidgetInstance,
+  widgetListAddDefaults,
   type WidgetActionPayload,
   type WidgetStatePayload,
 } from "./widgetProtocol";
@@ -455,6 +459,13 @@ function TimelineGrid({
           );
         })}
       </div>
+      <SelectedDayDueBar
+        day={allDays.get(selectedDate)}
+        locale={locale}
+        onOpen={onOpen}
+        onToggle={onToggle}
+        onOpenDay={() => onOpenDay(selectedDate)}
+      />
       <div className="w6-allday-row">
         <span className="w6-gutter">{t("widget.allDay", undefined, locale)}</span>
         {days.map((day) => (
@@ -507,7 +518,8 @@ function TimelineGrid({
                 (item) =>
                   (item.display === "event" || item.display === "timeblock") &&
                   item.startTime &&
-                  item.endTime,
+                  item.endTime ||
+                  (item.display === "due" && Boolean(item.dueTime)),
               );
               return (
                 <div
@@ -515,8 +527,10 @@ function TimelineGrid({
                   className={`w6-lane ${day.date === selectedDate ? "selected" : ""}`}
                 >
                   {timed.map((item) => {
-                    const start = timeToMinutes(item.startTime!);
-                    const end = Math.max(start + 15, timeToMinutes(item.endTime!));
+                    const start = timeToMinutes(item.startTime ?? item.dueTime!);
+                    const end = item.endTime
+                      ? Math.max(start + 15, timeToMinutes(item.endTime))
+                      : start + 30;
                     const top = (start / 60) * HOUR_HEIGHT;
                     const height = Math.max(
                       20,
@@ -529,7 +543,7 @@ function TimelineGrid({
                       <button
                         key={item.key}
                         type="button"
-                        className={`w6-slot ${item.kind === "event" ? "is-event" : ""} ${item.completed ? "past" : ""} ${item.overdue ? "overdue" : ""} ${item.display === "timeblock" ? "timeblock" : ""}`}
+                        className={`w6-slot ${item.kind === "event" ? "is-event" : ""} ${item.completed ? "past" : ""} ${item.overdue ? "overdue" : ""} ${item.display === "timeblock" ? "timeblock" : ""} ${item.display === "due" ? "deadline" : ""}`}
                         style={
                           {
                             "--w6-color": item.color,
@@ -574,44 +588,43 @@ function TimelineGrid({
           </div>
         </div>
       </div>
-      <SelectedDayBottom
-        day={allDays.get(selectedDate)}
-        locale={locale}
-        today={today}
-        onOpen={onOpen}
-        onToggle={onToggle}
-        onOpenDay={() => onOpenDay(selectedDate)}
-      />
     </div>
   );
 }
 
-function SelectedDayBottom({
+/** 时间轴顶部只展示选中日期的全天截止待办；带时分的截止项已在时间轴对应位置展示。 */
+export function selectSelectedDayDueTodos(day: WidgetCalendarDay | undefined) {
+  if (!day) return [];
+  return day.items.filter(
+    (item) =>
+      item.kind === "todo" &&
+      item.display === "due" &&
+      item.dueDate === day.date &&
+      !item.dueTime,
+  );
+}
+
+function SelectedDayDueBar({
   day,
   locale,
-  today,
   onOpen,
   onToggle,
   onOpenDay,
 }: {
   day: WidgetCalendarDay | undefined;
   locale: Locale;
-  today: string;
   onOpen: (item: WidgetCalendarItem) => void;
   onToggle: (item: WidgetCalendarItem) => void;
   onOpenDay: () => void;
 }) {
-  const todos = (day?.items ?? []).filter(
-    (item) => item.kind === "todo" && item.display === "due",
-  );
+  const todos = selectSelectedDayDueTodos(day);
   const overlap = day?.overlaps[0];
   if (todos.length === 0 && !overlap) return null;
   return (
-    <div className="w6-bottomline">
-      <strong>
-        {formatDayShort(day?.date ?? today, locale)}{" "}
-        {t("widget.due", undefined, locale)}
-      </strong>
+    <div className="w6-duebar">
+      {todos.length > 0 ? (
+        <span className="w6-gutter">{t("widget.due", undefined, locale)}</span>
+      ) : null}
       {todos.slice(0, 2).map((item) => (
         <button
           key={item.key}
@@ -902,6 +915,10 @@ export function DesktopWidget() {
   const [addOpen, setAddOpen] = useState(false);
   // 未手动浏览时跟随本地日期，包括跨天和重启。
   const [monthDate, setMonthDate] = useState<string>();
+  const [collapsedListSections, setCollapsedListSections] = useState({
+    event: false,
+    todo: false,
+  });
   const [draftTitle, setDraftTitle] = useState("");
   const [draftListId, setDraftListId] = useState(DEFAULT_LIST_ID);
   const [detail, setDetail] = useState<
@@ -1082,6 +1099,30 @@ export function DesktopWidget() {
     range,
   ]);
 
+  const listSnapshot = useMemo(
+    () =>
+      db && instance && type === "list"
+        ? buildDesktopWidgetTaskListSnapshot(db, {
+            viewKey: instance.viewKey,
+            today,
+            now: now.getTime(),
+            nowTime,
+            locale,
+            includeCompleted: instance.includeCompleted,
+            includeTimeblocks: instance.includeTimeblocks,
+          })
+        : null,
+    [db, instance, type, today, now, nowTime, locale],
+  );
+  const listViewOptions = useMemo(
+    () => (db ? desktopWidgetListViewOptions(db, locale) : []),
+    [db, locale],
+  );
+  const listViewKey = listSnapshot?.viewKey;
+  useEffect(() => {
+    setCollapsedListSections({ event: false, todo: false });
+  }, [listViewKey]);
+
   const dayMap = useMemo(() => {
     const map = new Map<string, WidgetCalendarDay>();
     for (const day of snapshot?.days ?? []) map.set(day.date, day);
@@ -1091,6 +1132,12 @@ export function DesktopWidget() {
   const selectedDay = dayMap.get(selectedDate);
   const lists = useMemo(() => (db ? activeLists(db) : []), [db]);
   const effectiveLists = useMemo(() => {
+    if (type === "list") {
+      return lists.map((list) => ({
+        id: list.id,
+        name: displayListName(list, locale),
+      }));
+    }
     if (!snapshot) return [];
     const ids = new Set(snapshot.selectedSourceIds);
     return snapshot.sources
@@ -1099,7 +1146,7 @@ export function DesktopWidget() {
         id: source.id,
         name: source.name,
       }));
-  }, [snapshot]);
+  }, [snapshot, type, lists, locale]);
 
   const compact = width < 735;
   const instanceId = instance?.id ?? null;
@@ -1122,8 +1169,11 @@ export function DesktopWidget() {
   };
 
   const openAdd = () => {
+    const preferredList = type === "list" ? listSnapshot?.defaultListId : undefined;
     const defaultList =
-      effectiveLists[0]?.id ??
+      (preferredList && effectiveLists.some((list) => list.id === preferredList)
+        ? preferredList
+        : effectiveLists[0]?.id) ??
       snapshot?.sources[0]?.id ??
       DEFAULT_LIST_ID;
     setDraftListId(defaultList);
@@ -1134,12 +1184,15 @@ export function DesktopWidget() {
   const submitAdd = () => {
     const title = draftTitle.trim();
     if (!title || !instanceId) return;
+    const defaults = type === "list" && listSnapshot
+      ? widgetListAddDefaults(listSnapshot.viewKey, today)
+      : { dueDate: selectedDate };
     sendAction({
       type: "addTask",
       instanceId,
       listId: draftListId || DEFAULT_LIST_ID,
       title,
-      dueDate: type === "list" ? today : selectedDate,
+      ...defaults,
       kind: "todo",
     });
     setDraftTitle("");
@@ -1193,6 +1246,9 @@ export function DesktopWidget() {
     if (type === "day") {
       return formatDayTitle(selectedDate, locale);
     }
+    if (type === "list") {
+      return listSnapshot?.title ?? t("widget.myTodos", undefined, locale);
+    }
     const selected = snapshot?.sources.filter((s) =>
       snapshot.selectedSourceIds.includes(s.id),
     );
@@ -1200,14 +1256,26 @@ export function DesktopWidget() {
     return t("widget.myTodos", undefined, locale);
   })();
 
-  const listEntries = snapshot?.list.entries ?? [];
-  const noSource = snapshot !== null && !snapshot.hasValidSource;
+  const listEntries = listSnapshot?.entries ?? [];
+  const listEvents = listSnapshot?.events ?? [];
+  const noSource = type !== "list" && snapshot !== null && !snapshot.hasValidSource;
+  const canAdd =
+    type !== "list" ||
+    Boolean(
+      listSnapshot?.hasValidView &&
+      listSnapshot.viewKey !== "smart:completed",
+    );
   const emptyForType = (() => {
     if (!snapshot) return true;
     if (noSource) return false;
-    if (type === "list") return listEntries.length === 0;
+    if (type === "list") return !listSnapshot?.hasValidView || listSnapshot.totalCount === 0;
     return snapshot.days.every((day) => day.totalCount === 0);
   })();
+  const listEmptyText = !listSnapshot?.hasValidView
+    ? t("widget.listUnavailable", undefined, locale)
+    : listViewKey === "smart:completed"
+      ? t("widget.emptyCompleted", undefined, locale)
+      : t("widget.emptyAgenda", undefined, locale);
 
   const dialogTitle = (() => {
     if (!detail) return "";
@@ -1233,7 +1301,10 @@ export function DesktopWidget() {
         className="w6-header"
         data-tauri-drag-region={instance.locked ? undefined : ""}
       >
-        <div className="w6-header-title" data-tauri-drag-region={instance.locked ? undefined : ""}>
+        <div
+          className="w6-header-title"
+          data-tauri-drag-region={type !== "list" && !instance.locked ? "" : undefined}
+        >
           {type !== "list" ? (
             <>
               <button
@@ -1269,25 +1340,35 @@ export function DesktopWidget() {
               </button>
             </>
           ) : null}
-          <b className="w6-title" data-tauri-drag-region={instance.locked ? undefined : ""}>
-            {headerTitle}
-          </b>
           {type === "list" ? (
-            <span className="w6-count">
-              {snapshot?.list.openCount ?? 0}
-            </span>
-          ) : null}
+            <WidgetListViewPicker
+              options={listViewOptions}
+              value={listSnapshot?.viewKey ?? instance.viewKey ?? "smart:myday"}
+              locale={locale}
+              onSelect={(viewKey) => {
+                updatePrefs({ viewKey });
+                setAddOpen(false);
+                setDetail(null);
+              }}
+            />
+          ) : (
+            <b className="w6-title" data-tauri-drag-region={instance.locked ? undefined : ""}>
+              {headerTitle}
+            </b>
+          )}
         </div>
         <div className="w6-header-actions">
-          <button
-            type="button"
-            className="w6-icon-btn"
-            title={t("widget.addTodo", undefined, locale)}
-            aria-label={t("widget.addTodo", undefined, locale)}
-            onClick={() => (addOpen ? setAddOpen(false) : openAdd())}
-          >
-            <PlusIcon size={15} />
-          </button>
+          {canAdd ? (
+            <button
+              type="button"
+              className="w6-icon-btn"
+              title={t("widget.addTodo", undefined, locale)}
+              aria-label={t("widget.addTodo", undefined, locale)}
+              onClick={() => (addOpen ? setAddOpen(false) : openAdd())}
+            >
+              <PlusIcon size={15} />
+            </button>
+          ) : null}
           <WidgetWindowButtons instance={instance} locale={locale} onChange={updatePrefs} />
           <button
             type="button"
@@ -1364,7 +1445,7 @@ export function DesktopWidget() {
             </button>
           </div>
         ) : emptyForType && type === "list" ? (
-          <div className="w6-empty">{t("widget.emptyList", undefined, locale)}</div>
+          <div className="w6-empty">{listEmptyText}</div>
         ) : type === "month" ? (
           <MonthView
             cells={monthCells}
@@ -1475,7 +1556,49 @@ export function DesktopWidget() {
           />
         ) : (
           <div className="w6-list">
-            {listEntries.map((entry) => (
+            {listEvents.length > 0 ? (
+              <button
+                type="button"
+                className="w6-divider w6-list-section-toggle"
+                aria-expanded={!collapsedListSections.event}
+                onClick={() => setCollapsedListSections((current) => ({ ...current, event: !current.event }))}
+              >
+                <span>{t("task.kind.event", undefined, locale)}</span>
+                <span className="w6-list-section-meta">
+                  {listEvents.length}
+                  {collapsedListSections.event
+                    ? <ChevronDownIcon size={13} strokeWidth={1.8} aria-hidden="true" />
+                    : <ChevronUpIcon size={13} strokeWidth={1.8} aria-hidden="true" />}
+                </span>
+              </button>
+            ) : null}
+            {!collapsedListSections.event && listEvents.map((item) => (
+              <AgendaEntry
+                key={item.key}
+                item={item}
+                locale={locale}
+                today={today}
+                onOpen={openItem}
+                onToggle={(entry) => toggleTask(entry.taskId)}
+              />
+            ))}
+            {listEntries.length > 0 ? (
+              <button
+                type="button"
+                className="w6-divider w6-list-section-toggle"
+                aria-expanded={!collapsedListSections.todo}
+                onClick={() => setCollapsedListSections((current) => ({ ...current, todo: !current.todo }))}
+              >
+                <span>{t("task.kind.todo", undefined, locale)}</span>
+                <span className="w6-list-section-meta">
+                  {listEntries.length}
+                  {collapsedListSections.todo
+                    ? <ChevronDownIcon size={13} strokeWidth={1.8} aria-hidden="true" />
+                    : <ChevronUpIcon size={13} strokeWidth={1.8} aria-hidden="true" />}
+                </span>
+              </button>
+            ) : null}
+            {!collapsedListSections.todo && listEntries.map((entry) => (
               <ListEntryRow
                 key={entry.taskId}
                 entry={entry}
@@ -1485,6 +1608,9 @@ export function DesktopWidget() {
                 onToggle={toggleTask}
               />
             ))}
+            {listEntries.length === 0 && listEvents.length === 0 ? (
+              <div className="w6-empty">{listEmptyText}</div>
+            ) : null}
           </div>
         )}
       </div>
@@ -1581,7 +1707,12 @@ export function DesktopWidget() {
                     <button
                       type="button"
                       className="w6-secondary-btn"
-                      onClick={() => openMain(undefined, detail.item.taskId)}
+                      onClick={() =>
+                        openMain(
+                          type === "list" ? listSnapshot?.viewKey : undefined,
+                          detail.item.taskId,
+                        )
+                      }
                     >
                       {t("widget.openMain", undefined, locale)}
                     </button>
@@ -1633,7 +1764,10 @@ export function DesktopWidget() {
                       type="button"
                       className="w6-secondary-btn"
                       onClick={() =>
-                        openMain(undefined, detail.entry.taskId)
+                        openMain(
+                          type === "list" ? listSnapshot?.viewKey : undefined,
+                          detail.entry.taskId,
+                        )
                       }
                     >
                       {t("widget.openMain", undefined, locale)}

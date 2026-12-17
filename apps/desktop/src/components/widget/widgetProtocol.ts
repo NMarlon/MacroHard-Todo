@@ -1,3 +1,7 @@
+import {
+  addDaysISO,
+  type DesktopWidgetListViewKey,
+} from "@macrohard-todo/core";
 import type {
   DB,
   DesktopWidgetInstance,
@@ -15,6 +19,20 @@ export const TRAY_EVENT_TOGGLE_WIDGET = "toggle-desktop-widget";
 export const TRAY_EVENT_TOGGLE_CLICKTHROUGH = "toggle-widget-clickthrough";
 
 export const LEGACY_WIDGET_INSTANCE_ID = "widget-legacy";
+
+/** 清单组件按所选智能列表补充新待办的归属语义。 */
+export function widgetListAddDefaults(
+  viewKey: DesktopWidgetListViewKey,
+  today: string,
+): { myDay?: string; dueDate?: string; important?: true } {
+  switch (viewKey) {
+    case "smart:myday": return { myDay: today };
+    case "smart:important": return { important: true };
+    case "smart:planned": return { dueDate: today };
+    case "smart:tomorrow": return { dueDate: addDaysISO(today, 1) };
+    default: return {};
+  }
+}
 
 export interface WidgetStatePayload {
   db: DB;
@@ -78,6 +96,8 @@ const ALLOWED_SMART_VIEWS: readonly SmartViewId[] = [
   "important",
   "planned",
   "calendar",
+  "all",
+  "completed",
 ];
 
 export function parseWidgetViewKey(viewKey: string): View {
