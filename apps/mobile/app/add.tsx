@@ -14,15 +14,21 @@ import { ChevronLeft, Plus } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
   activeLists,
+  addDaysISO,
   displayListName,
+  todayISO,
 } from "@macrohard-todo/core";
 import { useI18n } from "../src/hooks/useI18n";
 import { usePalette } from "../src/theme/colors";
 import { useMobileStore } from "../src/store/useMobileStore";
 
-/** 桌面「添加任务」组件打开的轻量快速添加页。 */
+/** 桌面「添加任务」与 V6 小组件打开的轻量快速添加页。 */
 export default function AddTaskScreen() {
-  const { listId } = useLocalSearchParams<{ listId?: string }>();
+  const { listId, viewKey, dueDate } = useLocalSearchParams<{
+    listId?: string;
+    viewKey?: string;
+    dueDate?: string;
+  }>();
   const insets = useSafeAreaInsets();
   const palette = usePalette();
   const { locale, t } = useI18n();
@@ -30,15 +36,79 @@ export default function AddTaskScreen() {
   const addTask = useMobileStore((s) => s.addTask);
 
   const lists = activeLists(db);
+  const resolvedListId =
+    viewKey && viewKey.startsWith("list:") ? viewKey.slice(5) : listId;
   const target =
-    lists.find((list) => list.id === listId) ?? lists[0] ?? undefined;
+    lists.find((list) => list.id === resolvedListId) ??
+    lists.find((list) => list.id === DEFAULT_LIST_ID) ??
+    lists[0] ??
+    undefined;
   const [title, setTitle] = useState("");
+
+  const viewHeaderLabel = (() => {
+    switch (viewKey) {
+      case "smart:myday":
+        return t("view.myday");
+      case "smart:tomorrow":
+        return t("view.tomorrow");
+      case "smart:important":
+        return t("view.important");
+      case "smart:planned":
+        return t("view.planned");
+      case "smart:all":
+        return t("view.all");
+      default:
+        return target ? displayListName(target, locale) : undefined;
+    }
+  })();
 
   const submit = () => {
     const trimmed = title.trim();
     if (!trimmed) return;
+    const today = todayISO();
     const targetListId = target?.id ?? DEFAULT_LIST_ID;
-    addTask({ listId: targetListId, title: trimmed });
+    const validDue =
+      dueDate && /^\d{4}-\d{2}-\d{2}$/.test(dueDate) ? dueDate : undefined;
+
+    if (viewKey === "smart:myday") {
+      addTask({ listId: DEFAULT_LIST_ID, title: trimmed, myDay: today });
+      router.replace("/list/smart:myday");
+      return;
+    }
+    if (viewKey === "smart:tomorrow") {
+      addTask({
+        listId: DEFAULT_LIST_ID,
+        title: trimmed,
+        dueDate: addDaysISO(today, 1),
+      });
+      router.replace("/list/smart:tomorrow");
+      return;
+    }
+    if (viewKey === "smart:important") {
+      addTask({
+        listId: DEFAULT_LIST_ID,
+        title: trimmed,
+        importance: "high",
+      });
+      router.replace("/list/smart:important");
+      return;
+    }
+    if (viewKey === "smart:planned") {
+      addTask({
+        listId: DEFAULT_LIST_ID,
+        title: trimmed,
+        dueDate: validDue ?? today,
+      });
+      router.replace("/list/smart:planned");
+      return;
+    }
+    if (viewKey === "smart:all") {
+      addTask({ listId: DEFAULT_LIST_ID, title: trimmed });
+      router.replace("/list/smart:all");
+      return;
+    }
+
+    addTask({ listId: targetListId, title: trimmed, dueDate: validDue });
     if (target) {
       router.replace(`/list/list:${target.id}`);
     } else {
@@ -72,9 +142,9 @@ export default function AddTaskScreen() {
         </View>
 
         <View style={styles.body}>
-          {target ? (
+          {viewHeaderLabel ? (
             <Text style={[styles.listName, { color: palette.textSecondary }]}>
-              {displayListName(target, locale)}
+              {viewHeaderLabel}
             </Text>
           ) : null}
           <TextInput

@@ -119,6 +119,25 @@ data class V6ListEntry(
     val stepsDone: Int,
 )
 
+data class V6ListViewOption(
+    val viewKey: String,
+    val label: String,
+    val kind: String,
+    val colorLight: String?,
+    val colorDark: String?,
+)
+
+data class V6ListViewSnapshot(
+    val viewKey: String,
+    val title: String,
+    val kind: String,
+    val missing: Boolean,
+    val supportsCompletedToggle: Boolean,
+    val canQuickAdd: Boolean,
+    val events: List<V6Item>,
+    val entries: List<V6ListEntry>,
+)
+
 data class V6Snapshot(
     val version: Int,
     val rangeStart: String,
@@ -133,6 +152,8 @@ data class V6Snapshot(
     val days: List<V6Day>,
     val listEntries: List<V6ListEntry>,
     val listOpenCount: Int,
+    val listViewOptions: List<V6ListViewOption> = emptyList(),
+    val listViews: List<V6ListViewSnapshot> = emptyList(),
 ) {
     fun day(date: String): V6Day? = days.firstOrNull { it.date == date }
 }
@@ -375,6 +396,57 @@ object WidgetSnapshotStore {
                 parseListEntry(obj)?.let { listEntries.add(it) }
             }
         }
+        val listViewOptions = ArrayList<V6ListViewOption>()
+        root.optJSONArray("listViewOptions")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val viewKey = obj.optString("viewKey")
+                if (viewKey.isBlank()) continue
+                listViewOptions.add(
+                    V6ListViewOption(
+                        viewKey = viewKey,
+                        label = obj.optString("label", viewKey),
+                        kind = obj.optString("kind", "smart"),
+                        colorLight = optString(obj, "colorLight"),
+                        colorDark = optString(obj, "colorDark"),
+                    )
+                )
+            }
+        }
+        val listViews = ArrayList<V6ListViewSnapshot>()
+        root.optJSONArray("listViews")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val viewKey = obj.optString("viewKey")
+                if (viewKey.isBlank()) continue
+                val events = ArrayList<V6Item>()
+                obj.optJSONArray("events")?.let { evArr ->
+                    for (j in 0 until evArr.length()) {
+                        val evObj = evArr.optJSONObject(j) ?: continue
+                        parseItem(evObj)?.let { events.add(it) }
+                    }
+                }
+                val entries = ArrayList<V6ListEntry>()
+                obj.optJSONArray("entries")?.let { enArr ->
+                    for (j in 0 until enArr.length()) {
+                        val enObj = enArr.optJSONObject(j) ?: continue
+                        parseListEntry(enObj)?.let { entries.add(it) }
+                    }
+                }
+                listViews.add(
+                    V6ListViewSnapshot(
+                        viewKey = viewKey,
+                        title = obj.optString("title", viewKey),
+                        kind = obj.optString("kind", "smart"),
+                        missing = obj.optBoolean("missing", false),
+                        supportsCompletedToggle = obj.optBoolean("supportsCompletedToggle", true),
+                        canQuickAdd = obj.optBoolean("canQuickAdd", true),
+                        events = events,
+                        entries = entries,
+                    )
+                )
+            }
+        }
         return V6Snapshot(
             version = 2,
             rangeStart = root.optString("rangeStart"),
@@ -389,6 +461,8 @@ object WidgetSnapshotStore {
             days = days,
             listEntries = listEntries,
             listOpenCount = listObj?.optInt("openCount") ?: 0,
+            listViewOptions = listViewOptions,
+            listViews = listViews,
         )
     }
 

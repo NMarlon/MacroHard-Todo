@@ -15,9 +15,6 @@ class TodoWidgetModule(
     @ReactMethod
     fun refresh() {
         runCatching {
-            TodoWidgetProvider.refresh(context)
-            TodoAddWidgetProvider.refresh(context)
-            TodoStatsWidgetProvider.refresh(context)
             TodoV6WidgetProvider.refresh(context)
         }.onFailure {
             Log.e("TodoWidget", "Failed to refresh widget", it)

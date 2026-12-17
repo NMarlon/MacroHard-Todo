@@ -4,42 +4,53 @@
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:layout_weight="1"
-    android:minHeight="56dp"
+    android:gravity="center"
+    android:minHeight="30dp"
     android:orientation="vertical"
-    android:padding="2dp">
+    android:paddingTop="2dp"
+    android:paddingBottom="2dp">
 
     <TextView
         android:id="@+id/v6_month_num"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:gravity="center"
         android:textColor="@color/widget_text_light"
-        android:textSize="10sp" />
+        android:textSize="11sp" />
 
-    <TextView
-        android:id="@+id/v6_month_line1"
-        android:layout_width="match_parent"
+    <LinearLayout
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textSize="8sp"
-        android:visibility="gone" />
+        android:gravity="center"
+        android:orientation="horizontal">
 
-    <TextView
-        android:id="@+id/v6_month_line2"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textSize="8sp"
-        android:visibility="gone" />
+        <TextView
+            android:id="@+id/v6_month_dot1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:text="•"
+            android:textSize="9sp"
+            android:visibility="invisible" />
 
-    <TextView
-        android:id="@+id/v6_month_more"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="@color/widget_text_secondary_light"
-        android:textSize="8sp"
-        android:visibility="gone" />
+        <TextView
+            android:id="@+id/v6_month_dot2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="1dp"
+            android:includeFontPadding="false"
+            android:text="•"
+            android:textSize="9sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/v6_month_dot3"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="1dp"
+            android:includeFontPadding="false"
+            android:text="•"
+            android:textSize="9sp"
+            android:visibility="gone" />
+    </LinearLayout>
 </LinearLayout>

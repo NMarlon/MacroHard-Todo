@@ -190,4 +190,53 @@ describe("timeline due row", () => {
     expect(html).not.toContain("添加待办");
     expect(html.indexOf("<span>日程</span>")).toBeLessThan(html.indexOf("<span>待办</span>"));
   });
+
+  it("仅存在日程或仅存在待办时不渲染分组标题", () => {
+    const date = "2026-04-14";
+    const onlyTodosHtml = renderToStaticMarkup(
+      createElement(DayAgenda, {
+        day: {
+          date,
+          totalCount: 1,
+          overflowCount: 0,
+          overlaps: [],
+          items: [item({ key: "t1", taskId: "t1", title: "提交周报" })],
+        },
+        locale: "zh-CN",
+        today: date,
+        emptyText: "当天暂无安排",
+        onOpen: () => {},
+        onToggle: () => {},
+      }),
+    );
+
+    expect(onlyTodosHtml).toContain("提交周报");
+    expect(onlyTodosHtml).not.toContain("w6-list-section-toggle");
+    expect(onlyTodosHtml).not.toContain("<span>待办</span>");
+    expect(onlyTodosHtml).not.toContain("<span>日程</span>");
+
+    const onlyEventsHtml = renderToStaticMarkup(
+      createElement(DayAgenda, {
+        day: {
+          date,
+          totalCount: 1,
+          overflowCount: 0,
+          overlaps: [],
+          items: [
+            item({ key: "e1", taskId: "e1", title: "需求评审", kind: "event", display: "event", checkable: false }),
+          ],
+        },
+        locale: "zh-CN",
+        today: date,
+        emptyText: "当天暂无安排",
+        onOpen: () => {},
+        onToggle: () => {},
+      }),
+    );
+
+    expect(onlyEventsHtml).toContain("需求评审");
+    expect(onlyEventsHtml).not.toContain("w6-list-section-toggle");
+    expect(onlyEventsHtml).not.toContain("<span>待办</span>");
+    expect(onlyEventsHtml).not.toContain("<span>日程</span>");
+  });
 });

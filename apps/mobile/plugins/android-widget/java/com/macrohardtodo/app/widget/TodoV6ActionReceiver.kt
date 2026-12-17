@@ -18,7 +18,16 @@ import java.util.UUID
  */
 class TodoV6ActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != TodoV6WidgetProvider.ACTION_TOGGLE) return
+        when (intent.action) {
+            TodoV6WidgetProvider.ACTION_NAV,
+            TodoV6WidgetProvider.ACTION_TODAY,
+            TodoV6WidgetProvider.ACTION_SELECT_DAY -> {
+                TodoV6WidgetProvider.handleNavigationAction(context, intent)
+                return
+            }
+            TodoV6WidgetProvider.ACTION_TOGGLE -> {}
+            else -> return
+        }
         val taskId = intent.getStringExtra(TodoV6WidgetProvider.EXTRA_TASK_ID) ?: return
         val completed = intent.getBooleanExtra(TodoV6WidgetProvider.EXTRA_COMPLETED, false)
         val widgetId = intent.getIntExtra(

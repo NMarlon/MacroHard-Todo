@@ -8,24 +8,24 @@ const PACKAGE_ADD = "add(TodoWidgetPackage())";
 
 const WIDGETS = [
   {
-    receiver: ".widget.TodoWidgetProvider",
-    label: "@string/widget_title",
-    info: "@xml/todo_widget_info",
+    receiver: ".widget.TodoDayWidgetProvider",
+    label: "@string/widget_v6_label_day",
+    info: "@xml/todo_day_widget_info",
   },
   {
-    receiver: ".widget.TodoAddWidgetProvider",
-    label: "@string/widget_add_title",
-    info: "@xml/todo_add_widget_info",
+    receiver: ".widget.TodoWeekWidgetProvider",
+    label: "@string/widget_v6_label_week",
+    info: "@xml/todo_week_widget_info",
   },
   {
-    receiver: ".widget.TodoStatsWidgetProvider",
-    label: "@string/widget_stats_title",
-    info: "@xml/todo_stats_widget_info",
+    receiver: ".widget.TodoMonthWidgetProvider",
+    label: "@string/widget_v6_label_month",
+    info: "@xml/todo_month_widget_info",
   },
   {
-    receiver: ".widget.TodoV6WidgetProvider",
-    label: "@string/widget_v6_title",
-    info: "@xml/todo_v6_widget_info",
+    receiver: ".widget.TodoListWidgetProvider",
+    label: "@string/widget_v6_label_list",
+    info: "@xml/todo_list_widget_info",
   },
 ];
 
@@ -39,9 +39,6 @@ const EXTRA_RECEIVERS = [
 ];
 
 const CONFIG_ACTIVITIES = [
-  ".widget.TodoWidgetConfigActivity",
-  ".widget.TodoAddWidgetConfigActivity",
-  ".widget.TodoStatsWidgetConfigActivity",
   ".widget.TodoV6WidgetConfigActivity",
 ];
 

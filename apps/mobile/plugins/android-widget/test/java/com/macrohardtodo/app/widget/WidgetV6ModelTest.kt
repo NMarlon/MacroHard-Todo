@@ -288,4 +288,50 @@ class WidgetV6ModelTest {
         assertEquals(null, WidgetSnapshotStore.parseV6Json("""{"version":1,"days":[]}"""))
         assertEquals(null, WidgetSnapshotStore.parseV6Json("not json"))
     }
+
+    @Test
+    fun normalizesListViewKeyFormatsDateOnlyAndDedupesMonthItems() {
+        assertEquals("smart:myday", WidgetV6Model.normalizeListViewKey(null))
+        assertEquals("smart:myday", WidgetV6Model.normalizeListViewKey("invalid"))
+        assertEquals("smart:completed", WidgetV6Model.normalizeListViewKey("smart:completed"))
+        assertEquals("list:work", WidgetV6Model.normalizeListViewKey("list:work"))
+
+        assertEquals("12月15日", WidgetV6Date.formatDayDateOnly("2026-12-15", "zh-CN"))
+        assertEquals("Dec 15", WidgetV6Date.formatDayDateOnly("2026-12-15", "en"))
+
+        val tb = item("same", display = "timeblock").copy(taskId = "t1")
+        val due = item("same_due", display = "due").copy(taskId = "t1")
+        val other = item("other", display = "due").copy(taskId = "t2")
+        val deduped = WidgetV6Model.monthDayItems(listOf(tb, due, other), "2026-12-15")
+        assertEquals(listOf("same", "other"), deduped.map { it.key })
+
+        val openEntry = V6ListEntry(
+            taskId = "t1", occurrenceId = "t1", title = "Open", listId = "work",
+            listName = "Work", color = "#2564cf", important = false,
+            completed = false, overdue = false, status = "open",
+            dueDate = null, dueTime = null, timeblock = null, stepsTotal = 0, stepsDone = 0,
+        )
+        val doneEntry = openEntry.copy(taskId = "t2", occurrenceId = "t2", title = "Done", completed = true, status = "completed")
+        val myDayView = V6ListViewSnapshot(
+            viewKey = "smart:myday", title = "我的一天", kind = "smart",
+            missing = false, supportsCompletedToggle = true, canQuickAdd = true,
+            events = listOf(item("ev1", kind = "event", display = "allDayEvent")),
+            entries = listOf(openEntry, doneEntry),
+        )
+        val completedView = myDayView.copy(
+            viewKey = "smart:completed", title = "已完成", canQuickAdd = false,
+            entries = listOf(doneEntry),
+        )
+        assertEquals(listOf("t1"), WidgetV6Model.filterListViewEntries(myDayView, false).map { it.taskId })
+        assertEquals(listOf("t1", "t2"), WidgetV6Model.filterListViewEntries(myDayView, true).map { it.taskId })
+        assertEquals(listOf("t2"), WidgetV6Model.filterListViewEntries(completedView, false).map { it.taskId })
+    }
+
+    @Test
+    fun showsSectionHeadersOnlyWhenBothEventsAndTodosExist() {
+        assertFalse(WidgetV6Model.shouldShowSectionHeaders(0, 0))
+        assertFalse(WidgetV6Model.shouldShowSectionHeaders(2, 0))
+        assertFalse(WidgetV6Model.shouldShowSectionHeaders(0, 3))
+        assertTrue(WidgetV6Model.shouldShowSectionHeaders(1, 1))
+    }
 }

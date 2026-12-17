@@ -22,6 +22,7 @@ data class WidgetV6Config(
     val autoToday: Boolean,
     val dateISO: String?,
     val sourceIds: Set<String>?,
+    val viewKey: String = WidgetV6Model.DEFAULT_LIST_VIEW_KEY,
     val includeCompleted: Boolean,
     val includeTimeblocks: Boolean,
     val themeMode: String,
@@ -138,7 +139,6 @@ object WidgetV6Date {
 
     fun formatDayTitle(iso: String, locale: String): String {
         val dow = dayOfWeek(iso)
-        val y = year(iso)
         val m = month0(iso) + 1
         val d = day(iso)
         return if (locale.startsWith("zh")) {
@@ -149,7 +149,21 @@ object WidgetV6Date {
                 "Jan", "Feb", "Mar", "Apr", "May", "Jun",
                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
             )[m - 1]
-            "$week $month $d, $y"
+            "$week $month $d"
+        }
+    }
+
+    fun formatDayDateOnly(iso: String, locale: String): String {
+        val m = month0(iso) + 1
+        val d = day(iso)
+        return if (locale.startsWith("zh")) {
+            "${m}月${d}日"
+        } else {
+            val month = listOf(
+                "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+            )[m - 1]
+            "$month $d"
         }
     }
 
@@ -169,6 +183,26 @@ object WidgetV6Date {
 }
 
 object WidgetV6Model {
+    const val DEFAULT_LIST_VIEW_KEY = "smart:myday"
+    const val MONTH_SPLIT_MIN_WIDTH_DP = 240
+    const val DAY_HIDE_WEEKDAY_MIN_WIDTH_DP = 280
+
+    private val SMART_LIST_VIEW_KEYS = setOf(
+        "smart:myday",
+        "smart:tomorrow",
+        "smart:important",
+        "smart:planned",
+        "smart:all",
+        "smart:completed",
+    )
+
+    fun normalizeListViewKey(raw: String?): String {
+        val key = raw?.trim().orEmpty()
+        if (key in SMART_LIST_VIEW_KEYS) return key
+        if (key.startsWith("list:") && key.length > 5) return key
+        return DEFAULT_LIST_VIEW_KEY
+    }
+
     fun resolveDate(config: WidgetV6Config, todayISO: String): String {
         if (config.autoToday) return todayISO
         return config.dateISO?.takeIf { WidgetV6Date.isValidISO(it) } ?: todayISO
@@ -211,6 +245,17 @@ object WidgetV6Model {
         true
     }
 
+    /** 月历单元格：最多取 3 个事项用于底部彩点展示，同一天专注块与截止去重。 */
+    fun monthDayItems(filteredItems: List<V6Item>, date: String): List<V6Item> {
+        val timeblockTaskIds = filteredItems
+            .filter { it.display == "timeblock" }
+            .map { it.taskId }
+            .toSet()
+        return filteredItems.filter {
+            !(it.display == "due" && it.date == date && timeblockTaskIds.contains(it.taskId))
+        }
+    }
+
     /** 月历单元格规则：过滤后总数 > 3 显示 2 条，否则显示 3 条；返回 (可见项, 溢出数量) */
     fun monthVisible(
         filteredItems: List<V6Item>,
@@ -219,6 +264,24 @@ object WidgetV6Model {
         val limit = if (total > 3) 2 else 3
         val visible = filteredItems.take(limit)
         return Pair(visible, (total - visible.size).coerceAtLeast(0))
+    }
+
+    fun resolveListView(
+        snapshot: V6Snapshot,
+        rawViewKey: String?,
+    ): V6ListViewSnapshot? {
+        val viewKey = normalizeListViewKey(rawViewKey)
+        return snapshot.listViews.firstOrNull { it.viewKey == viewKey }
+    }
+
+    fun filterListViewEntries(
+        view: V6ListViewSnapshot,
+        includeCompleted: Boolean,
+    ): List<V6ListEntry> {
+        if (view.viewKey == "smart:completed" || includeCompleted) {
+            return view.entries
+        }
+        return view.entries.filter { !it.completed }
     }
 
     fun colorFor(
@@ -246,6 +309,11 @@ object WidgetV6Model {
         val base = if (selected.size == 1) selected[0].name else myTodosLabel
         return "$base $openCount"
     }
+
+    fun shouldShowSectionHeaders(
+        eventCount: Int,
+        todoCount: Int,
+    ): Boolean = eventCount > 0 && todoCount > 0
 
     fun opacityPercent(opacity: Float): Int =
         (opacity * 100f).roundToInt().coerceIn(50, 100)

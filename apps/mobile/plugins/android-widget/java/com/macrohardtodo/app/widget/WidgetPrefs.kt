@@ -41,6 +41,7 @@ object WidgetPrefs {
             .remove("${widgetId}_v6_auto_today")
             .remove("${widgetId}_v6_date_iso")
             .remove("${widgetId}_v6_source_ids")
+            .remove("${widgetId}_v6_view_key")
             .remove("${widgetId}_v6_show_completed")
             .remove("${widgetId}_v6_show_blocks")
             .remove("${widgetId}_v6_opacity")
@@ -74,6 +75,9 @@ object WidgetPrefs {
             autoToday = p.getBoolean("${widgetId}_v6_auto_today", true),
             dateISO = p.getString("${widgetId}_v6_date_iso", null),
             sourceIds = sourceIds,
+            viewKey = WidgetV6Model.normalizeListViewKey(
+                p.getString("${widgetId}_v6_view_key", null),
+            ),
             includeCompleted = p.getBoolean("${widgetId}_v6_show_completed", false),
             includeTimeblocks = p.getBoolean("${widgetId}_v6_show_blocks", true),
             themeMode = theme(context, widgetId),
@@ -84,6 +88,10 @@ object WidgetPrefs {
     fun saveV6Config(context: Context, config: WidgetV6Config) {
         val editor = prefs(context).edit()
             .putString("${config.widgetId}_v6_type", config.type.key)
+            .putString(
+                "${config.widgetId}_v6_view_key",
+                WidgetV6Model.normalizeListViewKey(config.viewKey),
+            )
             .putBoolean("${config.widgetId}_v6_auto_today", config.autoToday)
             .putBoolean("${config.widgetId}_v6_show_completed", config.includeCompleted)
             .putBoolean("${config.widgetId}_v6_show_blocks", config.includeTimeblocks)

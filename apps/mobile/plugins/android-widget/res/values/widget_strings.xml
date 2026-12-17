@@ -30,17 +30,26 @@
 
   <string name="widget_v6_title">Schedule &amp; Todos</string>
   <string name="widget_v6_description">Day, week, month or list widget with tasks and schedule</string>
+  <string name="widget_v6_label_day">Day view</string>
+  <string name="widget_v6_desc_day">Today\'s events and todos grouped clearly</string>
+  <string name="widget_v6_label_week">Week view</string>
+  <string name="widget_v6_desc_week">7-day strip with dots and selected day agenda</string>
+  <string name="widget_v6_label_month">Month view</string>
+  <string name="widget_v6_desc_month">Month calendar with color dots and selected day agenda</string>
+  <string name="widget_v6_label_list">Task list</string>
+  <string name="widget_v6_desc_list">Smart view or custom list with events and todos</string>
   <string name="widget_v6_config_title">Widget settings</string>
   <string name="widget_v6_config_type">Widget type</string>
   <string name="widget_v6_type_day">Day · schedule for one day</string>
   <string name="widget_v6_type_week">Week · week strip and selected day agenda</string>
-  <string name="widget_v6_type_month">Month · calendar grid and selected day details</string>
-  <string name="widget_v6_type_list">List · todos sorted by due date</string>
-  <string name="widget_v6_type_preview_day">Preview: today\'s events, focus timeblocks and due reminders by time.</string>
-  <string name="widget_v6_type_preview_week">Preview: 7-day strip with swatches and selected day agenda.</string>
-  <string name="widget_v6_type_preview_month">Preview: month grid with up to 2–3 items and +N overflow.</string>
-  <string name="widget_v6_type_preview_list">Preview: todos stamped once, sorted by due date/time.</string>
+  <string name="widget_v6_type_month">Month · calendar grid &amp; day agenda</string>
+  <string name="widget_v6_type_list">List · smart view or custom list</string>
+  <string name="widget_v6_type_preview_day">Preview: today\'s events and todos grouped clearly.</string>
+  <string name="widget_v6_type_preview_week">Preview: 7-day strip with dots and selected day agenda.</string>
+  <string name="widget_v6_type_preview_month">Preview: month grid with color dots on the left and selected day agenda on the right.</string>
+  <string name="widget_v6_type_preview_list">Preview: choose a smart view or custom list with events and todos.</string>
   <string name="widget_v6_config_sources">Lists &amp; calendars</string>
+  <string name="widget_v6_config_view">View</string>
   <string name="widget_v6_config_show_completed">Show completed todos</string>
   <string name="widget_v6_config_show_blocks">Show todo timeblocks</string>
   <string name="widget_v6_config_opacity">Background opacity</string>
@@ -58,4 +67,13 @@
   <string name="widget_v6_more">More</string>
   <string name="widget_v6_weekday_short">Mon|Tue|Wed|Thu|Fri|Sat|Sun</string>
   <string name="widget_v6_selected_day">Selected day</string>
+  <string name="widget_v6_section_events">Events</string>
+  <string name="widget_v6_section_todos">Todos</string>
+  <string name="widget_v6_list_missing">Selected list was deleted. Reconfigure widget.</string>
+  <string name="widget_v6_view_myday">My Day</string>
+  <string name="widget_v6_view_tomorrow">Tomorrow</string>
+  <string name="widget_v6_view_important">Important</string>
+  <string name="widget_v6_view_planned">Planned</string>
+  <string name="widget_v6_view_all">All</string>
+  <string name="widget_v6_view_completed">Completed</string>
 </resources>

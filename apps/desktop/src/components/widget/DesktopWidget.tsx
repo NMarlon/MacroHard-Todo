@@ -387,9 +387,10 @@ export function DayAgenda({
   }
   const events = items.filter((item) => item.kind === "event");
   const todos = items.filter((item) => item.kind === "todo");
+  const showSectionHeaders = events.length > 0 && todos.length > 0;
   return (
     <div className="w6-agenda">
-      {events.length > 0 ? (
+      {showSectionHeaders ? (
         <button
           type="button"
           className="w6-divider w6-list-section-toggle"
@@ -412,7 +413,7 @@ export function DayAgenda({
           </span>
         </button>
       ) : null}
-      {!collapsedSections.event &&
+      {(!showSectionHeaders || !collapsedSections.event) &&
         events.map((item) => (
           <AgendaEntry
             key={item.key}
@@ -423,7 +424,7 @@ export function DayAgenda({
             onToggle={onToggle}
           />
         ))}
-      {todos.length > 0 ? (
+      {showSectionHeaders ? (
         <button
           type="button"
           className="w6-divider w6-list-section-toggle"
@@ -446,7 +447,7 @@ export function DayAgenda({
           </span>
         </button>
       ) : null}
-      {!collapsedSections.todo &&
+      {(!showSectionHeaders || !collapsedSections.todo) &&
         todos.map((item) => (
           <AgendaEntry
             key={item.key}
@@ -1321,6 +1322,7 @@ export function DesktopWidget() {
 
   const listEntries = listSnapshot?.entries ?? [];
   const listEvents = listSnapshot?.events ?? [];
+  const showListSectionHeaders = listEvents.length > 0 && listEntries.length > 0;
   const noSource = type !== "list" && snapshot !== null && !snapshot.hasValidSource;
   const canAdd =
     type !== "list" ||
@@ -1621,7 +1623,7 @@ export function DesktopWidget() {
           />
         ) : (
           <div className="w6-list">
-            {listEvents.length > 0 ? (
+            {showListSectionHeaders ? (
               <button
                 type="button"
                 className="w6-divider w6-list-section-toggle"
@@ -1637,7 +1639,7 @@ export function DesktopWidget() {
                 </span>
               </button>
             ) : null}
-            {!collapsedListSections.event && listEvents.map((item) => (
+            {(!showListSectionHeaders || !collapsedListSections.event) && listEvents.map((item) => (
               <AgendaEntry
                 key={item.key}
                 item={item}
@@ -1647,7 +1649,7 @@ export function DesktopWidget() {
                 onToggle={(entry) => toggleTask(entry.taskId)}
               />
             ))}
-            {listEntries.length > 0 ? (
+            {showListSectionHeaders ? (
               <button
                 type="button"
                 className="w6-divider w6-list-section-toggle"
@@ -1663,7 +1665,7 @@ export function DesktopWidget() {
                 </span>
               </button>
             ) : null}
-            {!collapsedListSections.todo && listEntries.map((entry) => (
+            {(!showListSectionHeaders || !collapsedListSections.todo) && listEntries.map((entry) => (
               <ListEntryRow
                 key={entry.taskId}
                 entry={entry}

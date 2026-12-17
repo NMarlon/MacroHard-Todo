@@ -70,19 +70,47 @@
             android:textColor="#6B6B6B"
             android:textSize="12sp" />
 
-        <TextView
+        <LinearLayout
+            android:id="@+id/config_v6_view_section"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:text="@string/widget_v6_config_sources"
-            android:textColor="#6B6B6B"
-            android:textSize="12sp" />
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/widget_v6_config_view"
+                android:textColor="#6B6B6B"
+                android:textSize="12sp" />
+
+            <Spinner
+                android:id="@+id/config_v6_view_spinner"
+                android:layout_width="match_parent"
+                android:layout_height="48dp" />
+        </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/config_v6_sources"
+            android:id="@+id/config_v6_sources_section"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:layout_marginTop="14dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/widget_v6_config_sources"
+                android:textColor="#6B6B6B"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/config_v6_sources"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
 
         <CheckBox
             android:id="@+id/config_v6_show_completed"

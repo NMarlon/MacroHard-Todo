@@ -4,9 +4,10 @@ import * as Sharing from "expo-sharing";
 import { NativeModules, Platform } from "react-native";
 import {
   addDaysISO,
-  buildMyDayWidgetSnapshot,
+  buildDesktopWidgetTaskListSnapshot,
   buildWidgetCalendarSnapshot,
   createLogger,
+  desktopWidgetListViewOptions,
   formatLogError,
   resolveLocale,
   t,
@@ -37,7 +38,6 @@ const DB_PATH = `${ROOT_DIR}todo-data.json`;
 const KV_PATH = `${ROOT_DIR}kv.json`;
 const BACKUPS_DIR = `${ROOT_DIR}backups/`;
 const ATTACHMENTS_DIR = `${ROOT_DIR}attachments/`;
-const WIDGET_SNAPSHOT_PATH = `${ROOT_DIR}widget-snapshot.json`;
 const WIDGET_V6_SNAPSHOT_PATH = `${ROOT_DIR}widget-v6-snapshot.json`;
 const WIDGET_PENDING_ACTIONS_PATH = `${ROOT_DIR}widget-pending-actions.json`;
 
@@ -372,25 +372,59 @@ export const mobileAdapter: PlatformAdapter = {
 
   onDbSaved: async (db) => {
     scheduleNotificationSync(db);
-    const snapshot = buildMyDayWidgetSnapshot(db);
+    const nowDate = new Date();
     const today = todayISO();
+    const nowTime = `${String(nowDate.getHours()).padStart(2, "0")}:${String(
+      nowDate.getMinutes(),
+    ).padStart(2, "0")}`;
+    const locale = resolveLocale(db.settings.language);
     // 第六版共享日历快照：覆盖前后数月并包含全部来源/已完成项，
-    // 原生端按实例筛选来源、显示选项与日期范围后渲染。
-    const v6Snapshot = buildWidgetCalendarSnapshot(db, {
+    // 同时预生成智能视图与活跃自定义列表快照，供原生按实例 viewKey 渲染。
+    const calendarSnapshot = buildWidgetCalendarSnapshot(db, {
       today,
-      now: Date.now(),
-      locale: resolveLocale(db.settings.language),
+      now: nowDate.getTime(),
+      locale,
       theme: "light",
       rangeStart: addDaysISO(today, -62),
       rangeEnd: addDaysISO(today, 186),
       includeCompleted: true,
       includeTimeblocks: true,
     });
+    const rawListViewOptions = desktopWidgetListViewOptions(db, locale);
+    const listViewOptions = rawListViewOptions.map((option) => ({
+      viewKey: option.key,
+      label: option.label,
+      kind: option.kind,
+      colorLight: option.color ?? null,
+      colorDark: option.color ?? null,
+    }));
+    const listViews = rawListViewOptions.map((option) => {
+      const snap = buildDesktopWidgetTaskListSnapshot(db, {
+        viewKey: option.key,
+        today,
+        now: nowDate.getTime(),
+        nowTime,
+        locale,
+        includeCompleted: true,
+        includeTimeblocks: true,
+      });
+      return {
+        viewKey: snap.viewKey,
+        title: snap.title,
+        kind: option.kind,
+        missing: !snap.hasValidView,
+        supportsCompletedToggle: option.key !== "smart:completed",
+        canQuickAdd: option.key !== "smart:completed",
+        events: snap.events,
+        entries: snap.entries,
+      };
+    });
+    const v6Snapshot = {
+      ...calendarSnapshot,
+      listViewOptions,
+      listViews,
+    };
     await ensureDirs();
-    await FileSystem.writeAsStringAsync(
-      WIDGET_SNAPSHOT_PATH,
-      JSON.stringify(snapshot),
-    );
     await FileSystem.writeAsStringAsync(
       WIDGET_V6_SNAPSHOT_PATH,
       JSON.stringify(v6Snapshot),

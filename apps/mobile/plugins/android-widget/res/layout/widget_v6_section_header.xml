@@ -1,11 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/v6_section_header"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
     android:paddingStart="2dp"
     android:paddingTop="6dp"
     android:paddingEnd="2dp"
-    android:paddingBottom="2dp"
-    android:textColor="@color/widget_text_secondary_light"
-    android:textSize="11sp" />
+    android:paddingBottom="2dp">
+
+    <TextView
+        android:id="@+id/v6_section_header"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/widget_text_secondary_light"
+        android:textSize="11sp" />
+
+    <TextView
+        android:id="@+id/v6_section_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:textColor="@color/widget_text_secondary_light"
+        android:textSize="11sp"
+        android:visibility="gone" />
+</LinearLayout>

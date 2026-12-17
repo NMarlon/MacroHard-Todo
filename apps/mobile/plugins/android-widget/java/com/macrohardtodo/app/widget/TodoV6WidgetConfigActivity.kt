@@ -50,11 +50,7 @@ class TodoV6WidgetConfigActivity : Activity() {
         val existing = WidgetPrefs.isV6Configured(this, appWidgetId)
         val saved = WidgetPrefs.readV6Config(this, appWidgetId)
         val snapshot = WidgetSnapshotStore.readV6(this)
-        val legacy = if (snapshot == null) WidgetSnapshotStore.read(this) else null
         val sources = snapshot?.sources?.takeIf { it.isNotEmpty() }
-            ?: legacy?.lists?.map {
-                V6Source(it.id, it.name, "#2564cf", "#6ea8fe")
-            }?.takeIf { it.isNotEmpty() }
             ?: listOf(
                 V6Source(
                     "list_default",
@@ -85,11 +81,41 @@ class TodoV6WidgetConfigActivity : Activity() {
             preview.setText(previewStrings[currentType()] ?: R.string.widget_v6_type_preview_day)
         }
 
-        val initialType = if (existing) saved.type else WidgetV6Type.DAY
+        val providerClass = AppWidgetManager.getInstance(this)
+            .getAppWidgetInfo(appWidgetId)?.provider?.className
+        val presetType = TodoV6WidgetProvider.presetTypeForProviderClass(providerClass)
+        val initialType = if (existing) saved.type else (presetType ?: WidgetV6Type.DAY)
         typeGroup.check(radioIds[initialType] ?: R.id.config_v6_type_day)
         updatePreview()
 
+        val sourcesSection = findViewById<LinearLayout>(R.id.config_v6_sources_section)
         val sourcesContainer = findViewById<LinearLayout>(R.id.config_v6_sources)
+        val viewSection = findViewById<LinearLayout>(R.id.config_v6_view_section)
+        val viewSpinner = findViewById<Spinner>(R.id.config_v6_view_spinner)
+        val viewOptions: List<V6ListViewOption> = snapshot?.listViewOptions?.takeIf { it.isNotEmpty() }
+            ?: (
+                listOf(
+                    V6ListViewOption("smart:myday", getString(R.string.widget_v6_view_myday), "smart", null, null),
+                    V6ListViewOption("smart:tomorrow", getString(R.string.widget_v6_view_tomorrow), "smart", null, null),
+                    V6ListViewOption("smart:important", getString(R.string.widget_v6_view_important), "smart", null, null),
+                    V6ListViewOption("smart:planned", getString(R.string.widget_v6_view_planned), "smart", null, null),
+                    V6ListViewOption("smart:all", getString(R.string.widget_v6_view_all), "smart", null, null),
+                    V6ListViewOption("smart:completed", getString(R.string.widget_v6_view_completed), "smart", null, null),
+                ) + sources.map {
+                    V6ListViewOption("list:${it.id}", it.name, "list", it.colorLight, it.colorDark)
+                }
+            )
+        viewSpinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            viewOptions.map { it.label },
+        ).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        val savedViewKey = WidgetV6Model.normalizeListViewKey(saved.viewKey)
+        val initialViewIdx = viewOptions.indexOfFirst { it.viewKey == savedViewKey }.coerceAtLeast(0)
+        viewSpinner.setSelection(initialViewIdx)
+
         val savedSources = if (existing) saved.sourceIds else null
         sources.forEach { source ->
             val check = CheckBox(this)
@@ -125,15 +151,17 @@ class TodoV6WidgetConfigActivity : Activity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
-        fun updateBlocksVisibility() {
-            showBlocks.visibility =
-                if (currentType() == WidgetV6Type.LIST) View.GONE else View.VISIBLE
+        fun updateModeSections() {
+            val isList = currentType() == WidgetV6Type.LIST
+            sourcesSection.visibility = if (isList) View.GONE else View.VISIBLE
+            viewSection.visibility = if (isList) View.VISIBLE else View.GONE
+            showBlocks.visibility = if (isList) View.GONE else View.VISIBLE
         }
         typeGroup.setOnCheckedChangeListener { _, _ ->
             updatePreview()
-            updateBlocksVisibility()
+            updateModeSections()
         }
-        updateBlocksVisibility()
+        updateModeSections()
 
         val themeSpinner = findViewById<Spinner>(R.id.config_v6_theme_spinner)
         themeSpinner.adapter = ArrayAdapter(
@@ -151,8 +179,9 @@ class TodoV6WidgetConfigActivity : Activity() {
 
         findViewById<Button>(R.id.config_v6_cancel).setOnClickListener { finish() }
         findViewById<Button>(R.id.config_v6_save).setOnClickListener {
+            val type = currentType()
             val checked = sourceChecks.filterValues { it.isChecked }.keys.toList()
-            if (checked.isEmpty()) {
+            if (type != WidgetV6Type.LIST && checked.isEmpty()) {
                 Toast.makeText(
                     this,
                     R.string.widget_v6_config_sources_required,
@@ -161,13 +190,16 @@ class TodoV6WidgetConfigActivity : Activity() {
                 return@setOnClickListener
             }
             val allChecked = checked.size == sources.size
+            val selectedViewKey = viewOptions.getOrNull(viewSpinner.selectedItemPosition)?.viewKey
+                ?: WidgetV6Model.DEFAULT_LIST_VIEW_KEY
             val theme = themeValues.getOrElse(themeSpinner.selectedItemPosition) { "system" }
             val config = WidgetV6Config(
                 widgetId = appWidgetId,
-                type = currentType(),
+                type = type,
                 autoToday = if (existing) saved.autoToday else true,
                 dateISO = if (existing) saved.dateISO else WidgetV6Date.todayISO(),
-                sourceIds = if (allChecked) null else checked.toSet(),
+                sourceIds = if (type == WidgetV6Type.LIST || allChecked) null else checked.toSet(),
+                viewKey = selectedViewKey,
                 includeCompleted = showCompleted.isChecked,
                 includeTimeblocks = showBlocks.isChecked,
                 themeMode = theme,
