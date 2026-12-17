@@ -128,6 +128,36 @@ function shiftDateForType(
   return dateToISO(new Date(d.getFullYear(), d.getMonth() + delta, 1));
 }
 
+export const WIDGET_HEADER_HIDE_WEEKDAY_WIDTH = 310;
+export const WEEK_TIMELINE_MIN_WIDTH = 735;
+export const DAY_TIMELINE_MIN_WIDTH = 340;
+
+export function isWidgetTimelineCompact(
+  type: DesktopWidgetInstance["type"],
+  width: number,
+): boolean {
+  if (type === "day") return width < DAY_TIMELINE_MIN_WIDTH;
+  return width < WEEK_TIMELINE_MIN_WIDTH;
+}
+
+export function formatDayDateOnly(iso: string, locale: Locale): string {
+  const d = isoToDate(iso);
+  if (locale === "zh-CN") {
+    return `${d.getMonth() + 1}月${d.getDate()}日`;
+  }
+  return `${EN_MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+export function formatDayHeaderTitle(
+  iso: string,
+  locale: Locale,
+  width: number,
+): string {
+  return width < WIDGET_HEADER_HIDE_WEEKDAY_WIDTH
+    ? formatDayDateOnly(iso, locale)
+    : formatDayTitle(iso, locale);
+}
+
 function formatDayTitle(iso: string, locale: Locale): string {
   const d = isoToDate(iso);
   if (locale === "zh-CN") {
@@ -328,9 +358,8 @@ function AgendaEntry({
   );
 }
 
-function DayAgenda({
+export function DayAgenda({
   day,
-  showSections = false,
   locale,
   today,
   emptyText,
@@ -338,13 +367,20 @@ function DayAgenda({
   onToggle,
 }: {
   day: WidgetCalendarDay | undefined;
-  showSections?: boolean;
   locale: Locale;
   today: string;
   emptyText: string;
   onOpen: (item: WidgetCalendarItem) => void;
   onToggle: (item: WidgetCalendarItem) => void;
 }) {
+  const [collapsedSections, setCollapsedSections] = useState<{
+    event: boolean;
+    todo: boolean;
+  }>({ event: false, todo: false });
+  useEffect(() => {
+    setCollapsedSections({ event: false, todo: false });
+  }, [day?.date]);
+
   const items = day?.items ?? [];
   if (items.length === 0) {
     return <div className="w6-empty">{emptyText}</div>;
@@ -353,38 +389,74 @@ function DayAgenda({
   const todos = items.filter((item) => item.kind === "todo");
   return (
     <div className="w6-agenda">
-      {showSections && events.length > 0 ? (
-        <div className="w6-divider">
+      {events.length > 0 ? (
+        <button
+          type="button"
+          className="w6-divider w6-list-section-toggle"
+          aria-expanded={!collapsedSections.event}
+          onClick={() =>
+            setCollapsedSections((current) => ({
+              ...current,
+              event: !current.event,
+            }))
+          }
+        >
           <span>{t("task.kind.event", undefined, locale)}</span>
-          <span>{events.length}</span>
-        </div>
+          <span className="w6-list-section-meta">
+            {events.length}
+            {collapsedSections.event ? (
+              <ChevronDownIcon size={13} strokeWidth={1.8} aria-hidden="true" />
+            ) : (
+              <ChevronUpIcon size={13} strokeWidth={1.8} aria-hidden="true" />
+            )}
+          </span>
+        </button>
       ) : null}
-      {events.map((item) => (
-        <AgendaEntry
-          key={item.key}
-          item={item}
-          locale={locale}
-          today={today}
-          onOpen={onOpen}
-          onToggle={onToggle}
-        />
-      ))}
-      {(showSections || events.length > 0) && todos.length > 0 ? (
-        <div className="w6-divider">
-          <span>{t(showSections ? "task.kind.todo" : "widget.addTodo", undefined, locale)}</span>
-          <span>{todos.length}</span>
-        </div>
+      {!collapsedSections.event &&
+        events.map((item) => (
+          <AgendaEntry
+            key={item.key}
+            item={item}
+            locale={locale}
+            today={today}
+            onOpen={onOpen}
+            onToggle={onToggle}
+          />
+        ))}
+      {todos.length > 0 ? (
+        <button
+          type="button"
+          className="w6-divider w6-list-section-toggle"
+          aria-expanded={!collapsedSections.todo}
+          onClick={() =>
+            setCollapsedSections((current) => ({
+              ...current,
+              todo: !current.todo,
+            }))
+          }
+        >
+          <span>{t("task.kind.todo", undefined, locale)}</span>
+          <span className="w6-list-section-meta">
+            {todos.length}
+            {collapsedSections.todo ? (
+              <ChevronDownIcon size={13} strokeWidth={1.8} aria-hidden="true" />
+            ) : (
+              <ChevronUpIcon size={13} strokeWidth={1.8} aria-hidden="true" />
+            )}
+          </span>
+        </button>
       ) : null}
-      {todos.map((item) => (
-        <AgendaEntry
-          key={item.key}
-          item={item}
-          locale={locale}
-          today={today}
-          onOpen={onOpen}
-          onToggle={onToggle}
-        />
-      ))}
+      {!collapsedSections.todo &&
+        todos.map((item) => (
+          <AgendaEntry
+            key={item.key}
+            item={item}
+            locale={locale}
+            today={today}
+            onOpen={onOpen}
+            onToggle={onToggle}
+          />
+        ))}
       {day && day.overflowCount > 0 ? (
         <div className="w6-overflow-note">
           {t("widget.overflow", { count: day.overflowCount }, locale)}
@@ -411,9 +483,8 @@ function timeToMinutes(time: string): number {
   return (h || 0) * 60 + (m || 0);
 }
 
-function TimelineGrid({
+export function TimelineGrid({
   days,
-  allDays,
   locale,
   today,
   selectedDate,
@@ -423,7 +494,6 @@ function TimelineGrid({
   onToggle,
 }: {
   days: WidgetCalendarDay[];
-  allDays: Map<string, WidgetCalendarDay>;
   locale: Locale;
   today: string;
   selectedDate: string;
@@ -438,34 +508,81 @@ function TimelineGrid({
       className={`w6-timeline ${days.length === 1 ? "single" : "week"}`}
       style={{ "--w6-cols": days.length } as CSSProperties}
     >
-      <div className="w6-timeline-head">
-        <span className="w6-gutter" />
+      {days.length > 1 ? (
+        <div className="w6-timeline-head">
+          <span className="w6-gutter" />
+          {days.map((day) => {
+            const d = isoToDate(day.date);
+            return (
+              <button
+                key={day.date}
+                type="button"
+                className={`w6-timeline-day ${day.date === selectedDate ? "selected" : ""} ${day.date === today ? "today" : ""}`}
+                onClick={() => onPickDate(day.date)}
+              >
+                <span>
+                  {locale === "zh-CN"
+                    ? `周${ZH_WEEKDAYS[d.getDay()]}`
+                    : EN_WEEKDAYS[d.getDay()]}
+                </span>
+                <b>{d.getDate()}</b>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <div className="w6-due-row">
+        <span className="w6-gutter">{t("widget.due", undefined, locale)}</span>
         {days.map((day) => {
-          const d = isoToDate(day.date);
+          const todos = selectTimelineDayDueTodos(day);
+          const overlap = day.overlaps[0];
           return (
-            <button
-              key={day.date}
-              type="button"
-              className={`w6-timeline-day ${day.date === selectedDate ? "selected" : ""} ${day.date === today ? "today" : ""}`}
-              onClick={() => onPickDate(day.date)}
-            >
-              <span>
-                {locale === "zh-CN"
-                  ? `周${ZH_WEEKDAYS[d.getDay()]}`
-                  : EN_WEEKDAYS[d.getDay()]}
-              </span>
-              <b>{d.getDate()}</b>
-            </button>
+            <div key={day.date} className="w6-due-cell">
+              {todos.slice(0, 2).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`w6-mini-task ${item.completed ? "past" : ""} ${item.overdue ? "overdue" : ""}`}
+                  style={{ "--w6-color": item.color } as CSSProperties}
+                  title={`${item.title} · ${item.listName} · ${itemRightLabel(item, locale)}`}
+                  onClick={() => onOpen(item)}
+                >
+                  <ItemLead
+                    item={item}
+                    locale={locale}
+                    onToggle={onToggle}
+                    interactive={false}
+                  />
+                  <span>{item.title}</span>
+                </button>
+              ))}
+              {todos.length > 2 ? (
+                <button
+                  type="button"
+                  className="w6-link-btn w6-due-more"
+                  onClick={() => onOpenDay(day.date)}
+                >
+                  {t("widget.overflow", { count: todos.length - 2 }, locale)}
+                </button>
+              ) : null}
+              {overlap ? (
+                <button
+                  type="button"
+                  className="w6-overlap-warn"
+                  onClick={() => onOpenDay(day.date)}
+                >
+                  {t(
+                    "widget.overlap",
+                    { start: overlap.startTime, minutes: overlap.minutes },
+                    locale,
+                  )}{" "}
+                  ›
+                </button>
+              ) : null}
+            </div>
           );
         })}
       </div>
-      <SelectedDayDueBar
-        day={allDays.get(selectedDate)}
-        locale={locale}
-        onOpen={onOpen}
-        onToggle={onToggle}
-        onOpenDay={() => onOpenDay(selectedDate)}
-      />
       <div className="w6-allday-row">
         <span className="w6-gutter">{t("widget.allDay", undefined, locale)}</span>
         {days.map((day) => (
@@ -592,8 +709,8 @@ function TimelineGrid({
   );
 }
 
-/** 时间轴顶部只展示选中日期的全天截止待办；带时分的截止项已在时间轴对应位置展示。 */
-export function selectSelectedDayDueTodos(day: WidgetCalendarDay | undefined) {
+/** 时间轴顶部“截止”行按天展示无具体时间的截止待办；带时分的截止项已在时间轴对应位置展示。 */
+export function selectTimelineDayDueTodos(day: WidgetCalendarDay | undefined) {
   if (!day) return [];
   return day.items.filter(
     (item) =>
@@ -601,63 +718,6 @@ export function selectSelectedDayDueTodos(day: WidgetCalendarDay | undefined) {
       item.display === "due" &&
       item.dueDate === day.date &&
       !item.dueTime,
-  );
-}
-
-function SelectedDayDueBar({
-  day,
-  locale,
-  onOpen,
-  onToggle,
-  onOpenDay,
-}: {
-  day: WidgetCalendarDay | undefined;
-  locale: Locale;
-  onOpen: (item: WidgetCalendarItem) => void;
-  onToggle: (item: WidgetCalendarItem) => void;
-  onOpenDay: () => void;
-}) {
-  const todos = selectSelectedDayDueTodos(day);
-  const overlap = day?.overlaps[0];
-  if (todos.length === 0 && !overlap) return null;
-  return (
-    <div className="w6-duebar">
-      {todos.length > 0 ? (
-        <span className="w6-gutter">{t("widget.due", undefined, locale)}</span>
-      ) : null}
-      {todos.slice(0, 2).map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          className={`w6-mini-task ${item.overdue ? "overdue" : ""}`}
-          style={{ "--w6-color": item.color } as CSSProperties}
-          onClick={() => onOpen(item)}
-        >
-          <ItemLead
-            item={item}
-            locale={locale}
-            onToggle={onToggle}
-            interactive={false}
-          />
-          <span>{item.title}</span>
-        </button>
-      ))}
-      {todos.length > 2 ? (
-        <button type="button" className="w6-link-btn" onClick={onOpenDay}>
-          {t("widget.overflow", { count: todos.length - 2 }, locale)}
-        </button>
-      ) : null}
-      {overlap ? (
-        <button type="button" className="w6-overlap-warn" onClick={onOpenDay}>
-          {t(
-            "widget.overlap",
-            { start: overlap.startTime, minutes: overlap.minutes },
-            locale,
-          )}{" "}
-          ›
-        </button>
-      ) : null}
-    </div>
   );
 }
 
@@ -812,7 +872,6 @@ export function MonthView(props: MonthViewProps) {
           <div key={selectedDate} className="w6-month-scroll">
             <DayAgenda
               day={selectedDay}
-              showSections
               locale={locale}
               today={today}
               emptyText={t("widget.emptyDay", undefined, locale)}
@@ -1148,7 +1207,7 @@ export function DesktopWidget() {
       }));
   }, [snapshot, type, lists, locale]);
 
-  const compact = width < 735;
+  const compact = isWidgetTimelineCompact(type, width);
   const instanceId = instance?.id ?? null;
 
   const updatePrefs = (patch: Partial<DesktopWidgetInstance>) => {
@@ -1231,7 +1290,7 @@ export function DesktopWidget() {
     updatePrefs({ dateISO: nextDate });
   };
 
-  const headerTitle = (() => {
+  const fullHeaderTitle = (() => {
     if (type === "month") {
       const d = isoToDate(selectedDate);
       return formatYearMonth(d.getFullYear(), d.getMonth(), locale);
@@ -1255,6 +1314,10 @@ export function DesktopWidget() {
     if (selected && selected.length === 1) return selected[0].name;
     return t("widget.myTodos", undefined, locale);
   })();
+  const headerTitle =
+    type === "day"
+      ? formatDayHeaderTitle(selectedDate, locale, width)
+      : fullHeaderTitle;
 
   const listEntries = listSnapshot?.entries ?? [];
   const listEvents = listSnapshot?.events ?? [];
@@ -1352,7 +1415,11 @@ export function DesktopWidget() {
               }}
             />
           ) : (
-            <b className="w6-title" data-tauri-drag-region={instance.locked ? undefined : ""}>
+            <b
+              className="w6-title"
+              title={fullHeaderTitle}
+              data-tauri-drag-region={instance.locked ? undefined : ""}
+            >
               {headerTitle}
             </b>
           )}
@@ -1469,7 +1536,6 @@ export function DesktopWidget() {
                   overlaps: [],
                 },
             )}
-            allDays={dayMap}
             locale={locale}
             today={today}
             selectedDate={selectedDate}
@@ -1536,7 +1602,6 @@ export function DesktopWidget() {
                 overlaps: [],
               },
             ]}
-            allDays={dayMap}
             locale={locale}
             today={today}
             selectedDate={selectedDate}

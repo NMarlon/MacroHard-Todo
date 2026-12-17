@@ -101,8 +101,8 @@ export interface TaskRowProps {
 ### Desktop timeline widgets
 
 - Give the hour-label column and event lanes the same 12px top inset inside the scrollable timeline. The first `00:00` label is centered on its gridline with a negative half-line-height transform, so placing the lanes at `top: 0` clips half the label and hides the first gridline. Use a 1176px inner height (12px top + 1152px for 24 hours + 12px bottom) and keep labels, lanes and now-line offsets relative to that shared inset. Verify the 00:00 label is fully inside the scroll viewport at scrollTop 0 and a 00:30 event starts 24px below the lanes origin.
-- Render the selected-day due strip as the first content row below the date header, above both the all-day row and the scrolling timeline, never below the scroll viewport. Include only todos whose real `dueDate` equals the selected date and have no `dueTime`; exclude reminder-only items, timeblocks and events. Timed todos are drawn as deadline slots at their due time on the timeline, so hiding them from the strip must not remove them from the view. The strip shows two chips plus an overflow link and keeps the first overlap warning.
-- Label the strip only with a plain `.w6-gutter` span containing `Due`/`截止`, reusing the exact element class of the `All day`/`全天` label with a 40px flex basis. Do not use `strong` or repeat the selected date. If only an overlap warning is present, omit the due label.
+- Render the due row (`.w6-due-row`) as a per-day grid row right below the date header and above `.w6-allday-row` and the scrolling timeline, sharing the exact `40px repeat(var(--w6-cols, 7), minmax(0, 1fr))` grid and `.w6-gutter` (`Due`/`截止`) structure of `.w6-allday-row`. Each day's `.w6-due-cell` includes only todos whose real `dueDate` equals that day and have no `dueTime`; exclude reminder-only items, timeblocks and events. Timed todos are drawn as deadline slots at their due time on the timeline, so hiding them from the due row must not remove them from the view. Each day cell shows up to two truncated chips plus an overflow link and keeps that day's first overlap warning.
+
 
 ### Desktop list widget views
 
