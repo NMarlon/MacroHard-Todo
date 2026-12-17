@@ -1073,3 +1073,40 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Status
 
 [OK] **Completed**
+
+
+## Session 36: 优化 Windows 小组件月历、设置与窗口控制
+<!-- trellis-session: v=2 fp=dd138050eb19d3f7 -->
+
+**Date**: 2026-12-17
+**Task**: 优化 Windows 小组件月历、设置与窗口控制
+**Branch**: `master`
+
+### Summary
+
+完成 Windows 小组件月历详情、设置即时生效、标题栏锁与图钉、自适应缩放热区，并通过全量自动化验证。
+
+### Main Changes
+
+- 月视图新增选中日完整议程，右侧/下方自适应并可折叠，合并同日时间块与截止重复展示，支持跨天跟随。
+- 小组件设置修改立即生效，透明度连续拖动合并落盘，标题栏新增锁与图钉并移除设置页重复层级选项。
+- 扩大四边与四角缩放热区并支持悬浮手柄，修复无边框缩放标志及置顶切换层级冲突。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2a37244` | feat(widgets): polish month agenda and window controls |
+
+### Testing
+
+- [OK] npm run verify：486 项 JS/TS 测试、26 项 Rust 测试及桌面构建通过。
+- [OK] 浏览器模拟验证月历详情、设置即时更新、锁/图钉/穿透与八个缩放方向；原生窗口真实拖拽未自动化验证。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 在 Windows 实际窗口验收拖拽缩放、锁定、置顶与贴靠桌面切换，以及多实例持久化。
