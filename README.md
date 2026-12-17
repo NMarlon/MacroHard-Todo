@@ -109,8 +109,8 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 | **macOS (Apple Silicon)** | `*_aarch64.dmg` | — |
 | **macOS (Intel)** | `*_x64.dmg` | — |
 | **Linux (x64)** | `*.AppImage` (universal, with `.zsync` delta updates) | `*.deb` (Debian / Ubuntu) |
-| **Android** | `*_android.apk` (standalone APK) | Direct install (enable *Install unknown apps*) |
-| **iOS** | `*_ios_unsigned.ipa` (unsigned IPA) | Sideload with free Apple ID via Sideloadly / AltStore (7-day re-sign) |
+| **Android** | `*_android-arm64-v8a.apk` (most modern phones) | Also provides `armeabi-v7a`, `x86`, `x86_64` split APKs (enable *Install unknown apps*) |
+| **iOS (16.4+)** | `*_ios_unsigned.ipa` (unsigned IPA) | Sideload with free Apple ID via Sideloadly / AltStore (7-day re-sign) |
 
 > **OS Gatekeeper / SmartScreen / Signing Notice**: As an independent open-source project without paid code-signing certificates:
 > - **Windows**: If SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**.

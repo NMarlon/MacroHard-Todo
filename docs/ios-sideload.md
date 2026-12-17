@@ -6,6 +6,9 @@ MacroHard Todo is an independent open-source project without a paid Apple Develo
 
 You can install it on your iPhone using any **free Apple ID** on Windows or macOS — no jailbreak and no paid developer account required.
 
+> [!IMPORTANT]
+> **System requirement: iOS 16.4 or later.** Due to Expo SDK 58's minimum native deployment target, devices running iOS 16.3.1 or earlier will crash immediately on launch even if a sideloading tool bypasses the version check during installation.
+
 <p align="center">
   <img src="screenshots/mobile-myday-en.png" alt="Mobile My Day" width="210" />
   <img src="screenshots/mobile-detail-en.png" alt="Mobile Task Detail" width="210" />
@@ -91,6 +94,7 @@ Because free Apple IDs sign apps with a personal 7-day certificate:
 
 ## Troubleshooting
 
+- **App installs successfully but crashes immediately on launch**: Check **Settings → General → About** and confirm your device runs **iOS 16.4 or later** (iOS 16.3.1 and earlier are unsupported and crash on startup when force-installed).
 - **"Untrusted Developer" popup**: Go to **Settings → General → VPN & Device Management** and tap **Trust**.
 - **"Maximum number of apps for free development profiles reached"**: You already have 3 sideloaded apps signed by this Apple ID. Remove one unused sideloaded app (or use another Apple ID) and retry.
 - **"App is no longer available" after a week**: The 7-day signature expired. Simply re-sign the `.ipa` with Sideloadly using the same Apple ID — do **not** uninstall first, so your local data stays untouched.

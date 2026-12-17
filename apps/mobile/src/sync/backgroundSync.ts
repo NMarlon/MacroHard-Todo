@@ -1,3 +1,4 @@
+import { syncNotificationsAndBadgeNow } from "../notifications/scheduler";
 import { useMobileStore } from "../store/useMobileStore";
 
 export const BACKGROUND_SYNC_TASK = "macrohard-todo-background-sync";
@@ -35,6 +36,8 @@ if (TaskManager && BackgroundTask) {
       }
 
       await state.syncNow();
+      // 后台任务返回后进程可能立刻挂起，不能等待 250ms 防抖，需立即落定新同步下来的提醒与角标。
+      await syncNotificationsAndBadgeNow(useMobileStore.getState().db);
       return useMobileStore.getState().sync.error
         ? bg.BackgroundTaskResult.Failed
         : bg.BackgroundTaskResult.Success;

@@ -469,7 +469,8 @@ todo add "Call Mom" --remind-in 30m`,
         "macos-arm": findAsset(/_aarch64\.dmg$/i),
         "macos-x64": findAsset(/_x64\.dmg$/i),
         linux: findAsset(/\.AppImage$/i),
-        android: findAsset(/_android\.apk$/i),
+        android:
+          findAsset(/_android-arm64-v8a\.apk$/i) || findAsset(/_android\.apk$/i),
         ios: findAsset(/_ios_unsigned\.ipa$/i),
       };
 

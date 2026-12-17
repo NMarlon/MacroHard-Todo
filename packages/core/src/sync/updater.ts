@@ -24,7 +24,7 @@ export interface ReleaseInfo {
 }
 
 export type RuntimeOs = "windows" | "macos" | "linux" | "android" | "ios";
-export type RuntimeArch = "x64" | "arm64";
+export type RuntimeArch = "x64" | "arm64" | "arm" | "x86";
 export type RuntimeInstallKind =
   | "installer"
   | "portable"
@@ -199,9 +199,21 @@ export function selectReleaseAsset(
           : findBy((n) => n.endsWith(".deb")) ??
             findBy((n) => n.endsWith(".appimage"));
       break;
-    case "android":
-      recommended = findBy((n) => n.endsWith(".apk"));
+    case "android": {
+      const abiByArch: Record<RuntimeArch, string> = {
+        arm64: "arm64-v8a",
+        arm: "armeabi-v7a",
+        x64: "x86_64",
+        x86: "x86",
+      };
+      const preferredAbi = abiByArch[platform.arch];
+      recommended =
+        findBy((n) => n.endsWith(`_android-${preferredAbi}.apk`)) ??
+        findBy((n) => n.endsWith("_android-arm64-v8a.apk")) ??
+        findBy((n) => n.endsWith("_android.apk")) ??
+        findBy((n) => n.endsWith(".apk"));
       break;
+    }
     case "ios":
       recommended = findBy((n) => n.endsWith(".ipa"));
       break;

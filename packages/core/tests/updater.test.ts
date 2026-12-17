@@ -162,6 +162,45 @@ describe("updater core", () => {
         .recommended?.name,
     ).toBe("MacroHard-Todo_0.3.0_android.apk");
 
+    const splitApkAssets: ReleaseAsset[] = [
+      {
+        name: "MacroHard-Todo_0.3.0_android-armeabi-v7a.apk",
+        downloadUrl: "https://example.com/armeabi-v7a.apk",
+        size: 13_000_000,
+      },
+      {
+        name: "MacroHard-Todo_0.3.0_android-arm64-v8a.apk",
+        downloadUrl: "https://example.com/arm64-v8a.apk",
+        size: 14_000_000,
+      },
+      {
+        name: "MacroHard-Todo_0.3.0_android-x86.apk",
+        downloadUrl: "https://example.com/x86.apk",
+        size: 14_500_000,
+      },
+      {
+        name: "MacroHard-Todo_0.3.0_android-x86_64.apk",
+        downloadUrl: "https://example.com/x86_64.apk",
+        size: 14_200_000,
+      },
+    ];
+    expect(
+      selectReleaseAsset(splitApkAssets, { os: "android", arch: "arm64", installKind: "apk" })
+        .recommended?.name,
+    ).toBe("MacroHard-Todo_0.3.0_android-arm64-v8a.apk");
+    expect(
+      selectReleaseAsset(splitApkAssets, { os: "android", arch: "arm", installKind: "apk" })
+        .recommended?.name,
+    ).toBe("MacroHard-Todo_0.3.0_android-armeabi-v7a.apk");
+    expect(
+      selectReleaseAsset(splitApkAssets, { os: "android", arch: "x86", installKind: "apk" })
+        .recommended?.name,
+    ).toBe("MacroHard-Todo_0.3.0_android-x86.apk");
+    expect(
+      selectReleaseAsset(splitApkAssets, { os: "android", arch: "x64", installKind: "apk" })
+        .recommended?.name,
+    ).toBe("MacroHard-Todo_0.3.0_android-x86_64.apk");
+
     const ios = selectReleaseAsset(SAMPLE_ASSETS, {
       os: "ios",
       arch: "arm64",

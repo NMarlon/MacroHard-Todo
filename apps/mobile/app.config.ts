@@ -1,7 +1,5 @@
 import type { ExpoConfig } from "expo/config";
 
-const APP_GROUP = "group.com.macrohardtodo.app";
-
 const config: ExpoConfig = {
   name: "MacroHard Todo",
   slug: "macrohard-todo",
@@ -13,9 +11,8 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: "com.macrohardtodo.app",
     supportsTablet: true,
-    entitlements: {
-      "com.apple.security.application-groups": [APP_GROUP],
-    },
+    // Omit App Group entitlements until an iOS widget extension exists with a paid
+    // developer account; free-account sideloading rejects unstripped App Groups.
     infoPlist: {
       CFBundleDevelopmentRegion: "en",
       CFBundleLocalizations: ["en", "zh-Hans"],
@@ -28,7 +25,11 @@ const config: ExpoConfig = {
       foregroundImage: "./assets/adaptive-icon.png",
       backgroundColor: "#ffffff",
     },
-    permissions: ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM"],
+    permissions: [
+      "POST_NOTIFICATIONS",
+      "SCHEDULE_EXACT_ALARM",
+      "USE_EXACT_ALARM",
+    ],
   },
   plugins: [
     "expo-router",
@@ -69,12 +70,10 @@ const config: ExpoConfig = {
     "./plugins/withAndroidProguardRules",
     "./plugins/withAndroidTodoWidget",
     "./plugins/withAndroidCmakeVersion",
+    "./plugins/withAndroidBuildOptimization",
   ],
   experiments: {
     typedRoutes: true,
-  },
-  extra: {
-    appGroup: APP_GROUP,
   },
 };
 

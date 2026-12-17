@@ -40,6 +40,13 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
   AndroidX Startup keep rules to `proguard-rules.pro` during prebuild. Keep this plugin in
   `app.config.ts` so R8 full mode (`android.enableMinifyInReleaseBuilds=true`) does not strip
   `androidx.work.impl.WorkDatabase_Impl.<init>()` required by `expo-background-task`.
+- `apps/mobile/plugins/withAndroidBuildOptimization.js` enables `.so` legacy compression
+  (`expo.useLegacyPackaging=true`), Hermes bundle compression
+  (`android.enableBundleCompression=true`), resource shrinking in release builds
+  (`android.enableShrinkResourcesInReleaseBuilds=true`), `resourceConfigurations += ["zh", "zh-rCN", "en"]`
+  (keeping `"zh"` for `values-zh` widget strings), and opt-in ABI splits via
+  `-Pandroid.enableSeparateBuildPerCPUArchitecture=true` (so debug builds continue outputting
+  a single `app-debug.apk`).
 
 ---
 
@@ -59,7 +66,10 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
 - CI produces an **unsigned** `.ipa`; sign/install with SideStore or Sideloadly using a
   free Apple ID (7-day certificate, 3-app limit).
 - Free accounts do not support App Groups or push; widgets therefore require the paid
-  Apple Developer Program.
+  Apple Developer Program. Do not declare `com.apple.security.application-groups` in
+  `app.config.ts` until an iOS widget extension exists with a paid account, as some
+  sideloading tools leave the entitlement intact and trigger a launch-time crash.
+- Minimum supported iOS version is **iOS 16.4** (required by Expo SDK 58 / `ExpoModulesCore`).
 - Release builds keep ATS strict: configure WebDAV over `https://`.
 
 ---
@@ -79,7 +89,7 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
 ## Artifacts
 
 - `mobile-build.yml`: `app-debug.apk`, `MacroHardTodo-unsigned.ipa`
-- `mobile-release.yml`: `app-release.apk` (debug keystore for testing), `MacroHardTodo-release-unsigned.ipa`
+- `mobile-release.yml`: `app-<abi>-release.apk` (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, debug keystore for testing), `MacroHardTodo-release-unsigned.ipa`
 - Release builds bundle the JS and need no Metro/FRP at runtime.
 
 ---

@@ -24,6 +24,14 @@ let channelLocale: Locale | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let syncChain: Promise<void> = Promise.resolve();
 let latestPendingDb: DB | null = null;
+let latestPendingPrompt = false;
+let autoPromptedInSession = false;
+let exactAlarmWarned = false;
+
+export interface SyncNotificationOptions {
+  /** 在前台且存在待触发提醒、权限仍未询问时主动弹出一次系统授权 */
+  promptIfUndetermined?: boolean;
+}
 
 /** 配置前台通知展示行为（角标由 computeAppBadgeCount 统一管理，避免重复叠加） */
 export function configureNotificationHandler(): void {
@@ -122,6 +130,7 @@ async function ensureAndroidChannel(locale: Locale): Promise<void> {
       enableVibrate: true,
       vibrationPattern: [0, 250, 250, 250],
       showBadge: true,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
     channelLocale = locale;
   } catch (err) {
@@ -131,7 +140,10 @@ async function ensureAndroidChannel(locale: Locale): Promise<void> {
   }
 }
 
-async function reconcileOnce(db: DB): Promise<void> {
+async function reconcileOnce(
+  db: DB,
+  options?: SyncNotificationOptions,
+): Promise<void> {
   configureNotificationHandler();
   const locale = resolveLocale(db.settings.language);
   await ensureAndroidChannel(locale);
@@ -153,7 +165,10 @@ async function reconcileOnce(db: DB): Promise<void> {
   let existing: Notifications.NotificationRequest[] = [];
   try {
     existing = await Notifications.getAllScheduledNotificationsAsync();
-  } catch {
+  } catch (err) {
+    notifyLog.warn("Failed to read scheduled notifications", {
+      error: formatLogError(err),
+    });
     return;
   }
 
@@ -178,9 +193,31 @@ async function reconcileOnce(db: DB): Promise<void> {
     return;
   }
 
-  const perm = await getNotificationPermissionState();
+  let perm = await getNotificationPermissionState();
+  if (
+    perm === "undetermined" &&
+    options?.promptIfUndetermined &&
+    !autoPromptedInSession
+  ) {
+    autoPromptedInSession = true;
+    perm = await requestNotificationPermission();
+  }
   if (perm !== "granted") {
     return;
+  }
+
+  if (Platform.OS === "android" && !exactAlarmWarned) {
+    try {
+      const exact = await Notifications.getExactAlarmPermissionsAsync();
+      if (!exact.granted) {
+        exactAlarmWarned = true;
+        notifyLog.warn(
+          "Android exact alarm permission not granted; reminders may be delayed by the OS",
+        );
+      }
+    } catch {
+      /* ignore on platforms/versions without exact alarm query support */
+    }
   }
 
   const desiredById = new Map(desired.map((item) => [item.id, item]));
@@ -233,20 +270,32 @@ async function reconcileOnce(db: DB): Promise<void> {
             : {}),
         },
       });
-    } catch {
-      /* 单条调度失败不阻断后续任务 */
+    } catch (err) {
+      notifyLog.warn("Failed to schedule notification", {
+        id: item.id,
+        taskId: item.taskId,
+        error: formatLogError(err),
+      });
     }
   }
 }
 
 /** 立即串行执行一次提醒与角标同步（保证并发调用按序落定） */
-export function syncNotificationsAndBadgeNow(db: DB): Promise<void> {
+export function syncNotificationsAndBadgeNow(
+  db: DB,
+  options?: SyncNotificationOptions,
+): Promise<void> {
   latestPendingDb = db;
+  if (options?.promptIfUndetermined) {
+    latestPendingPrompt = true;
+  }
   syncChain = syncChain
     .then(async () => {
       const snapshot = latestPendingDb;
+      const shouldPrompt = latestPendingPrompt;
+      latestPendingPrompt = false;
       if (!snapshot) return;
-      await reconcileOnce(snapshot);
+      await reconcileOnce(snapshot, { promptIfUndetermined: shouldPrompt });
     })
     .catch((err) => {
       notifyLog.warn("Notification & badge sync failed", {

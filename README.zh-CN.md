@@ -109,8 +109,8 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 | **macOS (Apple Silicon)** | `*_aarch64.dmg` | — |
 | **macOS (Intel)** | `*_x64.dmg` | — |
 | **Linux (x64)** | `*.AppImage`（通用，支持 `.zsync` 增量更新） | `*.deb`（Debian / Ubuntu） |
-| **Android** | `*_android.apk`（独立正式包） | 下载后直接安装（允许安装未知来源应用） |
-| **iOS** | `*_ios_unsigned.ipa`（未签名 IPA） | 使用 Sideloadly / AltStore 免费 Apple ID 7 天签名侧载 |
+| **Android** | `*_android-arm64-v8a.apk`（绝大多数主流手机） | 另提供 `armeabi-v7a` / `x86` / `x86_64` 分架构包（允许安装未知来源应用） |
+| **iOS（16.4+）** | `*_ios_unsigned.ipa`（未签名 IPA） | 使用 Sideloadly / AltStore 免费 Apple ID 7 天签名侧载 |
 
 > **系统安全拦截与签名提示**：开源项目暂未购买商业代码签名证书。
 > - **Windows**：首次运行若弹出 SmartScreen「Windows 已保护你的电脑」，点击 **「更多信息」→「仍要运行」** 即可。

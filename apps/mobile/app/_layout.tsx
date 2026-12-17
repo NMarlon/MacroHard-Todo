@@ -102,7 +102,9 @@ export default function RootLayout() {
   // 启动就绪后同步通知/角标，并处理冷启动及运行中点击通知直达任务详情
   useEffect(() => {
     if (!ready) return;
-    void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
+    void syncNotificationsAndBadgeNow(useMobileStore.getState().db, {
+      promptIfUndetermined: true,
+    });
     void Notifications.getLastNotificationResponseAsync()
       .then((res) => openTaskFromResponse(res))
       .catch(() => {});
@@ -121,7 +123,9 @@ export default function RootLayout() {
       applyMobileSystemLocale();
       const st = useMobileStore.getState();
       st.checkMyDayRollover();
-      void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
+      void syncNotificationsAndBadgeNow(useMobileStore.getState().db, {
+        promptIfUndetermined: true,
+      });
       const s = st.db.settings;
       if (!s.webdavUrl || !s.webdavUser || st.sync.running) return;
       if (Date.now() - (s.lastSyncAt ?? 0) > 60 * 1000) {
