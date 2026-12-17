@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import {
@@ -58,6 +59,7 @@ const EN_MONTH_SHORT = [
 ] as const;
 
 export const WEEK_HOUR_HEIGHT = 48;
+export const WEEK_TIMELINE_INSET = 12;
 export const WEEK_SLOT_MINUTES = 30;
 const SLOT_HEIGHT = WEEK_HOUR_HEIGHT / (60 / WEEK_SLOT_MINUTES);
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -70,6 +72,39 @@ function isMultiDaySpan(task: Task): boolean {
   return (
     isSpanTask(task) && Boolean(task.dueDate && task.dueDate > task.startDate!)
   );
+}
+
+/**
+ * 将周视图顶部区域拆分为：
+ * - `dueTodosByDate`：按天归类的无具体时间截止待办（展示在顶部「截止」行）
+ * - `allDayItems`：全天/跨天日程与其他非截止全天项（展示在「全天」行）
+ */
+export function splitWeekTopTasks(
+  allDayOrMulti: readonly Task[],
+  weekDates: readonly string[],
+): {
+  dueTodosByDate: Map<string, Task[]>;
+  allDayItems: Task[];
+} {
+  const weekSet = new Set(weekDates);
+  const dueTodosByDate = new Map<string, Task[]>();
+  const allDayItems: Task[] = [];
+  for (const task of allDayOrMulti) {
+    if (
+      !isEventTask(task) &&
+      !isMultiDaySpan(task) &&
+      task.dueDate &&
+      !task.dueTime &&
+      weekSet.has(task.dueDate)
+    ) {
+      const list = dueTodosByDate.get(task.dueDate) ?? [];
+      list.push(task);
+      dueTodosByDate.set(task.dueDate, list);
+    } else {
+      allDayItems.push(task);
+    }
+  }
+  return { dueTodosByDate, allDayItems };
 }
 
 /** 统一日历条时间前缀：有具体时间显示 HH:mm，否则显示「全天」 */
@@ -168,7 +203,11 @@ export function WeekTimelinePanel({
   });
 
   const { allDayOrMulti, singleDayTimed } = partitionWeekCalendarTasks(tasks);
-  const weekAllDayLanes = buildWeekSpanLanes(allDayOrMulti, weekDates);
+  const { dueTodosByDate, allDayItems } = splitWeekTopTasks(
+    allDayOrMulti,
+    weekDates,
+  );
+  const weekAllDayLanes = buildWeekSpanLanes(allDayItems, weekDates);
   const weekAllDayLaneCount = weekAllDayLanes.reduce(
     (m, s) => Math.max(m, s.lane + 1),
     0,
@@ -272,6 +311,38 @@ export function WeekTimelinePanel({
         })}
       </div>
 
+      <div className="cal-week-due-row">
+        <div className="cal-week-gutter cal-week-allday-label">
+          {t("widget.due")}
+        </div>
+        <div className="cal-week-due-grid">
+          {weekCells.map((cell) => {
+            const dueTasks = dueTodosByDate.get(cell.iso) ?? [];
+            return (
+              <WeekDueDropCol
+                key={cell.iso}
+                iso={cell.iso}
+                selected={selectedDate === cell.iso}
+                onSelect={() => onSelectDate(cell.iso)}
+              >
+                {dueTasks.map((task) => (
+                  <WeekDueTaskPill
+                    key={task.id}
+                    task={task}
+                    today={today}
+                    listAccent={listColorMap.get(task.listId)}
+                    selected={selectedTaskId === task.id}
+                    onSelect={() => onSelectTask(task.id)}
+                    onToggleComplete={() => onToggleComplete(task.id)}
+                    onContextMenu={(ev) => onContextMenuTask(task, ev)}
+                  />
+                ))}
+              </WeekDueDropCol>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="cal-week-allday-row">
         <div className="cal-week-gutter cal-week-allday-label">
           {t("calendar.allDay")}
@@ -312,7 +383,11 @@ export function WeekTimelinePanel({
       <div className="cal-week-timeline-scroll" ref={timelineScrollRef}>
         <div
           className="cal-week-timeline-inner"
-          style={{ height: `${24 * WEEK_HOUR_HEIGHT}px` }}
+          style={{
+            height: `${24 * WEEK_HOUR_HEIGHT + WEEK_TIMELINE_INSET * 2}px`,
+            paddingTop: `${WEEK_TIMELINE_INSET}px`,
+            paddingBottom: `${WEEK_TIMELINE_INSET}px`,
+          }}
         >
           <div className="cal-week-time-axis">
             {HOURS.map((h) => (
@@ -321,7 +396,7 @@ export function WeekTimelinePanel({
                 className="cal-week-axis-hour"
                 style={{ height: `${WEEK_HOUR_HEIGHT}px` }}
               >
-                {h > 0 ? `${String(h).padStart(2, "0")}:00` : ""}
+                {`${String(h).padStart(2, "0")}:00`}
               </div>
             ))}
           </div>
@@ -516,6 +591,117 @@ export function CalendarSpanBar({
   );
 }
 
+function WeekDueDropCol({
+  iso,
+  selected,
+  onSelect,
+  children,
+}: {
+  iso: string;
+  selected: boolean;
+  onSelect: () => void;
+  children?: ReactNode;
+}) {
+  const { isOver, setNodeRef } = useDroppable({
+    id: `due:${iso}`,
+    data: { iso },
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`cal-week-due-col ${selected ? "selected" : ""} ${
+        isOver ? "drop-over" : ""
+      }`}
+      onClick={onSelect}
+    >
+      {children}
+    </div>
+  );
+}
+
+function WeekDueTaskPill({
+  task,
+  today,
+  listAccent,
+  selected,
+  onSelect,
+  onToggleComplete,
+  onContextMenu,
+}: {
+  task: Task;
+  today: string;
+  listAccent?: string;
+  selected: boolean;
+  onSelect: () => void;
+  onToggleComplete: () => void;
+  onContextMenu: (event: ReactMouseEvent<HTMLElement>) => void;
+}) {
+  const { t } = useI18n();
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `due-task:${task.id}`,
+    data: { task },
+  });
+  const overdue = !task.completed && isTaskOverdueOnDate(task, today);
+  const recurringOverdue = isRecurringOverdueOnDate(task, today);
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className={`cal-week-due-pill ${selected ? "selected" : ""} ${
+        task.completed ? "done" : ""
+      } ${overdue ? "overdue" : ""} ${
+        recurringOverdue ? "recurring-overdue" : ""
+      } ${isDragging ? "dragging" : ""}`}
+      style={
+        listAccent
+          ? ({ ["--cal-item-accent" as string]: listAccent } as CSSProperties)
+          : undefined
+      }
+      title={task.title}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onContextMenu(e);
+      }}
+    >
+      <button
+        type="button"
+        className={`cal-pill-check ${task.completed ? "checked" : ""}`}
+        aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleComplete();
+        }}
+      >
+        {task.completed ? <CheckSmallIcon size={10} strokeWidth={3} /> : null}
+      </button>
+      <span className="cal-span-title">{task.title}</span>
+      {task.recurrence ? (
+        <span
+          className="cal-pill-repeat"
+          role="img"
+          title={t("task.repeating")}
+          aria-label={t("task.repeating")}
+        >
+          <RepeatIcon size={11} strokeWidth={2.2} />
+        </span>
+      ) : null}
+      {task.importance === "high" && !task.completed ? (
+        <span className="cal-pill-star" aria-hidden>
+          <StarFilledIcon size={10} />
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function WeekAllDayDropCol({
   iso,
   selected,
@@ -597,6 +783,7 @@ function CalendarTimeBlockCard({
   const overdue = !task.completed && isTaskOverdueOnDate(task, today);
   const recurringOverdue = isRecurringOverdueOnDate(task, today);
   const isEvent = isEventTask(task);
+  const isDeadline = !isEvent && !block.isTimeblock && Boolean(task.dueTime);
   const eventPast = isEvent && Boolean(task.dueDate && task.dueDate < today);
   const canResize =
     Boolean(onResizeEnd) &&
@@ -657,8 +844,8 @@ function CalendarTimeBlockCard({
       } ${overdue && !block.isTimeblock ? "overdue" : ""} ${
         recurringOverdue ? "recurring-overdue" : ""
       } ${isEvent ? "event" : ""} ${block.isTimeblock ? "is-timeblock" : ""} ${
-        eventPast ? "event-past" : ""
-      } ${isDragging ? "dragging" : ""} ${resizingEndMin !== null ? "resizing" : ""}`}
+        isDeadline ? "deadline" : ""
+      } ${eventPast ? "event-past" : ""} ${isDragging ? "dragging" : ""} ${resizingEndMin !== null ? "resizing" : ""}`}
       style={
         {
           top: `${top}px`,

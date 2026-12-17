@@ -322,6 +322,38 @@ export function MainPane({
       return;
     }
 
+    if (overId.startsWith("due:")) {
+      const targetISO = overId.slice(4);
+      const base = taskToScheduleFields(task);
+      if (!isEventTask(task)) {
+        updateTask(
+          task.id,
+          normalizeTaskSchedule({
+            ...base,
+            dueDate: targetISO,
+            dueTime: undefined,
+          }),
+        );
+        setPlannerSelectedDate(targetISO);
+        return;
+      }
+      if (isSpanTask(task)) {
+        const spanDays = getTaskSpanDays(task);
+        updateTask(
+          task.id,
+          normalizeTaskSchedule({
+            ...base,
+            startDate: targetISO,
+            dueDate: addDaysISO(targetISO, spanDays),
+          }),
+        );
+      } else {
+        updateTask(task.id, normalizeTaskSchedule({ ...base, dueDate: targetISO }));
+      }
+      setPlannerSelectedDate(targetISO);
+      return;
+    }
+
     if (overId.startsWith("day:")) {
       const targetISO = overId.slice(4);
       if (taskCalendarDate(task) === targetISO) return;

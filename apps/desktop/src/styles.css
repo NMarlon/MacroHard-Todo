@@ -8060,6 +8060,7 @@ html[data-window="widget"] #root {
 .cal-week-top-header {
   display: grid;
   grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+  padding-right: 10px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-detail);
 }
@@ -8070,11 +8071,93 @@ html[data-window="widget"] #root {
   border-right: 1px solid var(--border);
 }
 
+.cal-week-due-row,
 .cal-week-allday-row {
   display: grid;
   grid-template-columns: 52px 1fr;
+  padding-right: 10px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-main);
+}
+
+.cal-week-due-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-height: 28px;
+}
+
+.cal-week-due-col {
+  border-right: 1px solid var(--border);
+  padding: 3px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  transition: background 100ms ease;
+}
+
+.cal-week-due-col:last-child {
+  border-right: none;
+}
+
+.cal-week-due-col.selected {
+  background: rgba(37, 100, 207, 0.03);
+}
+
+.cal-week-due-col.drop-over {
+  background: var(--accent-soft);
+}
+
+.cal-week-due-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid var(--cal-todo-border, var(--border));
+  background: var(--cal-todo-bg, var(--task-card-bg));
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow: inset 2px 0 0 0 var(--cal-item-accent, var(--accent));
+}
+
+.cal-week-due-pill:hover {
+  background: var(--cal-todo-bg-hover, var(--hover));
+}
+
+.cal-week-due-pill.selected {
+  outline: 1.5px solid var(--cal-event-accent, var(--accent));
+  outline-offset: -1px;
+}
+
+.cal-week-due-pill.done {
+  opacity: 0.65;
+  color: var(--text-tertiary);
+}
+
+.cal-week-due-pill.done .cal-span-title {
+  text-decoration: line-through;
+}
+
+.cal-week-due-pill.overdue {
+  background: var(--cal-overdue-bg, #fde7e9);
+  border-color: transparent;
+  color: var(--cal-overdue-fg, var(--danger));
+}
+
+.cal-week-due-pill.recurring-overdue {
+  box-shadow:
+    inset 2px 0 0 0 var(--cal-item-accent, var(--accent)),
+    inset 0 -2px 0 0 var(--recurring-overdue-bar);
+}
+
+.cal-week-due-pill.dragging {
+  opacity: 0.45;
 }
 
 .cal-week-allday-label {
@@ -8121,10 +8204,11 @@ html[data-window="widget"] #root {
 .cal-week-timeline-scroll {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow-y: scroll;
 }
 
 .cal-week-timeline-inner {
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: 52px 1fr;
 }
@@ -8235,6 +8319,17 @@ html[data-window="widget"] #root {
   background: var(--cal-overdue-bg, #fde7e9);
   border-color: transparent;
   color: var(--cal-overdue-fg, var(--danger));
+}
+
+.cal-time-block.deadline {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--cal-item-accent, var(--accent)) 45%, var(--border));
+  box-shadow: inset 3px 0 0 0 var(--cal-item-accent, var(--accent)), 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.cal-time-block.deadline.overdue {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  box-shadow: inset 3px 0 0 0 var(--danger), 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .cal-pill.recurring-overdue,

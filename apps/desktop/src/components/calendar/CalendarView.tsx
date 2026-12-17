@@ -402,6 +402,36 @@ export function CalendarView({
       return;
     }
 
+    if (overId.startsWith("due:")) {
+      const targetISO = overId.slice(4);
+      const base = taskToScheduleFields(task);
+      if (!isEventTask(task)) {
+        const next = normalizeTaskSchedule({
+          ...base,
+          dueDate: targetISO,
+          dueTime: undefined,
+        });
+        updateTask(task.id, next);
+        onSelectDate(targetISO);
+        return;
+      }
+      if (isSpanTask(task)) {
+        const spanDays = getTaskSpanDays(task);
+        updateTask(
+          task.id,
+          normalizeTaskSchedule({
+            ...base,
+            startDate: targetISO,
+            dueDate: addDaysISO(targetISO, spanDays),
+          }),
+        );
+      } else {
+        updateTask(task.id, normalizeTaskSchedule({ ...base, dueDate: targetISO }));
+      }
+      onSelectDate(targetISO);
+      return;
+    }
+
     if (overId.startsWith("day:")) {
       const targetISO = overId.slice(4);
       if (taskCalendarDate(task) === targetISO) return;
