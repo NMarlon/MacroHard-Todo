@@ -116,8 +116,8 @@
           ? "👋 欢迎试玩 MacroHard Todo v0.3（点我展开右侧详情）"
           : "👋 Try MacroHard Todo v0.3 live (click to open details)",
         notes: isZh
-          ? "### v0.3.0 亮点速览\n- **待办与日程分家**：待办按天管理，日程支持起止时间段与跨天\n- **月/周日历视图**：内置中国农历、法定节假日与调休角标\n- **Markdown 备注**：支持标题、列表、代码块与安全链接\n\n点击右上角 `⋯` 切换 14 套原创矢量壁纸，或在左侧切换 **日历** 与 **明天** 视图。"
-          : "### What's new in v0.3.0\n- **Todos vs Events**: date-only todos alongside timed & multi-day calendar events\n- **Month / Week Calendar**: drag to reschedule with lunar & holiday badges\n- **Markdown Notes**: headings, lists, inline code, and safe links\n\nClick `…` to try all 14 vector wallpapers, or explore **Calendar** and **Tomorrow** on the left.",
+          ? "### v0.3.0 亮点速览\n- **待办与日程分家**：待办按天管理，日程支持起止时间段与跨天\n- **月/周日历视图**：内置中国农历、法定节假日与调休角标\n- **桌面与 Android 小组件**：PC 多实例悬浮小组件 + Android 4 种可滚动小组件（支持原地勾选与悬浮快添）\n- **全局拼音搜索**：按 `Ctrl+F` 试试输入 `bz` 或 `xzj`，支持全拼/首字母高亮与分组筛选\n- **Markdown 备注**：支持标题、列表、代码块与安全链接\n\n点击右上角 `⋯` 切换 14 套原创矢量壁纸，或在左侧切换 **日历** 与 **明天** 视图。"
+          : "### What's new in v0.3.0\n- **Todos vs Events**: date-only todos alongside timed & multi-day calendar events\n- **Month / Week Calendar**: drag to reschedule with lunar & holiday badges\n- **Desktop & Android Widgets**: multi-instance floating PC widgets + 4 scrollable Android widgets with in-place check\n- **Global Pinyin Search**: press `Ctrl+F` for grouped search with dynamic filter chips and recent searches\n- **Markdown Notes**: headings, lists, inline code, and safe links\n\nClick `…` to try all 14 vector wallpapers, or explore **Calendar** and **Tomorrow** on the left.",
         completed: false,
         createdAt: yesterdayTs,
         updatedAt: now - 600_000,

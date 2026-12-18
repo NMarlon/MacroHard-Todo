@@ -126,7 +126,8 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 - **Todos vs Events**: Date-only todos for action items alongside timed and multi-day calendar events; fixed default "Tasks" list, unlimited custom lists, collapsible list groups with **drag-and-drop group & list reordering** on both desktop and mobile, and automatic leading-emoji icons.
 - **Smart Views & Calendar**: My Day (with **Today / Tomorrow** switching, unfinished task rollover, overdue auto-include, and Suggestions), Important, Planned, **Month, Week & Agenda Calendar** (with Chinese lunar dates, holiday/makeup badges, and desktop drag-to-reschedule), All, and Completed; collapsible 44px icon sidebar rail on desktop.
 - **Rich Attributes & Markdown Notes**: Subtasks/steps (progress indicator, drag reordering, "Promote to task"), due dates & event ranges, multiple custom reminders, app icon badges, importance stars, recurrence rules (daily / weekdays / **Chinese statutory workdays with holiday & makeup tables** / weekly / monthly / yearly / custom interval & end date, plus one-click jump to current occurrence), searchable tags, local attachments, and **safe Markdown notes rendering & editing**.
-- **Desktop & Android Widgets**: Floating PC desktop widget (always-on-top / pin-to-desktop, mini-calendar, live sync, system tray toggle) plus 3 Android home-screen widgets (My Day list, Quick Add, and Progress Stats).
+- **Desktop & Android Widgets**: Multi-instance floating PC desktop widgets (always-on-top / pin-to-desktop, frosted-glass detail sheet, compact inline quick-add with todo/event switching, live sync, and system tray toggle) plus **4 scrollable Android home-screen widgets** (Day, Week, split Month calendar + agenda, and List) with in-place checkbox completion and a native floating quick-add sheet.
+- **Global Grouped & Pinyin Search**: Instant search across todos, events, steps, notes, and tags with Chinese full-pinyin and initial-letter matching, multi-token highlighting, dynamic filter chips with counts, recent searches, and quick-create actions on empty results.
 - **Polished UX & Updates**: Fluent 2 visual design and 4-tier mobile sheets, cross-platform Fluent 2 completion chimes (Web Audio / `expo-audio`), tiered mobile haptic feedback, custom SVG empty-state illustrations, and **in-app update checking with SHA-256 verified downloads**.
 
 ### Themes, Vector Artwork & Bilingual i18n
@@ -147,6 +148,8 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 | Shortcut | Scope | Action |
 | --- | --- | --- |
 | `Ctrl + Alt + T` | Global (even when minimized to tray) | Show window and focus Quick Add |
+| `Ctrl + F` / `Ctrl + K` | Anywhere in window | Focus global search (supports Chinese pinyin & initials) |
+| `Ctrl + B` | Anywhere in window | Collapse / expand the sidebar icon rail |
 | `Ctrl + T` | Selected task | Add to / remove from My Day |
 | `Ctrl + D` | Selected task | Toggle completed |
 | `Delete` | Selected task / context menu | Delete task (respects confirmation setting) |
