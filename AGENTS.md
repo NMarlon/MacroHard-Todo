@@ -31,7 +31,7 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 ## Release, Versioning & Hotfix
 
-- **兼容性适用范围（重要）**：只有同时满足 **已打 `v*` tag** 且 **已实际正式发版给用户** 的版本，才需要作为兼容性基线。仅有 tag、草稿 Release 或开发中的版本号都不算已发布。当前 `0.3.x` 开发版本尚未发布，不得以其旧数据结构、旧协议、旧交互或旧迁移路径作为兼容要求；开发期间可以直接替换并同步测试。对某版本是否已实际发布存在疑问时，先向用户确认，不得自行添加兼容负担。
+- **兼容性适用范围（重要）**：只有同时满足 **已打 `v*` tag** 且 **已实际正式发版给用户** 的版本，才需要作为兼容性基线。仅有 tag、草稿 Release 或开发中的版本号都不算已发布。`v0.3.0`（2026-12-18）起视为已发布基线，其数据结构与协议变更需考虑向后兼容；后续尚未正式发布的开发版本号与草稿不得作为兼容要求，开发期间可直接替换并同步测试。对某版本是否已实际发布存在疑问时，先向用户确认，不得自行添加兼容负担。
 - 版本号遵循 **SemVer 2.0.0 + Monorepo 统一锁步版本**：统一使用 `npm run bump <semver>` 同步更新 8 处版本号，运行 `cargo check` 同步 `Cargo.lock`、更新 `CHANGELOG.md`，并执行 `npm run check:release -- --tag vX.Y.Z` 与 `npm run verify -- --coverage` 校验通过后再打 tag。
 - **禁止覆写或删除已发布的 `v*` tag**；线上发现 Bug 统一发下一个 PATCH 版本（如 `v0.2.1 → v0.2.2`）。
 - 若 `master` 上已有暂不发布的新提交，必须走 **Tag Hotfix 流程**（从线上旧 tag 切 `hotfix/vX.Y.Z` 分支修复并打 tag，再回流 `master`；新提交未 push 用 `rebase`，已 push 用 `merge`/`cherry-pick`）。完整规范与命令见 [.trellis/spec/guides/release-and-hotfix-guide.md](.trellis/spec/guides/release-and-hotfix-guide.md)。

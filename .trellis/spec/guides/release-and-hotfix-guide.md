@@ -38,7 +38,7 @@ After running `npm run bump <semver>`, also:
 
 - **Never overwrite, re-tag, or delete an already-published `v*` tag.** GitHub Releases publish `SHA256SUMS.txt` and public binaries; modifying a published tag causes checksum mismatches and version confusion. Always cut the next PATCH version (`v0.2.1 → v0.2.2`).
 - **Never push to remote unless explicitly requested / confirmed.**
-- **Compatibility requires a real release, not just a tag.** Only versions that have both a `v*` tag and were actually published to users are compatibility baselines. Draft releases, tag-only snapshots and unreleased development versions do not require backward compatibility. Replace their old schemas, protocols, migrations and UI behavior freely, updating tests with the new contract. The current `0.3.x` development line is explicitly unreleased, so do not add compatibility branches for its earlier shapes. If actual release status is unclear, ask the project owner before adding compatibility work.
+- **Compatibility requires a real release, not just a tag.** Only versions that have both a `v*` tag and were actually published to users are compatibility baselines. Draft releases, tag-only snapshots and unreleased development versions do not require backward compatibility. Replace their old schemas, protocols, migrations and UI behavior freely, updating tests with the new contract. `v0.3.0` (2026-12-18) is the latest published compatibility baseline; do not add compatibility branches for earlier unreleased snapshots or future unreleased development versions. If actual release status is unclear, ask the project owner before adding compatibility work.
 
 ---
 
