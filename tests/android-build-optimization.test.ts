@@ -58,3 +58,15 @@ describe("withAndroidBuildOptimization", () => {
     expect(() => plugin.applyAppBuildGradle("android { defaultConfig {} }")).toThrow(/buildTypes/);
   });
 });
+
+describe("withAndroidCmakeVersion", () => {
+  const cmakePlugin = require("../apps/mobile/plugins/withAndroidCmakeVersion.js") as {
+    shouldApply: (platform?: string) => boolean;
+  };
+
+  it("only applies the CMake 3.31.6 long-path workaround on Windows", () => {
+    expect(cmakePlugin.shouldApply("win32")).toBe(true);
+    expect(cmakePlugin.shouldApply("linux")).toBe(false);
+    expect(cmakePlugin.shouldApply("darwin")).toBe(false);
+  });
+});

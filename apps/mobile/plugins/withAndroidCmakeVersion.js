@@ -1,6 +1,5 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { withDangerousMod } = require("expo/config-plugins");
 
 const MARKER = "# macrohard-todo: cmake-version-long-paths";
 const STAGING_MARKER = "// macrohard-todo: cmake-short-staging";
@@ -26,7 +25,18 @@ subprojects { subproject ->
 }
 `;
 
+function shouldApply(platform = process.platform) {
+  return platform === "win32";
+}
+
 function withAndroidCmakeVersion(config) {
+  // Windows MAX_PATH (260) workaround only; Linux/macOS runners do not hit MAX_PATH
+  // and may not have CMake 3.31.6 preinstalled in the Android SDK.
+  if (!shouldApply()) {
+    return config;
+  }
+
+  const { withDangerousMod } = require("expo/config-plugins");
   config = withDangerousMod(config, [
     "android",
     async (modConfig) => {
@@ -77,5 +87,7 @@ function withAndroidCmakeVersion(config) {
     },
   ]);
 }
+
+withAndroidCmakeVersion.shouldApply = shouldApply;
 
 module.exports = withAndroidCmakeVersion;
