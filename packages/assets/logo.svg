@@ -1,30 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 316" width="400" height="316">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 324" width="400" height="324">
   <defs>
-    
     <linearGradient id="shortArm" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#195AC4" />
       <stop offset="100%" stop-color="#134BA8" />
     </linearGradient>
 
-    
     <linearGradient id="longArm" x1="0%" y1="50%" x2="100%" y2="50%">
       <stop offset="0%" stop-color="#1E84E8" />
       <stop offset="100%" stop-color="#4EC6FF" />
     </linearGradient>
   </defs>
 
-  
-  <g transform="translate(157.6, 313.6) rotate(-45)">
-    
-    <rect x="0" y="-220" width="100" height="122" fill="url(#shortArm)" />
-
-    
-    <rect x="0" y="-114" width="100" height="15" fill="#103F91" />
-
-    
-    <rect x="0" y="-100" width="340" height="100" fill="url(#longArm)" />
-
-    
-    <rect x="0" y="-100" width="100" height="24" fill="#0F449C" fill-opacity="0.32" />
+  <g transform="translate(160.4, 321.1) rotate(-45)">
+    <rect x="0" y="-224" width="114" height="112" fill="url(#shortArm)" />
+    <rect x="0" y="-130" width="114" height="17" fill="#103F91" />
+    <rect x="0" y="-114" width="336" height="114" fill="url(#longArm)" />
+    <rect x="0" y="-114" width="114" height="27" fill="#0F449C" fill-opacity="0.32" />
   </g>
 </svg>

@@ -19,7 +19,7 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
 | `npm run mobile:dev` | Development Build: `expo start --dev-client --tunnel` (Expo HTTPS tunnel) |
 | `gh workflow run mobile-build.yml` | CI: Android debug APK / iOS unsigned dev IPA |
 | `gh workflow run mobile-release.yml` | CI: Android release APK / iOS unsigned release IPA |
-| `node scripts/gen-mobile-icons.mjs` | Regenerate app icon, adaptive icon, splash from the desktop logo |
+| `npm run gen:icons` | Regenerate shared, desktop (Windows/Linux transparent + macOS white squircle `.icns`), and mobile icons from `packages/assets/logo.svg` |
 
 - **No FRP**: the dev client connects through Expo's HTTPS tunnel (`https://...expo.app`).
   The tunnel avoids iOS ATS; do not add `NSAllowsArbitraryLoads` back.

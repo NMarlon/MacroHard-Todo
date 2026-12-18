@@ -75,7 +75,7 @@ MacroHardTodo/
 │       ├── tests/                          Agent bridge tests (Vitest project: agent-bridge)
 │       └── vitest.config.ts
 ├── tests/                                  Cross-package contract tests (`backgrounds.test.ts`, `crypto-golden.test.ts`, `release-check.test.ts`, `fixtures/`; Vitest project: assets)
-├── scripts/                                bump-version.mjs, check-release.mjs, verify.mjs, coverage-summary.mjs, gen-backgrounds.mjs, gen-mobile-icons.mjs
+├── scripts/                                bump-version.mjs, check-release.mjs, verify.mjs, coverage-summary.mjs, gen-backgrounds.mjs, gen-icons.mjs
 ├── website/                                Bilingual landing page & browser interactive demo (GitHub Pages)
 ├── docs/                                   User-facing bilingual guides (ai-setup, mcp-setup, ios-sideload) & screenshots
 └── .trellis/                               Trellis workflow, spec, tasks
