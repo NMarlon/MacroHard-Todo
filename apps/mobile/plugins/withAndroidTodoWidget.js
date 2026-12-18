@@ -121,6 +121,18 @@ function withAndroidTodoWidget(config) {
       allReceivers.push(extra);
     }
 
+    const services = application.service ?? (application.service = []);
+    const widgetServiceName = ".widget.TodoV6WidgetService";
+    if (!services.some((item) => item.$?.["android:name"] === widgetServiceName)) {
+      services.push({
+        $: {
+          "android:name": widgetServiceName,
+          "android:exported": "false",
+          "android:permission": "android.permission.BIND_REMOTEVIEWS",
+        },
+      });
+    }
+
     const activities = application.activity ?? (application.activity = []);
     for (const activityName of CONFIG_ACTIVITIES) {
       if (activities.some((item) => item.$?.["android:name"] === activityName)) {
@@ -130,7 +142,7 @@ function withAndroidTodoWidget(config) {
         $: {
           "android:name": activityName,
           "android:exported": "true",
-          "android:theme": "@android:style/Theme.DeviceDefault.Light.NoActionBar",
+          "android:theme": "@style/Theme.MacroHardTodo.WidgetSheet",
           "android:label": "@string/widget_config_title",
           "android:excludeFromRecents": "true",
         },

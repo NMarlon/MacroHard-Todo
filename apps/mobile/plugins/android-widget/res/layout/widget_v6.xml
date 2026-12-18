@@ -3,124 +3,230 @@
     android:id="@+id/v6_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg_light"
-    android:orientation="vertical"
-    android:padding="10dp">
+    android:orientation="vertical">
 
-    <LinearLayout
+    <!-- 顶部实心圆角标题栏（高不透明度，稳住视觉重心） -->
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingBottom="4dp">
+        android:layout_height="40dp">
 
-        <TextView
-            android:id="@+id/v6_prev"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:gravity="center"
-            android:text="‹"
-            android:textColor="@color/widget_text_light"
-            android:textSize="20sp" />
-
-        <TextView
-            android:id="@+id/v6_next"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:gravity="center"
-            android:text="›"
-            android:textColor="@color/widget_text_light"
-            android:textSize="20sp" />
-
-        <TextView
-            android:id="@+id/v6_title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/widget_text_light"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/v6_today"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:gravity="center"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
-            android:text="@string/widget_v6_today"
-            android:textColor="@color/widget_text_secondary_light"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/v6_add"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:gravity="center"
-            android:text="+"
-            android:textColor="@color/widget_text_light"
-            android:textSize="20sp" />
-
-        <TextView
-            android:id="@+id/v6_more"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:gravity="center"
-            android:text="⋮"
-            android:textColor="@color/widget_text_light"
-            android:textSize="18sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/v6_scroll"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:id="@+id/v6_rows"
+        <ImageView
+            android:id="@+id/v6_header_bg"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/v6_month_split"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="horizontal"
-        android:visibility="gone">
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_v6_header_bg_light" />
 
         <LinearLayout
-            android:id="@+id/v6_month_grid"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_weight="1.15"
-            android:orientation="vertical"
-            android:paddingEnd="6dp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="8dp">
 
-        <LinearLayout
-            android:id="@+id/v6_month_agenda"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:paddingStart="6dp" />
-    </LinearLayout>
+            <ImageView
+                android:id="@+id/v6_prev"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:contentDescription="@string/widget_v6_more"
+                android:padding="5dp"
+                android:src="@drawable/ic_widget_prev" />
 
-    <TextView
-        android:id="@+id/v6_empty"
+            <ImageView
+                android:id="@+id/v6_next"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:contentDescription="@string/widget_v6_more"
+                android:padding="5dp"
+                android:src="@drawable/ic_widget_next" />
+
+            <TextView
+                android:id="@+id/v6_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_text_light"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/v6_today"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:gravity="center"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:text="@string/widget_v6_today"
+                android:textColor="@color/widget_text_secondary_light"
+                android:textSize="11.5sp" />
+
+            <ImageView
+                android:id="@+id/v6_add"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:contentDescription="@string/widget_add_title"
+                android:padding="6dp"
+                android:src="@drawable/ic_widget_add" />
+
+            <ImageView
+                android:id="@+id/v6_more"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:contentDescription="@string/widget_v6_config_title"
+                android:padding="6dp"
+                android:src="@drawable/ic_widget_settings" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <ImageView
+        android:id="@+id/v6_header_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#18000000"
+        android:importantForAccessibility="no" />
+
+    <!-- 下方独立通透内容区（背景不透明度由滑块独立控制，文字始终清晰） -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center"
-        android:textColor="@color/widget_text_secondary_light"
-        android:textSize="12sp"
-        android:visibility="gone" />
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/v6_body_bg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_v6_body_bg_light" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingStart="10dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="8dp">
+
+            <LinearLayout
+                android:id="@+id/v6_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/v6_rows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <ListView
+                    android:id="@+id/v6_list_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:cacheColorHint="#00000000"
+                    android:divider="@null"
+                    android:dividerHeight="0dp"
+                    android:listSelector="#00000000"
+                    android:scrollbars="none" />
+
+                <TextView
+                    android:id="@+id/v6_list_empty"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:textColor="@color/widget_text_secondary_light"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/v6_month_split"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/v6_month_grid"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1.15"
+                    android:orientation="vertical"
+                    android:paddingEnd="6dp" />
+
+                <ImageView
+                    android:id="@+id/v6_month_divider"
+                    android:layout_width="1dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="2dp"
+                    android:background="#18000000"
+                    android:importantForAccessibility="no" />
+
+                <LinearLayout
+                    android:id="@+id/v6_month_agenda"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingStart="6dp">
+
+                    <TextView
+                        android:id="@+id/v6_month_agenda_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingStart="2dp"
+                        android:paddingTop="1dp"
+                        android:paddingEnd="2dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/widget_text_secondary_light"
+                        android:textSize="11sp" />
+
+                    <ListView
+                        android:id="@+id/v6_month_list_view"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:cacheColorHint="#00000000"
+                        android:divider="@null"
+                        android:dividerHeight="0dp"
+                        android:listSelector="#00000000"
+                        android:scrollbars="none" />
+
+                    <TextView
+                        android:id="@+id/v6_month_agenda_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:textColor="@color/widget_text_secondary_light"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/v6_empty"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:textColor="@color/widget_text_secondary_light"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
+    </FrameLayout>
 </LinearLayout>

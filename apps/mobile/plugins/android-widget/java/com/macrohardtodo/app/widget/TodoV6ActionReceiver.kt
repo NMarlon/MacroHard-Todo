@@ -25,6 +25,25 @@ class TodoV6ActionReceiver : BroadcastReceiver() {
                 TodoV6WidgetProvider.handleNavigationAction(context, intent)
                 return
             }
+            TodoV6WidgetProvider.ACTION_ROW_CLICK -> {
+                val rowAction = intent.getStringExtra(TodoV6WidgetProvider.EXTRA_ROW_ACTION)
+                val taskId = intent.getStringExtra(TodoV6WidgetProvider.EXTRA_TASK_ID) ?: return
+                if (rowAction == TodoV6WidgetProvider.ROW_ACTION_OPEN) {
+                    runCatching {
+                        val open = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("macrohardtodo://task/${Uri.encode(taskId)}"),
+                            context,
+                            MainActivity::class.java,
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        context.startActivity(open)
+                    }.onFailure {
+                        Log.e(TAG, "Failed to open task from widget list", it)
+                    }
+                    return
+                }
+                if (rowAction != TodoV6WidgetProvider.ROW_ACTION_TOGGLE) return
+            }
             TodoV6WidgetProvider.ACTION_TOGGLE -> {}
             else -> return
         }

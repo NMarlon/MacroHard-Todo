@@ -9,14 +9,15 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import com.macrohardtodo.app.MainActivity
 import com.macrohardtodo.app.R
 
 /**
- * 第六版主屏小组件：日 / 周 / 月 / 清单四类视图，按 appWidgetId 隔离配置。
- * 所有数据来自 JS 侧写入的共享日历快照；原生仅做筛选、布局与转发完成 / 恢复操作。
+ * 第六版主屏小组件基类：日 / 周 / 月 / 清单四类独立组件按 appWidgetId 隔离配置。
+ * 所有数据来自 JS 侧写入的共享日历快照；列表内容交由 TodoV6WidgetService（ListView）原生滚动渲染。
  */
 open class TodoV6WidgetProvider(
     private val presetType: WidgetV6Type? = null,
@@ -43,7 +44,7 @@ open class TodoV6WidgetProvider(
                         includeCompleted = false,
                         includeTimeblocks = true,
                         themeMode = "system",
-                        opacity = 0.88f,
+                        opacity = 0.78f,
                     ),
                 )
                 render(context, appWidgetManager, widgetId)
@@ -66,33 +67,7 @@ open class TodoV6WidgetProvider(
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        val widgetId = intent.getIntExtra(
-            AppWidgetManager.EXTRA_APPWIDGET_ID,
-            AppWidgetManager.INVALID_APPWIDGET_ID,
-        )
-        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
-        when (intent.action) {
-            ACTION_NAV -> {
-                val delta = intent.getIntExtra(EXTRA_DELTA, 0)
-                val config = WidgetPrefs.readV6Config(context, widgetId)
-                val today = WidgetV6Date.todayISO()
-                val current = WidgetV6Model.resolveDate(config, today)
-                val next = WidgetV6Date.shift(current, config.type, delta)
-                WidgetPrefs.saveV6Date(context, widgetId, next, autoToday = false)
-                renderOne(context, widgetId)
-            }
-            ACTION_TODAY -> {
-                WidgetPrefs.saveV6Date(context, widgetId, WidgetV6Date.todayISO(), autoToday = true)
-                renderOne(context, widgetId)
-            }
-            ACTION_SELECT_DAY -> {
-                val date = intent.getStringExtra(EXTRA_DATE)
-                if (!date.isNullOrBlank() && WidgetV6Date.isValidISO(date)) {
-                    WidgetPrefs.saveV6Date(context, widgetId, date, autoToday = false)
-                    renderOne(context, widgetId)
-                }
-            }
-        }
+        handleNavigationAction(context, intent)
     }
 
     companion object {
@@ -102,6 +77,10 @@ open class TodoV6WidgetProvider(
         const val EXTRA_DELTA = "delta"
         const val EXTRA_DATE = "date"
         const val ACTION_TOGGLE = "com.macrohardtodo.app.widget.V6_TOGGLE"
+        const val ACTION_ROW_CLICK = "com.macrohardtodo.app.widget.V6_ROW_CLICK"
+        const val EXTRA_ROW_ACTION = "rowAction"
+        const val ROW_ACTION_OPEN = "open"
+        const val ROW_ACTION_TOGGLE = "toggle"
         const val EXTRA_TASK_ID = "taskId"
         const val EXTRA_COMPLETED = "completed"
 
@@ -198,21 +177,6 @@ open class TodoV6WidgetProvider(
             )
         }
 
-        private fun openTaskIntent(context: Context, taskId: String): PendingIntent {
-            val intent = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("macrohardtodo://task/${Uri.encode(taskId)}"),
-                context,
-                MainActivity::class.java,
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            return PendingIntent.getActivity(
-                context,
-                taskId.hashCode() and 0x7fffffff,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-
         private fun openAddIntent(
             context: Context,
             listId: String,
@@ -290,24 +254,36 @@ open class TodoV6WidgetProvider(
             )
         }
 
-        private fun toggleIntent(
-            context: Context,
-            widgetId: Int,
-            taskId: String,
-            completed: Boolean,
-        ): PendingIntent {
+        private fun rowClickTemplate(context: Context, widgetId: Int): PendingIntent {
             val intent = Intent(context, TodoV6ActionReceiver::class.java)
-                .setAction(ACTION_TOGGLE)
+                .setAction(ACTION_ROW_CLICK)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-                .putExtra(EXTRA_TASK_ID, taskId)
-                .putExtra(EXTRA_COMPLETED, completed)
-            val requestCode = (widgetId * 31 + taskId.hashCode()) and 0x7fffffff
-            return PendingIntent.getBroadcast(
-                context,
-                requestCode,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    PendingIntent.FLAG_MUTABLE
+                } else {
+                    0
+                }
+            return PendingIntent.getBroadcast(context, widgetId * 1000 + 7, intent, flags)
+        }
+
+        private fun bindScrollableList(
+            context: Context,
+            views: RemoteViews,
+            listViewId: Int,
+            emptyViewId: Int,
+            widgetId: Int,
+            compactTimeInMeta: Boolean,
+        ) {
+            val serviceIntent = Intent(context, TodoV6WidgetService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                putExtra(TodoV6WidgetService.EXTRA_COMPACT_TIME_IN_META, compactTimeInMeta)
+                data = Uri.parse("macrohardtodo://widget-list/$widgetId/$compactTimeInMeta")
+            }
+            @Suppress("DEPRECATION")
+            views.setRemoteAdapter(listViewId, serviceIntent)
+            views.setEmptyView(listViewId, emptyViewId)
+            views.setPendingIntentTemplate(listViewId, rowClickTemplate(context, widgetId))
         }
 
         private fun render(
@@ -320,19 +296,25 @@ open class TodoV6WidgetProvider(
             val palette = resolveWidgetPalette(context, widgetId)
             val dark = WidgetV6Model.resolveDark(config.themeMode, isSystemDark(context))
             val views = RemoteViews(context.packageName, R.layout.widget_v6)
-            views.setInt(R.id.v6_root, "setBackgroundResource", palette.bgDrawable)
-            views.setFloat(
-                R.id.v6_root,
-                "setAlpha",
-                config.opacity.coerceIn(0.5f, 1f),
+            views.setImageViewResource(R.id.v6_header_bg, palette.headerBgDrawable)
+            views.setImageViewResource(R.id.v6_body_bg, palette.bodyBgDrawable)
+            views.setInt(
+                R.id.v6_body_bg,
+                "setImageAlpha",
+                (config.opacity.coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255),
             )
+            views.setInt(R.id.v6_header_divider, "setBackgroundColor", palette.dividerColor)
+            views.setInt(R.id.v6_month_divider, "setBackgroundColor", palette.dividerColor)
             views.setTextColor(R.id.v6_title, palette.text)
-            views.setTextColor(R.id.v6_prev, palette.text)
-            views.setTextColor(R.id.v6_next, palette.text)
-            views.setTextColor(R.id.v6_today, palette.secondary)
-            views.setTextColor(R.id.v6_add, palette.text)
-            views.setTextColor(R.id.v6_more, palette.text)
+            views.setInt(R.id.v6_prev, "setColorFilter", palette.secondary)
+            views.setInt(R.id.v6_next, "setColorFilter", palette.secondary)
+            views.setTextColor(R.id.v6_today, palette.accent)
+            views.setInt(R.id.v6_add, "setColorFilter", palette.accent)
+            views.setInt(R.id.v6_more, "setColorFilter", palette.accent)
             views.setTextColor(R.id.v6_empty, palette.secondary)
+            views.setTextColor(R.id.v6_list_empty, palette.secondary)
+            views.setTextColor(R.id.v6_month_agenda_title, palette.secondary)
+            views.setTextColor(R.id.v6_month_agenda_empty, palette.secondary)
 
             val today = WidgetV6Date.todayISO()
             val selectedDate = WidgetV6Model.resolveDate(config, today)
@@ -413,114 +395,20 @@ open class TodoV6WidgetProvider(
 
             views.removeAllViews(R.id.v6_rows)
             views.removeAllViews(R.id.v6_month_grid)
-            views.removeAllViews(R.id.v6_month_agenda)
-            var rowCount = 0
 
-            fun buildSectionHeader(label: String, count: Int? = null): RemoteViews {
+            fun buildSectionHeader(label: String): RemoteViews {
                 val header = RemoteViews(context.packageName, R.layout.widget_v6_section_header)
                 header.setTextViewText(R.id.v6_section_header, label)
                 header.setTextColor(R.id.v6_section_header, palette.secondary)
-                if (count != null) {
-                    header.setViewVisibility(R.id.v6_section_count, View.VISIBLE)
-                    header.setTextViewText(R.id.v6_section_count, count.toString())
-                    header.setTextColor(R.id.v6_section_count, palette.secondary)
-                } else {
-                    header.setViewVisibility(R.id.v6_section_count, View.GONE)
-                }
+                header.setViewVisibility(R.id.v6_section_count, View.GONE)
                 return header
-            }
-
-            fun addGroupedItems(
-                containerId: Int,
-                items: List<V6Item>,
-                compactTimeInMeta: Boolean = false,
-            ): Int {
-                val events = items.filter { it.kind == "event" }
-                val todos = items.filter { it.kind != "event" }
-                val showSectionHeaders = WidgetV6Model.shouldShowSectionHeaders(
-                    events.size,
-                    todos.size,
-                )
-                if (events.isNotEmpty()) {
-                    if (showSectionHeaders) {
-                        views.addView(
-                            containerId,
-                            buildSectionHeader(
-                                context.getString(R.string.widget_v6_section_events),
-                                events.size,
-                            ),
-                        )
-                    }
-                    events.forEach { item ->
-                        views.addView(
-                            containerId,
-                            buildRowViews(
-                                context,
-                                widgetId,
-                                item,
-                                snapshot,
-                                config,
-                                dark,
-                                palette,
-                                compactTimeInMeta,
-                            ),
-                        )
-                    }
-                }
-                if (todos.isNotEmpty()) {
-                    if (showSectionHeaders) {
-                        views.addView(
-                            containerId,
-                            buildSectionHeader(
-                                context.getString(R.string.widget_v6_section_todos),
-                                todos.size,
-                            ),
-                        )
-                    }
-                    todos.forEach { item ->
-                        views.addView(
-                            containerId,
-                            buildRowViews(
-                                context,
-                                widgetId,
-                                item,
-                                snapshot,
-                                config,
-                                dark,
-                                palette,
-                                compactTimeInMeta,
-                            ),
-                        )
-                    }
-                }
-                return events.size + todos.size
-            }
-
-            fun addDaySection(
-                date: String,
-                containerId: Int = R.id.v6_rows,
-                dedupeSameDay: Boolean = true,
-                compactTimeInMeta: Boolean = false,
-            ) {
-                val day = snapshot.day(date)
-                val filtered = WidgetV6Model.filterDayItems(
-                    day?.items ?: emptyList(),
-                    config.sourceIds,
-                    config.includeCompleted,
-                    config.includeTimeblocks,
-                )
-                val items = if (dedupeSameDay) WidgetV6Model.monthDayItems(filtered, date) else filtered
-                rowCount += addGroupedItems(containerId, items, compactTimeInMeta)
             }
 
             when (config.type) {
                 WidgetV6Type.DAY -> {
-                    addDaySection(selectedDate)
-                    if (rowCount == 0) {
-                        showEmpty(views, context.getString(R.string.widget_v6_empty_day))
-                    } else {
-                        showContent(views)
-                    }
+                    views.setTextViewText(R.id.v6_list_empty, context.getString(R.string.widget_v6_empty_day))
+                    bindScrollableList(context, views, R.id.v6_list_view, R.id.v6_list_empty, widgetId, false)
+                    showContent(views)
                 }
                 WidgetV6Type.WEEK -> {
                     val weekStartsOn = snapshot.weekStartsOn
@@ -531,7 +419,6 @@ open class TodoV6WidgetProvider(
                         val cell = RemoteViews(context.packageName, R.layout.widget_v6_week_cell)
                         val dow = WidgetV6Date.dayOfWeek(date)
                         val label = if (weekLabelParts.size == 7) {
-                            // 资源顺序为 一..日（周一起），转换为周日=0 的索引
                             weekLabelParts[(dow + 6) % 7]
                         } else {
                             listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")[dow]
@@ -570,23 +457,9 @@ open class TodoV6WidgetProvider(
                         strip.addView(R.id.v6_week_strip, cell)
                     }
                     views.addView(R.id.v6_rows, strip)
-                    val header = RemoteViews(context.packageName, R.layout.widget_v6_section_header)
-                    header.setTextViewText(
-                        R.id.v6_section_header,
-                        WidgetV6Date.formatDayTitle(selectedDate, locale),
-                    )
-                    header.setTextColor(R.id.v6_section_header, palette.secondary)
-                    views.addView(R.id.v6_rows, header)
-                    addDaySection(selectedDate)
-                    if (rowCount == 0) {
-                        val empty = RemoteViews(context.packageName, R.layout.widget_v6_section_header)
-                        empty.setTextViewText(
-                            R.id.v6_section_header,
-                            context.getString(R.string.widget_v6_empty_day),
-                        )
-                        empty.setTextColor(R.id.v6_section_header, palette.secondary)
-                        views.addView(R.id.v6_rows, empty)
-                    }
+                    views.addView(R.id.v6_rows, buildSectionHeader(WidgetV6Date.formatDayTitle(selectedDate, locale)))
+                    views.setTextViewText(R.id.v6_list_empty, context.getString(R.string.widget_v6_empty_day))
+                    bindScrollableList(context, views, R.id.v6_list_view, R.id.v6_list_empty, widgetId, false)
                     showContent(views)
                 }
                 WidgetV6Type.MONTH -> {
@@ -594,7 +467,11 @@ open class TodoV6WidgetProvider(
                     val grid = WidgetV6Date.monthGrid(selectedDate, weekStartsOn)
                     val splitMode = minWidthDp == 0 || minWidthDp >= WidgetV6Model.MONTH_SPLIT_MIN_WIDTH_DP
                     val gridContainerId = if (splitMode) R.id.v6_month_grid else R.id.v6_rows
-                    val agendaContainerId = if (splitMode) R.id.v6_month_agenda else R.id.v6_rows
+                    val rowLayoutId = if (splitMode) {
+                        R.layout.widget_v6_month_row_weighted
+                    } else {
+                        R.layout.widget_v6_month_row
+                    }
 
                     // 星期列头
                     val weekLabelParts = context.getString(R.string.widget_v6_weekday_short).split("|")
@@ -613,9 +490,9 @@ open class TodoV6WidgetProvider(
                     }
                     views.addView(gridContainerId, weekHeaderRow)
 
-                    // 月历网格（日期数字 + 底部最多 3 个彩点）
+                    // 月历网格（日期数字 + 底部最多 3 个彩点，宽屏按 weight=1 均匀撑满左侧高度）
                     grid.chunked(7).forEachIndexed { rowIndex, week ->
-                        val row = RemoteViews(context.packageName, R.layout.widget_v6_month_row)
+                        val row = RemoteViews(context.packageName, rowLayoutId)
                         week.forEachIndexed { colIndex, cellInfo ->
                             val cell = RemoteViews(context.packageName, R.layout.widget_v6_month_cell)
                             cell.setTextViewText(R.id.v6_month_num, cellInfo.day.toString())
@@ -690,25 +567,41 @@ open class TodoV6WidgetProvider(
                         views.addView(gridContainerId, row)
                     }
 
-                    // 右侧（或窄宽下方）选中日待办与日程
-                    views.addView(
-                        agendaContainerId,
-                        buildSectionHeader(WidgetV6Date.formatDayTitle(selectedDate, locale)),
-                    )
-                    addDaySection(
-                        selectedDate,
-                        containerId = agendaContainerId,
-                        compactTimeInMeta = splitMode,
-                    )
-                    if (rowCount == 0) {
-                        views.addView(
-                            agendaContainerId,
-                            buildSectionHeader(context.getString(R.string.widget_v6_empty_day)),
-                        )
-                    }
                     if (splitMode) {
+                        views.setTextViewText(
+                            R.id.v6_month_agenda_title,
+                            WidgetV6Date.formatDayTitle(selectedDate, locale),
+                        )
+                        views.setTextViewText(
+                            R.id.v6_month_agenda_empty,
+                            context.getString(R.string.widget_v6_empty_day),
+                        )
+                        bindScrollableList(
+                            context,
+                            views,
+                            R.id.v6_month_list_view,
+                            R.id.v6_month_agenda_empty,
+                            widgetId,
+                            compactTimeInMeta = true,
+                        )
                         showMonthSplit(views)
                     } else {
+                        views.addView(
+                            R.id.v6_rows,
+                            buildSectionHeader(WidgetV6Date.formatDayTitle(selectedDate, locale)),
+                        )
+                        views.setTextViewText(
+                            R.id.v6_list_empty,
+                            context.getString(R.string.widget_v6_empty_day),
+                        )
+                        bindScrollableList(
+                            context,
+                            views,
+                            R.id.v6_list_view,
+                            R.id.v6_list_empty,
+                            widgetId,
+                            compactTimeInMeta = false,
+                        )
                         showContent(views)
                     }
                 }
@@ -743,86 +636,45 @@ open class TodoV6WidgetProvider(
                                     openAddForViewIntent(context, listView.viewKey),
                                 )
                             }
-                            val events = listView.events
-                            val entries = WidgetV6Model.filterListViewEntries(
-                                listView,
-                                config.includeCompleted,
+                            views.setTextViewText(
+                                R.id.v6_list_empty,
+                                context.getString(R.string.widget_v6_empty_list),
                             )
-                            val showSectionHeaders = WidgetV6Model.shouldShowSectionHeaders(
-                                events.size,
-                                entries.size,
+                            bindScrollableList(
+                                context,
+                                views,
+                                R.id.v6_list_view,
+                                R.id.v6_list_empty,
+                                widgetId,
+                                compactTimeInMeta = false,
                             )
-                            if (events.isNotEmpty()) {
-                                if (showSectionHeaders) {
-                                    views.addView(
-                                        R.id.v6_rows,
-                                        buildSectionHeader(
-                                            context.getString(R.string.widget_v6_section_events),
-                                            events.size,
-                                        ),
-                                    )
-                                }
-                                events.forEach { item ->
-                                    views.addView(
-                                        R.id.v6_rows,
-                                        buildRowViews(context, widgetId, item, snapshot, config, dark, palette),
-                                    )
-                                }
-                            }
-                            if (entries.isNotEmpty()) {
-                                if (showSectionHeaders) {
-                                    views.addView(
-                                        R.id.v6_rows,
-                                        buildSectionHeader(
-                                            context.getString(R.string.widget_v6_section_todos),
-                                            entries.size,
-                                        ),
-                                    )
-                                }
-                                entries.forEach { entry ->
-                                    views.addView(
-                                        R.id.v6_rows,
-                                        buildListRowViews(context, widgetId, entry, snapshot, config, dark, palette),
-                                    )
-                                }
-                            }
-                            rowCount = events.size + entries.size
-                            if (rowCount == 0) {
-                                showEmpty(views, context.getString(R.string.widget_v6_empty_list))
-                            } else {
-                                showContent(views)
-                            }
+                            showContent(views)
                         }
                     } else {
-                        // 兜底：兼容未重新同步前的旧版快照
-                        val entries = WidgetV6Model.filterListEntries(
-                            snapshot.listEntries,
-                            config.sourceIds,
-                            config.includeCompleted,
-                        )
                         views.setTextViewText(
                             R.id.v6_title,
                             context.getString(R.string.widget_v6_my_todos),
                         )
-                        if (entries.isNotEmpty()) {
-                            entries.forEach { entry ->
-                                views.addView(
-                                    R.id.v6_rows,
-                                    buildListRowViews(context, widgetId, entry, snapshot, config, dark, palette),
-                                )
-                            }
-                        }
-                        rowCount = entries.size
-                        if (rowCount == 0) {
-                            showEmpty(views, context.getString(R.string.widget_v6_empty_list))
-                        } else {
-                            showContent(views)
-                        }
+                        views.setTextViewText(
+                            R.id.v6_list_empty,
+                            context.getString(R.string.widget_v6_empty_list),
+                        )
+                        bindScrollableList(
+                            context,
+                            views,
+                            R.id.v6_list_view,
+                            R.id.v6_list_empty,
+                            widgetId,
+                            compactTimeInMeta = false,
+                        )
+                        showContent(views)
                     }
                 }
             }
 
             manager.updateAppWidget(widgetId, views)
+            manager.notifyAppWidgetViewDataChanged(widgetId, R.id.v6_list_view)
+            manager.notifyAppWidgetViewDataChanged(widgetId, R.id.v6_month_list_view)
         }
 
         private fun showEmpty(views: RemoteViews, text: String) {
@@ -842,162 +694,6 @@ open class TodoV6WidgetProvider(
             views.setViewVisibility(R.id.v6_scroll, View.GONE)
             views.setViewVisibility(R.id.v6_month_split, View.VISIBLE)
             views.setViewVisibility(R.id.v6_empty, View.GONE)
-        }
-
-        private fun buildRowViews(
-            context: Context,
-            widgetId: Int,
-            item: V6Item,
-            snapshot: V6Snapshot,
-            config: WidgetV6Config,
-            dark: Boolean,
-            palette: WidgetPalette,
-            compactTimeInMeta: Boolean = false,
-        ): RemoteViews {
-            val row = RemoteViews(context.packageName, R.layout.widget_v6_row)
-            val color = parseColor(
-                WidgetV6Model.colorFor(item.listId, item.color, snapshot.sources, dark),
-                palette.accent,
-            )
-            row.setTextColor(
-                R.id.v6_row_title,
-                if (item.completed || item.ended) palette.secondary else palette.text,
-            )
-            row.setTextViewText(R.id.v6_row_title, item.title)
-
-            val timeLabel = when {
-                item.completed -> ""
-                item.display == "event" || item.display == "timeblock" ->
-                    if (item.startTime != null && item.endTime != null) {
-                        "${item.startTime}–${item.endTime}"
-                    } else {
-                        context.getString(R.string.widget_v6_all_day)
-                    }
-                item.overdue -> item.dueTime ?: context.getString(R.string.widget_v6_overdue)
-                item.dueTime != null -> item.dueTime
-                else -> context.getString(R.string.widget_v6_all_day)
-            }
-
-            val metaParts = ArrayList<String>()
-            if (compactTimeInMeta && timeLabel.isNotBlank()) metaParts.add(timeLabel)
-            if (item.listName.isNotBlank()) metaParts.add(item.listName)
-            if (item.display == "timeblock" && item.live) {
-                metaParts.add(context.getString(R.string.widget_v6_timeblock))
-            }
-            if (item.spanDays != null && item.spanDays > 1) {
-                metaParts.add("${item.spanDayIndex ?: 1}/${item.spanDays}")
-            }
-            row.setTextViewText(R.id.v6_row_meta, metaParts.joinToString(" · "))
-            row.setViewVisibility(
-                R.id.v6_row_meta,
-                if (metaParts.isEmpty()) View.GONE else View.VISIBLE,
-            )
-            row.setTextColor(
-                R.id.v6_row_meta,
-                if (compactTimeInMeta && item.overdue) palette.danger else palette.secondary,
-            )
-
-            val isEvent = item.kind == "event"
-            if (isEvent) {
-                row.setViewVisibility(R.id.v6_row_check, View.GONE)
-                row.setViewVisibility(R.id.v6_row_icon, View.VISIBLE)
-                row.setImageViewResource(
-                    R.id.v6_row_icon,
-                    if (item.ended) {
-                        R.drawable.ic_widget_calendar_check
-                    } else {
-                        R.drawable.ic_widget_calendar
-                    },
-                )
-                row.setInt(R.id.v6_row_icon, "setColorFilter", color)
-            } else {
-                row.setViewVisibility(R.id.v6_row_check, View.VISIBLE)
-                row.setViewVisibility(R.id.v6_row_icon, View.GONE)
-                row.setTextViewText(R.id.v6_row_check, if (item.completed) "✓" else "○")
-                row.setTextColor(
-                    R.id.v6_row_check,
-                    if (item.completed) palette.secondary else color,
-                )
-                if (item.checkable) {
-                    row.setOnClickPendingIntent(
-                        R.id.v6_row_check,
-                        toggleIntent(context, widgetId, item.taskId, !item.completed),
-                    )
-                }
-            }
-
-            if (compactTimeInMeta) {
-                row.setViewVisibility(R.id.v6_row_time, View.GONE)
-            } else {
-                row.setViewVisibility(R.id.v6_row_time, View.VISIBLE)
-                row.setTextViewText(R.id.v6_row_time, timeLabel)
-                row.setTextColor(
-                    R.id.v6_row_time,
-                    if (item.overdue) palette.danger else palette.secondary,
-                )
-            }
-            row.setOnClickPendingIntent(R.id.v6_row_root, openTaskIntent(context, item.taskId))
-            return row
-        }
-
-        private fun buildListRowViews(
-            context: Context,
-            widgetId: Int,
-            entry: V6ListEntry,
-            snapshot: V6Snapshot,
-            config: WidgetV6Config,
-            dark: Boolean,
-            palette: WidgetPalette,
-        ): RemoteViews {
-            val row = RemoteViews(context.packageName, R.layout.widget_v6_row)
-            val color = parseColor(
-                WidgetV6Model.colorFor(entry.listId, entry.color, snapshot.sources, dark),
-                palette.accent,
-            )
-            row.setViewVisibility(R.id.v6_row_icon, View.GONE)
-            row.setViewVisibility(R.id.v6_row_check, View.VISIBLE)
-            row.setTextViewText(R.id.v6_row_check, if (entry.completed) "✓" else "○")
-            row.setTextColor(
-                R.id.v6_row_check,
-                if (entry.completed) palette.secondary else color,
-            )
-            row.setOnClickPendingIntent(
-                R.id.v6_row_check,
-                toggleIntent(context, widgetId, entry.taskId, !entry.completed),
-            )
-            row.setTextViewText(R.id.v6_row_title, entry.title)
-            row.setTextColor(
-                R.id.v6_row_title,
-                if (entry.completed) palette.secondary else palette.text,
-            )
-            val metaParts = ArrayList<String>()
-            if (entry.listName.isNotBlank()) metaParts.add(entry.listName)
-            if (config.includeTimeblocks && entry.timeblock != null) {
-                metaParts.add(
-                    "${context.getString(R.string.widget_v6_timeblock)} " +
-                        "${entry.timeblock.startTime}–${entry.timeblock.endTime}",
-                )
-            }
-            entry.dueDate?.let { metaParts.add(it) }
-            row.setTextViewText(R.id.v6_row_meta, metaParts.joinToString(" · "))
-            row.setViewVisibility(
-                R.id.v6_row_meta,
-                if (metaParts.isEmpty()) View.GONE else View.VISIBLE,
-            )
-            row.setTextColor(R.id.v6_row_meta, palette.secondary)
-            val timeLabel = when {
-                entry.completed -> ""
-                entry.overdue -> entry.dueTime ?: context.getString(R.string.widget_v6_overdue)
-                entry.dueTime != null -> entry.dueTime
-                else -> ""
-            }
-            row.setTextViewText(R.id.v6_row_time, timeLabel)
-            row.setTextColor(
-                R.id.v6_row_time,
-                if (entry.overdue) palette.danger else palette.secondary,
-            )
-            row.setOnClickPendingIntent(R.id.v6_row_root, openTaskIntent(context, entry.taskId))
-            return row
         }
     }
 }

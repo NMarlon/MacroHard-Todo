@@ -1,186 +1,183 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/config_v6_backdrop"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="#FFFFFF">
+    android:layout_height="match_parent">
 
     <LinearLayout
+        android:id="@+id/config_v6_sheet"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/widget_sheet_bg"
+        android:clickable="true"
+        android:focusable="true"
         android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingTop="40dp"
-        android:paddingEnd="24dp"
+        android:paddingTop="10dp"
         android:paddingBottom="24dp">
 
-        <TextView
-            android:id="@+id/config_v6_title"
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/widget_sheet_handle" />
+
+        <ScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/widget_v6_config_title"
-            android:textColor="#1F1F1F"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/widget_v6_config_type"
-            android:textColor="#6B6B6B"
-            android:textSize="12sp" />
-
-        <RadioGroup
-            android:id="@+id/config_v6_type_group"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <RadioButton
-                android:id="@+id/config_v6_type_day"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/widget_v6_type_day" />
-
-            <RadioButton
-                android:id="@+id/config_v6_type_week"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/widget_v6_type_week" />
-
-            <RadioButton
-                android:id="@+id/config_v6_type_month"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/widget_v6_type_month" />
-
-            <RadioButton
-                android:id="@+id/config_v6_type_list"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/widget_v6_type_list" />
-        </RadioGroup>
-
-        <TextView
-            android:id="@+id/config_v6_type_preview"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="2dp"
-            android:textColor="#6B6B6B"
-            android:textSize="12sp" />
-
-        <LinearLayout
-            android:id="@+id/config_v6_view_section"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/widget_v6_config_view"
-                android:textColor="#6B6B6B"
-                android:textSize="12sp" />
-
-            <Spinner
-                android:id="@+id/config_v6_view_spinner"
-                android:layout_width="match_parent"
-                android:layout_height="48dp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/config_v6_sources_section"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/widget_v6_config_sources"
-                android:textColor="#6B6B6B"
-                android:textSize="12sp" />
+            android:scrollbars="none">
 
             <LinearLayout
-                android:id="@+id/config_v6_sources"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </LinearLayout>
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp">
 
-        <CheckBox
-            android:id="@+id/config_v6_show_completed"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/widget_v6_config_show_completed"
-            android:textColor="#1F1F1F"
-            android:textSize="14sp" />
+                <!-- 不透明度：单行 左标题 + 中滑块 + 右百分比 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-        <CheckBox
-            android:id="@+id/config_v6_show_blocks"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="@string/widget_v6_config_show_blocks"
-            android:textColor="#1F1F1F"
-            android:textSize="14sp" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/widget_v6_config_opacity"
+                        android:textColor="#1F1F1F"
+                        android:textSize="15sp" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/widget_config_theme"
-            android:textColor="#6B6B6B"
-            android:textSize="12sp" />
+                    <SeekBar
+                        android:id="@+id/config_v6_opacity"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:max="100" />
 
-        <Spinner
-            android:id="@+id/config_v6_theme_spinner"
-            android:layout_width="match_parent"
-            android:layout_height="48dp" />
+                    <TextView
+                        android:id="@+id/config_v6_opacity_value"
+                        android:layout_width="42dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="end"
+                        android:textColor="#6B6B6B"
+                        android:textSize="14sp" />
+                </LinearLayout>
 
-        <TextView
-            android:id="@+id/config_v6_opacity_label"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/widget_v6_config_opacity"
-            android:textColor="#6B6B6B"
-            android:textSize="12sp" />
+                <!-- 主题：单行 左标题 + 右下拉 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-        <SeekBar
-            android:id="@+id/config_v6_opacity"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:max="50"
-            android:progress="38" />
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/widget_config_theme"
+                        android:textColor="#1F1F1F"
+                        android:textSize="15sp" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:gravity="end"
-            android:orientation="horizontal">
+                    <Spinner
+                        android:id="@+id/config_v6_theme_spinner"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp" />
+                </LinearLayout>
 
-            <Button
-                android:id="@+id/config_v6_cancel"
-                style="?android:attr/buttonBarButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/widget_config_cancel" />
+                <!-- 清单视图单选：仅清单小组件显示 -->
+                <LinearLayout
+                    android:id="@+id/config_v6_view_section"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
 
-            <Button
-                android:id="@+id/config_v6_save"
-                style="?android:attr/buttonBarButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="@string/widget_config_save"
-                android:textStyle="bold" />
-        </LinearLayout>
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/widget_v6_config_view"
+                        android:textColor="#1F1F1F"
+                        android:textSize="15sp" />
+
+                    <Spinner
+                        android:id="@+id/config_v6_view_spinner"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp" />
+                </LinearLayout>
+
+                <!-- 显示已完成待办：Switch 开关 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/widget_v6_config_show_completed"
+                        android:textColor="#1F1F1F"
+                        android:textSize="15sp" />
+
+                    <Switch
+                        android:id="@+id/config_v6_show_completed"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <!-- 显示待办时间块：Switch 开关（日/周/月显示） -->
+                <LinearLayout
+                    android:id="@+id/config_v6_blocks_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/widget_v6_config_show_blocks"
+                        android:textColor="#1F1F1F"
+                        android:textSize="15sp" />
+
+                    <Switch
+                        android:id="@+id/config_v6_show_blocks"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true" />
+                </LinearLayout>
+
+                <!-- 日/周/月来源多选 -->
+                <LinearLayout
+                    android:id="@+id/config_v6_sources_section"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingBottom="4dp"
+                        android:text="@string/widget_v6_config_sources"
+                        android:textColor="#6B6B6B"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:id="@+id/config_v6_sources"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
     </LinearLayout>
-</ScrollView>
+</FrameLayout>

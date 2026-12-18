@@ -3,23 +3,21 @@ package com.macrohardtodo.app.widget
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.macrohardtodo.app.R
 import kotlin.math.roundToInt
 
-/** 第六版小组件添加 / 配置页：类型、来源、显示项、主题、不透明度。 */
+/** 第六版小组件底部弹窗设置页：无标题栏，每项改动实时保存并刷新桌面小组件。 */
 class TodoV6WidgetConfigActivity : Activity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -28,14 +26,6 @@ class TodoV6WidgetConfigActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.WHITE
-        window.navigationBarColor = Color.WHITE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        }
-        setResult(RESULT_CANCELED)
         setContentView(R.layout.widget_v6_config)
 
         appWidgetId = intent?.extras?.getInt(
@@ -43,6 +33,7 @@ class TodoV6WidgetConfigActivity : Activity() {
             AppWidgetManager.INVALID_APPWIDGET_ID,
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            setResult(RESULT_CANCELED)
             finish()
             return
         }
@@ -60,38 +51,25 @@ class TodoV6WidgetConfigActivity : Activity() {
                 )
             )
 
-        val typeGroup = findViewById<RadioGroup>(R.id.config_v6_type_group)
-        val preview = findViewById<TextView>(R.id.config_v6_type_preview)
-        val radioIds = mapOf(
-            WidgetV6Type.DAY to R.id.config_v6_type_day,
-            WidgetV6Type.WEEK to R.id.config_v6_type_week,
-            WidgetV6Type.MONTH to R.id.config_v6_type_month,
-            WidgetV6Type.LIST to R.id.config_v6_type_list,
-        )
-        val previewStrings = mapOf(
-            WidgetV6Type.DAY to R.string.widget_v6_type_preview_day,
-            WidgetV6Type.WEEK to R.string.widget_v6_type_preview_week,
-            WidgetV6Type.MONTH to R.string.widget_v6_type_preview_month,
-            WidgetV6Type.LIST to R.string.widget_v6_type_preview_list,
-        )
-        fun currentType(): WidgetV6Type =
-            radioIds.entries.firstOrNull { typeGroup.checkedRadioButtonId == it.value }?.key
-                ?: WidgetV6Type.DAY
-        fun updatePreview() {
-            preview.setText(previewStrings[currentType()] ?: R.string.widget_v6_type_preview_day)
-        }
-
         val providerClass = AppWidgetManager.getInstance(this)
             .getAppWidgetInfo(appWidgetId)?.provider?.className
         val presetType = TodoV6WidgetProvider.presetTypeForProviderClass(providerClass)
-        val initialType = if (existing) saved.type else (presetType ?: WidgetV6Type.DAY)
-        typeGroup.check(radioIds[initialType] ?: R.id.config_v6_type_day)
-        updatePreview()
+        val widgetType = presetType ?: if (existing) saved.type else WidgetV6Type.DAY
+        val isList = widgetType == WidgetV6Type.LIST
 
-        val sourcesSection = findViewById<LinearLayout>(R.id.config_v6_sources_section)
-        val sourcesContainer = findViewById<LinearLayout>(R.id.config_v6_sources)
-        val viewSection = findViewById<LinearLayout>(R.id.config_v6_view_section)
+        findViewById<View>(R.id.config_v6_backdrop).setOnClickListener { finish() }
+
+        val opacityValue = findViewById<TextView>(R.id.config_v6_opacity_value)
+        val opacityBar = findViewById<SeekBar>(R.id.config_v6_opacity)
+        val themeSpinner = findViewById<Spinner>(R.id.config_v6_theme_spinner)
+        val viewSection = findViewById<View>(R.id.config_v6_view_section)
         val viewSpinner = findViewById<Spinner>(R.id.config_v6_view_spinner)
+        val sourcesSection = findViewById<View>(R.id.config_v6_sources_section)
+        val sourcesContainer = findViewById<LinearLayout>(R.id.config_v6_sources)
+        val blocksRow = findViewById<View>(R.id.config_v6_blocks_row)
+        val showCompleted = findViewById<Switch>(R.id.config_v6_show_completed)
+        val showBlocks = findViewById<Switch>(R.id.config_v6_show_blocks)
+
         val viewOptions: List<V6ListViewOption> = snapshot?.listViewOptions?.takeIf { it.isNotEmpty() }
             ?: (
                 listOf(
@@ -105,65 +83,49 @@ class TodoV6WidgetConfigActivity : Activity() {
                     V6ListViewOption("list:${it.id}", it.name, "list", it.colorLight, it.colorDark)
                 }
             )
-        viewSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_item,
-            viewOptions.map { it.label },
-        ).also {
-            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        val savedViewKey = WidgetV6Model.normalizeListViewKey(saved.viewKey)
-        val initialViewIdx = viewOptions.indexOfFirst { it.viewKey == savedViewKey }.coerceAtLeast(0)
-        viewSpinner.setSelection(initialViewIdx)
 
-        val savedSources = if (existing) saved.sourceIds else null
-        sources.forEach { source ->
-            val check = CheckBox(this)
-            check.text = source.name
-            check.textSize = 14f
-            check.isChecked = savedSources == null || savedSources.contains(source.id)
-            check.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+        var ready = false
+        fun persistAndRefresh() {
+            if (!ready) return
+            val checked = sourceChecks.filterValues { it.isChecked }.keys.toList()
+            val allChecked = checked.size == sources.size
+            val selectedViewKey = viewOptions.getOrNull(viewSpinner.selectedItemPosition)?.viewKey
+                ?: WidgetV6Model.DEFAULT_LIST_VIEW_KEY
+            val theme = themeValues.getOrElse(themeSpinner.selectedItemPosition) { "system" }
+            val config = WidgetV6Config(
+                widgetId = appWidgetId,
+                type = widgetType,
+                autoToday = if (existing) saved.autoToday else true,
+                dateISO = if (existing) saved.dateISO else WidgetV6Date.todayISO(),
+                sourceIds = if (isList || allChecked || checked.isEmpty()) null else checked.toSet(),
+                viewKey = selectedViewKey,
+                includeCompleted = showCompleted.isChecked,
+                includeTimeblocks = showBlocks.isChecked,
+                themeMode = theme,
+                opacity = opacityBar.progress / 100f,
             )
-            sourceChecks[source.id] = check
-            sourcesContainer.addView(check)
+            WidgetPrefs.saveV6Config(this, config)
+            TodoV6WidgetProvider.refresh(this)
+            setResult(
+                RESULT_OK,
+                Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
+            )
         }
 
-        val showCompleted = findViewById<CheckBox>(R.id.config_v6_show_completed)
-        val showBlocks = findViewById<CheckBox>(R.id.config_v6_show_blocks)
-        val opacityValue = findViewById<TextView>(R.id.config_v6_opacity_label)
-        val opacityBar = findViewById<SeekBar>(R.id.config_v6_opacity)
-        showCompleted.isChecked = saved.includeCompleted
-        showBlocks.isChecked = saved.includeTimeblocks
-        val initialOpacity = (saved.opacity * 100f).roundToInt().coerceIn(50, 100)
-        opacityBar.progress = initialOpacity - 50
-        fun updateOpacityLabel() {
-            opacityValue.text =
-                "${getString(R.string.widget_v6_config_opacity)} ${opacityBar.progress + 50}%"
-        }
-        updateOpacityLabel()
+        // 不透明度（0% - 100%，实时生效）
+        val initialOpacity = (saved.opacity * 100f).roundToInt().coerceIn(0, 100)
+        opacityBar.progress = initialOpacity
+        opacityValue.text = "$initialOpacity%"
         opacityBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                updateOpacityLabel()
+                opacityValue.text = "$progress%"
+                if (fromUser) persistAndRefresh()
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
-        fun updateModeSections() {
-            val isList = currentType() == WidgetV6Type.LIST
-            sourcesSection.visibility = if (isList) View.GONE else View.VISIBLE
-            viewSection.visibility = if (isList) View.VISIBLE else View.GONE
-            showBlocks.visibility = if (isList) View.GONE else View.VISIBLE
-        }
-        typeGroup.setOnCheckedChangeListener { _, _ ->
-            updatePreview()
-            updateModeSections()
-        }
-        updateModeSections()
-
-        val themeSpinner = findViewById<Spinner>(R.id.config_v6_theme_spinner)
+        // 主题
         themeSpinner.adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_item,
@@ -176,42 +138,69 @@ class TodoV6WidgetConfigActivity : Activity() {
             it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
         themeSpinner.setSelection(themeValues.indexOf(saved.themeMode).coerceAtLeast(0))
-
-        findViewById<Button>(R.id.config_v6_cancel).setOnClickListener { finish() }
-        findViewById<Button>(R.id.config_v6_save).setOnClickListener {
-            val type = currentType()
-            val checked = sourceChecks.filterValues { it.isChecked }.keys.toList()
-            if (type != WidgetV6Type.LIST && checked.isEmpty()) {
-                Toast.makeText(
-                    this,
-                    R.string.widget_v6_config_sources_required,
-                    Toast.LENGTH_SHORT,
-                ).show()
-                return@setOnClickListener
+        themeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                persistAndRefresh()
             }
-            val allChecked = checked.size == sources.size
-            val selectedViewKey = viewOptions.getOrNull(viewSpinner.selectedItemPosition)?.viewKey
-                ?: WidgetV6Model.DEFAULT_LIST_VIEW_KEY
-            val theme = themeValues.getOrElse(themeSpinner.selectedItemPosition) { "system" }
-            val config = WidgetV6Config(
-                widgetId = appWidgetId,
-                type = type,
-                autoToday = if (existing) saved.autoToday else true,
-                dateISO = if (existing) saved.dateISO else WidgetV6Date.todayISO(),
-                sourceIds = if (type == WidgetV6Type.LIST || allChecked) null else checked.toSet(),
-                viewKey = selectedViewKey,
-                includeCompleted = showCompleted.isChecked,
-                includeTimeblocks = showBlocks.isChecked,
-                themeMode = theme,
-                opacity = (opacityBar.progress + 50) / 100f,
-            )
-            WidgetPrefs.saveV6Config(this, config)
-            TodoV6WidgetProvider.refresh(this)
-            setResult(
-                RESULT_OK,
-                Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-            )
-            finish()
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
+
+        // 清单视图单选
+        viewSpinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            viewOptions.map { it.label },
+        ).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        val savedViewKey = WidgetV6Model.normalizeListViewKey(saved.viewKey)
+        viewSpinner.setSelection(viewOptions.indexOfFirst { it.viewKey == savedViewKey }.coerceAtLeast(0))
+        viewSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                persistAndRefresh()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        // 来源多选（至少保留 1 项）
+        val savedSources = if (existing) saved.sourceIds else null
+        sources.forEach { source ->
+            val check = CheckBox(this)
+            check.text = source.name
+            check.textSize = 14f
+            check.isChecked = savedSources == null || savedSources.contains(source.id)
+            check.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            check.setOnCheckedChangeListener { buttonView, isChecked ->
+                if (!ready) return@setOnCheckedChangeListener
+                if (!isChecked && sourceChecks.values.none { it.isChecked }) {
+                    buttonView.isChecked = true
+                    Toast.makeText(
+                        this,
+                        R.string.widget_v6_config_sources_required,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@setOnCheckedChangeListener
+                }
+                persistAndRefresh()
+            }
+            sourceChecks[source.id] = check
+            sourcesContainer.addView(check)
+        }
+
+        viewSection.visibility = if (isList) View.VISIBLE else View.GONE
+        sourcesSection.visibility = if (isList) View.GONE else View.VISIBLE
+        blocksRow.visibility = if (isList) View.GONE else View.VISIBLE
+
+        showCompleted.isChecked = saved.includeCompleted
+        showBlocks.isChecked = saved.includeTimeblocks
+        showCompleted.setOnCheckedChangeListener { _, _ -> persistAndRefresh() }
+        showBlocks.setOnCheckedChangeListener { _, _ -> persistAndRefresh() }
+
+        ready = true
+        // 首次添加小组件时立即写入默认配置并标记 RESULT_OK，点遮罩或返回键即可生效
+        persistAndRefresh()
     }
 }

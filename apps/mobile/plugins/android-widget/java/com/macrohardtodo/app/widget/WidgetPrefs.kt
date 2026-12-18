@@ -81,7 +81,7 @@ object WidgetPrefs {
             includeCompleted = p.getBoolean("${widgetId}_v6_show_completed", false),
             includeTimeblocks = p.getBoolean("${widgetId}_v6_show_blocks", true),
             themeMode = theme(context, widgetId),
-            opacity = p.getFloat("${widgetId}_v6_opacity", 0.88f),
+            opacity = p.getFloat("${widgetId}_v6_opacity", 0.78f),
         )
     }
 
@@ -95,7 +95,7 @@ object WidgetPrefs {
             .putBoolean("${config.widgetId}_v6_auto_today", config.autoToday)
             .putBoolean("${config.widgetId}_v6_show_completed", config.includeCompleted)
             .putBoolean("${config.widgetId}_v6_show_blocks", config.includeTimeblocks)
-            .putFloat("${config.widgetId}_v6_opacity", config.opacity.coerceIn(0.5f, 1f))
+            .putFloat("${config.widgetId}_v6_opacity", config.opacity.coerceIn(0f, 1f))
             .putString("${config.widgetId}_theme", config.themeMode)
         if (config.dateISO.isNullOrBlank()) {
             editor.remove("${config.widgetId}_v6_date_iso")
@@ -131,7 +131,10 @@ object WidgetPrefs {
 
 data class WidgetPalette(
     val bgDrawable: Int,
+    val headerBgDrawable: Int,
+    val bodyBgDrawable: Int,
     val rowBgDrawable: Int,
+    val dividerColor: Int,
     val text: Int,
     val secondary: Int,
     val danger: Int,
@@ -150,7 +153,10 @@ fun resolveWidgetPalette(context: Context, widgetId: Int): WidgetPalette {
     return if (dark) {
         WidgetPalette(
             bgDrawable = R.drawable.widget_bg_dark,
+            headerBgDrawable = R.drawable.widget_v6_header_bg_dark,
+            bodyBgDrawable = R.drawable.widget_v6_body_bg_dark,
             rowBgDrawable = R.drawable.widget_row_bg_dark,
+            dividerColor = 0x24FFFFFF,
             text = context.getColor(R.color.widget_text_dark),
             secondary = context.getColor(R.color.widget_text_secondary_dark),
             danger = context.getColor(R.color.widget_danger_dark),
@@ -159,7 +165,10 @@ fun resolveWidgetPalette(context: Context, widgetId: Int): WidgetPalette {
     } else {
         WidgetPalette(
             bgDrawable = R.drawable.widget_bg_light,
+            headerBgDrawable = R.drawable.widget_v6_header_bg_light,
+            bodyBgDrawable = R.drawable.widget_v6_body_bg_light,
             rowBgDrawable = R.drawable.widget_row_bg_light,
+            dividerColor = 0x18000000,
             text = context.getColor(R.color.widget_text_light),
             secondary = context.getColor(R.color.widget_text_secondary_light),
             danger = context.getColor(R.color.widget_danger_light),
