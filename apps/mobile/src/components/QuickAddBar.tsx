@@ -251,7 +251,11 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
       if (!trimmed) return;
       const targetListId = view.type === "list" ? view.id : DEFAULT_LIST_ID;
       const isEvent = quickKind === "event";
-      const eventDate = quickDueDate ?? todayISO();
+      const eventDate =
+        quickDueDate ??
+        (view.type === "smart" && view.id === "tomorrow"
+          ? tomorrowISO()
+          : todayISO());
       const todoDueDate =
         quickDueDate ?? (quickRecurrence ? todayISO() : undefined);
       const createdId = addTask({

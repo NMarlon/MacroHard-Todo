@@ -41,14 +41,32 @@ const ATTACHMENTS_DIR = `${ROOT_DIR}attachments/`;
 const WIDGET_V6_SNAPSHOT_PATH = `${ROOT_DIR}widget-v6-snapshot.json`;
 const WIDGET_PENDING_ACTIONS_PATH = `${ROOT_DIR}widget-pending-actions.json`;
 
-export interface PendingWidgetAction {
-  id: string;
-  type: "complete" | "restore";
-  taskId: string;
-  completed: boolean;
-  widgetId?: number;
-  createdAt?: number;
-}
+export type PendingWidgetAction =
+  | {
+      id: string;
+      type: "complete" | "restore";
+      taskId: string;
+      completed: boolean;
+      widgetId?: number;
+      createdAt?: number;
+    }
+  | {
+      id: string;
+      type: "add";
+      kind?: "todo" | "event";
+      taskId: string;
+      title: string;
+      listId: string;
+      startDate?: string | null;
+      startTime?: string | null;
+      dueDate?: string | null;
+      dueTime?: string | null;
+      isAllDay?: boolean | null;
+      myDay?: string | null;
+      important?: boolean;
+      widgetId?: number;
+      createdAt?: number;
+    };
 
 /** 读取原生小组件排队等待应用写入路径执行的操作 */
 export async function readPendingWidgetActions(): Promise<PendingWidgetAction[]> {
@@ -61,13 +79,21 @@ export async function readPendingWidgetActions(): Promise<PendingWidgetAction[]>
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((entry): entry is PendingWidgetAction => {
       if (!entry || typeof entry !== "object") return false;
-      const item = entry as Partial<PendingWidgetAction>;
-      return (
-        typeof item.id === "string" &&
-        (item.type === "complete" || item.type === "restore") &&
-        typeof item.taskId === "string" &&
-        typeof item.completed === "boolean"
-      );
+      const item = entry as Record<string, unknown>;
+      if (typeof item.id !== "string" || typeof item.taskId !== "string") {
+        return false;
+      }
+      if (item.type === "complete" || item.type === "restore") {
+        return typeof item.completed === "boolean";
+      }
+      if (item.type === "add") {
+        return (
+          typeof item.title === "string" &&
+          item.title.trim().length > 0 &&
+          typeof item.listId === "string"
+        );
+      }
+      return false;
     });
   } catch (err) {
     createLogger("mobile.widget").warn(

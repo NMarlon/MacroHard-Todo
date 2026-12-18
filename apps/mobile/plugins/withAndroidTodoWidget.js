@@ -148,6 +148,21 @@ function withAndroidTodoWidget(config) {
         },
       });
     }
+    const quickAddActivityName = ".widget.TodoV6QuickAddActivity";
+    if (!activities.some((item) => item.$?.["android:name"] === quickAddActivityName)) {
+      activities.push({
+        $: {
+          "android:name": quickAddActivityName,
+          "android:exported": "false",
+          "android:theme": "@style/Theme.MacroHardTodo.WidgetSheet",
+          "android:label": "@string/widget_add_title",
+          "android:launchMode": "singleInstance",
+          "android:taskAffinity": "",
+          "android:excludeFromRecents": "true",
+          "android:windowSoftInputMode": "stateVisible|adjustResize",
+        },
+      });
+    }
     return modConfig;
   });
 

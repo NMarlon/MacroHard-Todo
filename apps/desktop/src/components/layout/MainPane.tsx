@@ -168,6 +168,7 @@ export function MainPane({
   const [renameValue, setRenameValue] = useState("");
   const [calendarDate, setCalendarDate] = useState(() => todayISO());
   const [calendarQuickKind, setCalendarQuickKind] = useState<TaskKind>("event");
+  const [dayQuickKind, setDayQuickKind] = useState<TaskKind>("todo");
   const [kindTab, setKindTab] = useState<TaskKind>("todo");
   const [showPastEvents, setShowPastEvents] = useState(false);
   const [weekPlannerOpen, setWeekPlannerOpen] = useState(false);
@@ -1195,13 +1196,28 @@ export function MainPane({
           </div>
         );
 
+        const inlineKindSwitch = !supportsKindSwitch;
+        const quickAddKind: TaskKind = inlineKindSwitch
+          ? dayQuickKind
+          : isEventTab
+            ? "event"
+            : "todo";
         const quickAddBar = !isCompleted ? (
           <QuickAdd
             listId={targetListId}
-            kind={isEventTab ? "event" : "todo"}
+            kind={quickAddKind}
+            allowKindSwitch={inlineKindSwitch}
+            onKindChange={inlineKindSwitch ? setDayQuickKind : undefined}
             myDay={isTomorrow ? tomorrowISO() : isMyDay}
             important={view.type === "smart" && view.id === "important"}
             dueToday={view.type === "smart" && view.id === "planned"}
+            defaultDueDate={
+              inlineKindSwitch && quickAddKind === "event"
+                ? isTomorrow
+                  ? tomorrowISO()
+                  : today
+                : undefined
+            }
           />
         ) : null;
 

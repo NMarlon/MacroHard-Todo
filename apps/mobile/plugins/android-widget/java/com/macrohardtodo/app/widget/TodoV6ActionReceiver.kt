@@ -13,8 +13,10 @@ import java.io.File
 import java.util.UUID
 
 /**
- * 小组件勾选完成 / 恢复：把操作排队到应用私有文件并拉起应用已有写入路径处理。
- * 同一任务保留最后一次期望状态，避免重复点击导致重复执行。
+ * 小组件交互广播接收器：
+ * - 导航（翻页/今天/选日）直接刷新对应小组件；
+ * - 勾选完成 / 恢复：排队到应用私有文件 + 乐观更新快照 + 即时刷新小组件，不拉起主应用；
+ * - 点击行内容：打开主应用对应任务详情（若是尚未落盘的临时快速添加任务，先经 widget-action 消费队列再跳转）。
  */
 class TodoV6ActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -29,10 +31,15 @@ class TodoV6ActionReceiver : BroadcastReceiver() {
                 val rowAction = intent.getStringExtra(TodoV6WidgetProvider.EXTRA_ROW_ACTION)
                 val taskId = intent.getStringExtra(TodoV6WidgetProvider.EXTRA_TASK_ID) ?: return
                 if (rowAction == TodoV6WidgetProvider.ROW_ACTION_OPEN) {
+                    val targetUri = if (taskId.startsWith(TEMP_TASK_ID_PREFIX)) {
+                        Uri.parse("macrohardtodo://widget-action?taskId=${Uri.encode(taskId)}")
+                    } else {
+                        Uri.parse("macrohardtodo://task/${Uri.encode(taskId)}")
+                    }
                     runCatching {
                         val open = Intent(
                             Intent.ACTION_VIEW,
-                            Uri.parse("macrohardtodo://task/${Uri.encode(taskId)}"),
+                            targetUri,
                             context,
                             MainActivity::class.java,
                         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -56,54 +63,59 @@ class TodoV6ActionReceiver : BroadcastReceiver() {
         runCatching {
             enqueueAction(context, taskId, completed, widgetId)
         }.onFailure {
-            Log.e(TAG, "Failed to enqueue widget action", it)
+            Log.e(TAG, "Failed to enqueue widget toggle action", it)
         }
-        runCatching {
-            val launch = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("macrohardtodo://widget-action?widgetId=$widgetId"),
-                context,
-                MainActivity::class.java,
-            ).addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
-            )
-            context.startActivity(launch)
-        }.onFailure {
-            Log.e(TAG, "Failed to launch app for widget action", it)
-        }
+        WidgetSnapshotStore.applyOptimisticToggle(context, taskId, completed)
+        TodoV6WidgetProvider.refresh(context)
     }
 
     companion object {
         private const val TAG = "TodoWidgetAction"
         private const val PENDING_RELATIVE_PATH = "macrohard-todo/widget-pending-actions.json"
+        const val TEMP_TASK_ID_PREFIX = "widget_tmp_"
+        private val queueLock = Any()
 
         fun pendingFile(context: Context): File =
             File(context.filesDir, PENDING_RELATIVE_PATH)
+
+        private fun readQueueLocked(file: File): MutableList<JSONObject> {
+            val existing = ArrayList<JSONObject>()
+            if (!file.exists()) return existing
+            runCatching {
+                val array = JSONArray(file.readText(Charsets.UTF_8))
+                for (i in 0 until array.length()) {
+                    array.optJSONObject(i)?.let { existing.add(it) }
+                }
+            }.onFailure {
+                Log.w(TAG, "Ignoring corrupt pending action file", it)
+            }
+            return existing
+        }
+
+        private fun writeQueueLocked(file: File, items: List<JSONObject>) {
+            file.parentFile?.mkdirs()
+            val output = JSONArray()
+            items.forEach { output.put(it) }
+            val tmp = File(file.parentFile, "widget-pending-actions.json.tmp")
+            tmp.writeText(output.toString(), Charsets.UTF_8)
+            if (!tmp.renameTo(file)) {
+                file.writeText(output.toString(), Charsets.UTF_8)
+                tmp.delete()
+            }
+        }
 
         fun enqueueAction(
             context: Context,
             taskId: String,
             completed: Boolean,
             widgetId: Int,
-        ) {
+        ) = synchronized(queueLock) {
             val file = pendingFile(context)
-            file.parentFile?.mkdirs()
-            val existing = ArrayList<JSONObject>()
-            if (file.exists()) {
-                runCatching {
-                    val array = JSONArray(file.readText(Charsets.UTF_8))
-                    for (i in 0 until array.length()) {
-                        val obj = array.optJSONObject(i)
-                        if (obj != null && obj.optString("taskId") != taskId) {
-                            existing.add(obj)
-                        }
-                    }
-                }.onFailure {
-                    Log.w(TAG, "Ignoring corrupt pending action file", it)
-                }
-            }
+            // 仅去重同一任务的旧 complete/restore，保留可能先入队的 add 动作
+            val existing = readQueueLocked(file).filterNot { obj ->
+                val type = obj.optString("type")
+                obj.optString("taskId") == taskId && (type == "complete" || type == "restore")
+            }.toMutableList()
             val entry = JSONObject()
                 .put("id", UUID.randomUUID().toString())
                 .put("type", if (completed) "complete" else "restore")
@@ -112,9 +124,46 @@ class TodoV6ActionReceiver : BroadcastReceiver() {
                 .put("widgetId", widgetId)
                 .put("createdAt", System.currentTimeMillis())
             existing.add(entry)
-            val output = JSONArray()
-            existing.forEach { output.put(it) }
-            file.writeText(output.toString(), Charsets.UTF_8)
+            writeQueueLocked(file, existing)
+        }
+
+        fun enqueueAdd(
+            context: Context,
+            taskId: String,
+            title: String,
+            listId: String,
+            dueDate: String?,
+            myDay: String?,
+            important: Boolean,
+            widgetId: Int,
+            kind: String = "todo",
+            startDate: String? = null,
+            startTime: String? = null,
+            dueTime: String? = null,
+            isAllDay: Boolean? = null,
+        ) = synchronized(queueLock) {
+            val file = pendingFile(context)
+            val existing = readQueueLocked(file)
+            val entry = JSONObject()
+                .put("id", UUID.randomUUID().toString())
+                .put("type", "add")
+                .put("kind", kind)
+                .put("taskId", taskId)
+                .put("title", title)
+                .put("listId", listId)
+                .put("important", important)
+                .put("widgetId", widgetId)
+                .put("createdAt", System.currentTimeMillis())
+                .apply {
+                    if (!startDate.isNullOrBlank()) put("startDate", startDate)
+                    if (!startTime.isNullOrBlank()) put("startTime", startTime)
+                    if (!dueDate.isNullOrBlank()) put("dueDate", dueDate)
+                    if (!dueTime.isNullOrBlank()) put("dueTime", dueTime)
+                    if (isAllDay != null) put("isAllDay", isAllDay)
+                    if (!myDay.isNullOrBlank()) put("myDay", myDay)
+                }
+            existing.add(entry)
+            writeQueueLocked(file, existing)
         }
     }
 }

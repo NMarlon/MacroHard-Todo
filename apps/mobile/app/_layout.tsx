@@ -11,6 +11,7 @@ import {
   isVersionSkipped,
   shouldAutoCheckUpdate,
 } from "@macrohard-todo/core";
+import { drainPendingWidgetActions } from "../src/adapter/widgetActions";
 import { applyMobileSystemLocale, useI18n } from "../src/hooks/useI18n";
 import {
   extractTaskIdFromResponse,
@@ -99,9 +100,10 @@ export default function RootLayout() {
     };
   }, [ready, t]);
 
-  // 启动就绪后同步通知/角标，并处理冷启动及运行中点击通知直达任务详情
+  // 启动就绪后消费小组件排队操作、同步通知/角标，并处理冷启动及运行中点击通知直达任务详情
   useEffect(() => {
     if (!ready) return;
+    void drainPendingWidgetActions();
     void syncNotificationsAndBadgeNow(useMobileStore.getState().db, {
       promptIfUndetermined: true,
     });
@@ -121,6 +123,7 @@ export default function RootLayout() {
     const sub = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
       applyMobileSystemLocale();
+      void drainPendingWidgetActions();
       const st = useMobileStore.getState();
       st.checkMyDayRollover();
       void syncNotificationsAndBadgeNow(useMobileStore.getState().db, {

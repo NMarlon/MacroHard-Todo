@@ -54,9 +54,13 @@ import {
   ClockIcon,
   CloseIcon,
   HourglassIcon,
+  ListLinesIcon,
   MoreVerticalIcon,
   OpenIcon,
   PlusIcon,
+  StarFilledIcon,
+  StarOutlineIcon,
+  SunIcon,
 } from "../ui/icons";
 import {
   WIDGET_EVENT_ACTION,
@@ -983,6 +987,14 @@ export function DesktopWidget() {
   });
   const [draftTitle, setDraftTitle] = useState("");
   const [draftListId, setDraftListId] = useState(DEFAULT_LIST_ID);
+  const [draftKind, setDraftKind] = useState<"todo" | "event">("todo");
+  const [draftDueDate, setDraftDueDate] = useState("");
+  const [draftMyDay, setDraftMyDay] = useState(false);
+  const [draftImportant, setDraftImportant] = useState(false);
+  const [draftAllDay, setDraftAllDay] = useState(true);
+  const [draftStartTime, setDraftStartTime] = useState("09:00");
+  const [draftEndTime, setDraftEndTime] = useState("10:00");
+  const [draftTimeOpen, setDraftTimeOpen] = useState(false);
   const [detail, setDetail] = useState<
     | { kind: "item"; item: WidgetCalendarItem }
     | { kind: "entry"; entry: WidgetCalendarListEntry }
@@ -1238,26 +1250,64 @@ export function DesktopWidget() {
         : effectiveLists[0]?.id) ??
       snapshot?.sources[0]?.id ??
       DEFAULT_LIST_ID;
+    const defaults =
+      type === "list" && listSnapshot
+        ? widgetListAddDefaults(listSnapshot.viewKey, today)
+        : { dueDate: selectedDate };
     setDraftListId(defaultList);
     setDraftTitle("");
+    setDraftKind("todo");
+    setDraftDueDate(defaults.dueDate ?? "");
+    setDraftMyDay(Boolean(defaults.myDay));
+    setDraftImportant(Boolean(defaults.important));
+    setDraftAllDay(true);
+    setDraftStartTime("09:00");
+    setDraftEndTime("10:00");
+    setDraftTimeOpen(false);
     setAddOpen(true);
+  };
+
+  const toggleDraftKind = (nextKind: "todo" | "event") => {
+    setDraftKind(nextKind);
+    if (nextKind === "event") {
+      if (!draftDueDate) setDraftDueDate(type === "list" ? today : selectedDate);
+    } else {
+      setDraftTimeOpen(false);
+    }
   };
 
   const submitAdd = () => {
     const title = draftTitle.trim();
     if (!title || !instanceId) return;
-    const defaults = type === "list" && listSnapshot
-      ? widgetListAddDefaults(listSnapshot.viewKey, today)
-      : { dueDate: selectedDate };
-    sendAction({
-      type: "addTask",
-      instanceId,
-      listId: draftListId || DEFAULT_LIST_ID,
-      title,
-      ...defaults,
-      kind: "todo",
-    });
+    if (draftKind === "event") {
+      const eventDate = draftDueDate || (type === "list" ? today : selectedDate);
+      const useTime = !draftAllDay && Boolean(draftStartTime) && Boolean(draftEndTime);
+      sendAction({
+        type: "addTask",
+        instanceId,
+        listId: draftListId || DEFAULT_LIST_ID,
+        title,
+        kind: "event",
+        startDate: eventDate,
+        dueDate: eventDate,
+        isAllDay: !useTime,
+        startTime: useTime ? draftStartTime : undefined,
+        dueTime: useTime ? draftEndTime : undefined,
+      });
+    } else {
+      sendAction({
+        type: "addTask",
+        instanceId,
+        listId: draftListId || DEFAULT_LIST_ID,
+        title,
+        kind: "todo",
+        dueDate: draftDueDate || undefined,
+        myDay: draftMyDay ? today : undefined,
+        important: draftImportant ? true : undefined,
+      });
+    }
     setDraftTitle("");
+    setDraftTimeOpen(false);
     setAddOpen(false);
   };
 
@@ -1453,55 +1503,280 @@ export function DesktopWidget() {
         </div>
       </header>
 
-      {addOpen ? (
-        <form
-          className="w6-add-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitAdd();
-          }}
-        >
-          <input
-            className="w6-add-input"
-            autoFocus
-            maxLength={80}
-            placeholder={t("widget.addTodoPlaceholder", undefined, locale)}
-            value={draftTitle}
-            onChange={(e) => setDraftTitle(e.target.value)}
-          />
-          <select
-            className="w6-add-select"
-            value={draftListId}
-            onChange={(e) => setDraftListId(e.target.value)}
-            aria-label={t("widget.sources", undefined, locale)}
+      {addOpen ? (() => {
+        const isEvent = draftKind === "event";
+        const tomorrow = addDaysISO(today, 1);
+        const effectiveDate = isEvent
+          ? draftDueDate || (type === "list" ? today : selectedDate)
+          : draftDueDate;
+        const dateChipLabel = !effectiveDate
+          ? t("date.dueDate", undefined, locale)
+          : effectiveDate === today
+            ? t("date.today", undefined, locale)
+            : effectiveDate === tomorrow
+              ? t("date.tomorrow", undefined, locale)
+              : locale === "zh-CN"
+                ? formatDayShort(effectiveDate, locale).split(" ")[0]
+                : formatDayShort(effectiveDate, locale).replace(/^\S+\s+/, "");
+        const selectedSource = snapshot?.sources.find((s) => s.id === draftListId);
+        const draftColor = selectedSource?.colorDark || selectedSource?.colorLight || "var(--w6-accent)";
+        const selectedListLabel =
+          effectiveLists.find((l) => l.id === draftListId)?.name ??
+          displayListName(lists.find((l) => l.id === draftListId), locale);
+        const canSubmit = draftTitle.trim().length > 0;
+        const timeChipLabel = draftAllDay
+          ? t("schedule.allDay", undefined, locale)
+          : `${draftStartTime}–${draftEndTime}`;
+        return (
+          <form
+            className="w6-add-card"
+            style={{ "--w6-add-accent": draftColor } as CSSProperties}
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitAdd();
+            }}
           >
-            {effectiveLists.map((list) => (
-              <option key={list.id} value={list.id}>
-                {list.name}
-              </option>
-            ))}
-            {effectiveLists.length === 0 ? (
-              <option value={DEFAULT_LIST_ID}>
-                {displayListName(
-                  lists.find((l) => l.id === DEFAULT_LIST_ID),
-                  locale,
-                )}
-              </option>
+            <div className="w6-add-input-row">
+              <div className="w6-add-field">
+                <span
+                  className={`w6-add-lead ${isEvent ? "is-event" : "is-todo"} ${canSubmit ? "is-active" : ""}`}
+                  aria-hidden="true"
+                >
+                  {isEvent ? <CalendarDaysIcon size={15} strokeWidth={1.9} /> : null}
+                </span>
+                <input
+                  className="w6-add-input"
+                  autoFocus
+                  maxLength={80}
+                  placeholder={
+                    isEvent
+                      ? t("task.addEventPlaceholder", undefined, locale)
+                      : t("widget.addTodoPlaceholder", undefined, locale)
+                  }
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setAddOpen(false);
+                    }
+                  }}
+                />
+              </div>
+              <div
+                className="w6-add-seg"
+                role="tablist"
+                aria-label={t("task.kind", undefined, locale)}
+                onMouseDown={(e) => e.preventDefault()}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isEvent}
+                  className={`w6-add-seg-btn ${!isEvent ? "is-active" : ""}`}
+                  onClick={() => toggleDraftKind("todo")}
+                >
+                  {t("task.kind.todo", undefined, locale)}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isEvent}
+                  className={`w6-add-seg-btn ${isEvent ? "is-active" : ""}`}
+                  onClick={() => toggleDraftKind("event")}
+                >
+                  {t("task.kind.event", undefined, locale)}
+                </button>
+              </div>
+            </div>
+
+            <div className="w6-add-chips">
+              {!isEvent ? (
+                <button
+                  type="button"
+                  className={`w6-add-chip ${draftMyDay ? "is-active" : ""}`}
+                  title={t("view.myday", undefined, locale)}
+                  aria-label={t("view.myday", undefined, locale)}
+                  aria-pressed={draftMyDay}
+                  onClick={() => setDraftMyDay((v) => !v)}
+                >
+                  <SunIcon size={13} strokeWidth={1.9} />
+                  <span className="w6-add-chip-label">{t("view.myday", undefined, locale)}</span>
+                </button>
+              ) : null}
+
+              <span
+                className={`w6-add-chip w6-add-date-chip ${effectiveDate ? "is-active" : ""}`}
+                title={`${t(isEvent ? "schedule.modeDate" : "date.dueDate", undefined, locale)}${effectiveDate ? `: ${dateChipLabel}` : ""}`}
+              >
+                <CalendarDaysIcon size={13} strokeWidth={1.9} />
+                <span className="w6-add-chip-label">{dateChipLabel}</span>
+                <input
+                  type="date"
+                  className="w6-add-date-native"
+                  aria-label={t(isEvent ? "schedule.modeDate" : "date.dueDate", undefined, locale)}
+                  value={effectiveDate}
+                  onChange={(e) => setDraftDueDate(e.target.value)}
+                  onClick={(e) => {
+                    const el = e.currentTarget as HTMLInputElement & { showPicker?: () => void };
+                    try {
+                      el.showPicker?.();
+                    } catch {
+                      // 忽略部分 WebView 不支持 showPicker 的情况
+                    }
+                  }}
+                />
+                {!isEvent && draftDueDate ? (
+                  <button
+                    type="button"
+                    className="w6-add-chip-clear"
+                    aria-label={t("common.close", undefined, locale)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDraftDueDate("");
+                    }}
+                  >
+                    <CloseIcon size={10} strokeWidth={2.4} />
+                  </button>
+                ) : null}
+              </span>
+
+              {isEvent ? (
+                <button
+                  type="button"
+                  className={`w6-add-chip ${!draftAllDay ? "is-active" : ""}`}
+                  title={`${t("schedule.time", undefined, locale)}: ${timeChipLabel}`}
+                  aria-label={`${t("schedule.time", undefined, locale)}: ${timeChipLabel}`}
+                  aria-pressed={!draftAllDay}
+                  onClick={() => {
+                    if (draftAllDay) {
+                      const nextHour = (new Date().getHours() + 1) % 24;
+                      const endHour = Math.min(nextHour + 1, 23);
+                      setDraftStartTime(`${String(nextHour).padStart(2, "0")}:00`);
+                      setDraftEndTime(`${String(endHour).padStart(2, "0")}:${nextHour === 23 ? "59" : "00"}`);
+                      setDraftAllDay(false);
+                      setDraftTimeOpen(true);
+                    } else {
+                      setDraftTimeOpen((v) => !v);
+                    }
+                  }}
+                >
+                  <ClockIcon size={13} strokeWidth={1.9} />
+                  <span className="w6-add-chip-label">{timeChipLabel}</span>
+                </button>
+              ) : null}
+
+              {!isEvent ? (
+                <button
+                  type="button"
+                  className={`w6-add-chip ${draftImportant ? "is-active" : ""}`}
+                  title={t("view.important", undefined, locale)}
+                  aria-label={t("view.important", undefined, locale)}
+                  aria-pressed={draftImportant}
+                  onClick={() => setDraftImportant((v) => !v)}
+                >
+                  {draftImportant ? (
+                    <StarFilledIcon size={13} />
+                  ) : (
+                    <StarOutlineIcon size={13} strokeWidth={1.9} />
+                  )}
+                  <span className="w6-add-chip-label">{t("view.important", undefined, locale)}</span>
+                </button>
+              ) : null}
+
+              <label
+                className={`w6-add-chip w6-add-list-chip ${draftListId !== DEFAULT_LIST_ID ? "is-active" : ""}`}
+                title={selectedListLabel}
+              >
+                <ListLinesIcon size={13} strokeWidth={1.9} />
+                <select
+                  className="w6-add-list-select"
+                  value={draftListId}
+                  onChange={(e) => setDraftListId(e.target.value)}
+                  aria-label={t("widget.sources", undefined, locale)}
+                >
+                  {effectiveLists.map((list) => (
+                    <option key={list.id} value={list.id}>
+                      {list.name}
+                    </option>
+                  ))}
+                  {effectiveLists.length === 0 ? (
+                    <option value={DEFAULT_LIST_ID}>
+                      {displayListName(
+                        lists.find((l) => l.id === DEFAULT_LIST_ID),
+                        locale,
+                      )}
+                    </option>
+                  ) : null}
+                </select>
+                <ChevronDownIcon size={11} strokeWidth={2} className="w6-add-list-caret" />
+              </label>
+
+              <div className="w6-add-actions">
+                <button
+                  type="button"
+                  className="w6-icon-btn w6-add-close"
+                  aria-label={t("common.close", undefined, locale)}
+                  onClick={() => setAddOpen(false)}
+                >
+                  <CloseIcon size={13} />
+                </button>
+                <button
+                  type="submit"
+                  className="w6-add-submit"
+                  disabled={!canSubmit}
+                >
+                  {t("widget.add", undefined, locale)}
+                </button>
+              </div>
+            </div>
+
+            {isEvent && draftTimeOpen ? (
+              <div className="w6-add-time-row">
+                <input
+                  type="time"
+                  className="w6-add-time-input"
+                  value={draftStartTime}
+                  onChange={(e) => {
+                    const nextStart = e.target.value;
+                    setDraftStartTime(nextStart);
+                    setDraftAllDay(false);
+                    if (nextStart && draftEndTime && draftEndTime <= nextStart) {
+                      const [h, m] = nextStart.split(":").map(Number);
+                      if (Number.isFinite(h) && Number.isFinite(m)) {
+                        const endTotal = Math.min(h * 60 + m + 60, 23 * 60 + 59);
+                        setDraftEndTime(
+                          `${String(Math.floor(endTotal / 60)).padStart(2, "0")}:${String(endTotal % 60).padStart(2, "0")}`,
+                        );
+                      }
+                    }
+                  }}
+                />
+                <span className="w6-add-time-sep">–</span>
+                <input
+                  type="time"
+                  className="w6-add-time-input"
+                  value={draftEndTime}
+                  onChange={(e) => {
+                    setDraftEndTime(e.target.value);
+                    setDraftAllDay(false);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="w6-add-chip"
+                  onClick={() => {
+                    setDraftAllDay(true);
+                    setDraftTimeOpen(false);
+                  }}
+                >
+                  {t("schedule.allDay", undefined, locale)}
+                </button>
+              </div>
             ) : null}
-          </select>
-          <button type="submit" className="w6-primary-btn">
-            {t("widget.add", undefined, locale)}
-          </button>
-          <button
-            type="button"
-            className="w6-icon-btn"
-            aria-label={t("common.close", undefined, locale)}
-            onClick={() => setAddOpen(false)}
-          >
-            <CloseIcon size={14} />
-          </button>
-        </form>
-      ) : null}
+          </form>
+        );
+      })() : null}
 
       <div className="w6-content">
         {noSource ? (

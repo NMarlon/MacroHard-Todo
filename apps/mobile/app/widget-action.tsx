@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useI18n } from "../src/hooks/useI18n";
 import { usePalette } from "../src/theme/colors";
 import { useMobileStore } from "../src/store/useMobileStore";
-import {
-  clearPendingWidgetActions,
-  readPendingWidgetActions,
-} from "../src/adapter/mobileAdapter";
+import { drainPendingWidgetActions } from "../src/adapter/widgetActions";
 
-/** 处理主屏小组件排队的完成 / 恢复操作，再交给应用已有写入路径持久化。 */
+/** 处理主屏小组件排队的待办操作；若携带 taskId，则在落盘后跳转对应任务详情。 */
 export default function WidgetActionScreen() {
+  const { taskId } = useLocalSearchParams<{ taskId?: string }>();
   const { t } = useI18n();
   const palette = usePalette();
   const ready = useMobileStore((s) => s.ready);
@@ -22,36 +20,32 @@ export default function WidgetActionScreen() {
     handledRef.current = true;
     let alive = true;
     void (async () => {
+      let resolvedId: string | undefined;
       try {
-        const actions = await readPendingWidgetActions();
-        const consumed: string[] = [];
-        for (const action of actions) {
-          consumed.push(action.id);
-          const st = useMobileStore.getState();
-          const task = st.db.tasks.find(
-            (item) => item.id === action.taskId && !item.deletedAt,
-          );
-          if (!task) continue;
-          if (action.completed && !task.completed) {
-            st.toggleComplete(action.taskId);
-          } else if (!action.completed && task.completed) {
-            st.toggleComplete(action.taskId);
-          }
-        }
-        if (consumed.length > 0) {
-          await clearPendingWidgetActions(consumed);
+        const tempIdMap = await drainPendingWidgetActions();
+        if (taskId) {
+          resolvedId = tempIdMap.get(taskId) ?? taskId;
         }
       } catch {
         if (alive) setError(true);
       }
       if (!alive) return;
+      if (resolvedId) {
+        const exists = useMobileStore
+          .getState()
+          .db.tasks.some((item) => item.id === resolvedId && !item.deletedAt);
+        if (exists) {
+          router.replace(`/task/${resolvedId}`);
+          return;
+        }
+      }
       if (router.canGoBack()) router.back();
       else router.replace("/");
     })();
     return () => {
       alive = false;
     };
-  }, [ready]);
+  }, [ready, taskId]);
 
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }]}>

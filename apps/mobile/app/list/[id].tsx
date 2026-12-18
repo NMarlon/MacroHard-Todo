@@ -1518,7 +1518,7 @@ export default function TaskListScreen() {
         defaultDueDate={isCalendar ? calendarDate : undefined}
         defaultDueTime={isCalendar ? calendarAddTime : undefined}
         defaultKind={isCalendar || isEventTab ? "event" : "todo"}
-        allowKindSwitch={isCalendar}
+        allowKindSwitch={isCalendar || !supportsKindSwitch}
         hideClosedBar={isCalendar}
         onOpenChange={handleQuickOpenChange}
       />

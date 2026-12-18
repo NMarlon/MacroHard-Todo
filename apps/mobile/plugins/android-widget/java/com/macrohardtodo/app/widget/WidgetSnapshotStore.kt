@@ -236,6 +236,7 @@ object WidgetSnapshotStore {
 
     @Volatile
     private var lastGoodV6: V6Snapshot? = null
+    private val v6Lock = Any()
 
     /** 仅用于测试隔离 */
     fun resetV6Cache() {
@@ -243,7 +244,7 @@ object WidgetSnapshotStore {
     }
 
     private fun optString(obj: JSONObject, name: String): String? =
-        obj.optString(name).takeIf { it.isNotBlank() }
+        if (obj.isNull(name)) null else obj.optString(name).takeIf { it.isNotBlank() }
 
     private fun parseTimeblock(obj: JSONObject?): V6Timeblock? {
         if (obj == null) return null
@@ -470,7 +471,7 @@ object WidgetSnapshotStore {
      * 读取 JS 侧写入的第六版共享日历快照 `widget-v6-snapshot.json`。
      * 解析失败时回退到最近一次有效快照；从未成功读取时返回 null 以区分「加载中」与「无内容」。
      */
-    fun readV6(context: Context): V6Snapshot? {
+    fun readV6(context: Context): V6Snapshot? = synchronized(v6Lock) {
         val file = File(context.filesDir, V6_RELATIVE_PATH)
         if (!file.exists()) return lastGoodV6
         return runCatching {
@@ -479,5 +480,327 @@ object WidgetSnapshotStore {
         }.onFailure {
             Log.w(TAG, "Failed to read widget v6 snapshot; falling back to last good data", it)
         }.getOrNull() ?: lastGoodV6
+    }
+
+    private fun writeV6Root(context: Context, root: JSONObject) {
+        val file = File(context.filesDir, V6_RELATIVE_PATH)
+        file.parentFile?.mkdirs()
+        val tmp = File(file.parentFile, "widget-v6-snapshot.json.tmp")
+        tmp.writeText(root.toString(), Charsets.UTF_8)
+        if (!tmp.renameTo(file)) {
+            file.writeText(root.toString(), Charsets.UTF_8)
+            tmp.delete()
+        }
+        parseV6(root)?.let { lastGoodV6 = it }
+    }
+
+    private fun updateEntryCompleted(obj: JSONObject, completed: Boolean) {
+        obj.put("completed", completed)
+        obj.put("status", if (completed) "done" else "open")
+        if (completed) {
+            obj.put("overdue", false)
+        } else {
+            val dueDate = optString(obj, "dueDate")
+            if (dueDate != null) {
+                obj.put("overdue", dueDate < WidgetV6Date.todayISO())
+            }
+        }
+    }
+
+    /** 就地乐观更新快照中的待办完成状态，使小组件无需拉起主应用即可即时反馈。 */
+    fun applyOptimisticToggle(
+        context: Context,
+        taskId: String,
+        completed: Boolean,
+    ): Boolean = synchronized(v6Lock) {
+        val file = File(context.filesDir, V6_RELATIVE_PATH)
+        if (!file.exists()) return false
+        return runCatching {
+            val root = JSONObject(file.readText(Charsets.UTF_8))
+            if (root.optInt("version") != 2) return false
+            var changed = false
+            var sampleEntry: JSONObject? = null
+
+            root.optJSONArray("days")?.let { days ->
+                for (i in 0 until days.length()) {
+                    val items = days.optJSONObject(i)?.optJSONArray("items") ?: continue
+                    for (j in 0 until items.length()) {
+                        val item = items.optJSONObject(j) ?: continue
+                        if (item.optString("taskId") == taskId) {
+                            updateEntryCompleted(item, completed)
+                            changed = true
+                        }
+                    }
+                }
+            }
+
+            root.optJSONObject("list")?.optJSONArray("entries")?.let { entries ->
+                for (i in 0 until entries.length()) {
+                    val entry = entries.optJSONObject(i) ?: continue
+                    if (entry.optString("taskId") == taskId) {
+                        updateEntryCompleted(entry, completed)
+                        if (sampleEntry == null) sampleEntry = JSONObject(entry.toString())
+                        changed = true
+                    }
+                }
+            }
+
+            root.optJSONArray("listViews")?.let { views ->
+                for (i in 0 until views.length()) {
+                    val view = views.optJSONObject(i) ?: continue
+                    val viewKey = view.optString("viewKey")
+                    val entries = view.optJSONArray("entries") ?: continue
+                    if (viewKey == "smart:completed") {
+                        val kept = JSONArray()
+                        var exists = false
+                        for (j in 0 until entries.length()) {
+                            val entry = entries.optJSONObject(j) ?: continue
+                            if (entry.optString("taskId") == taskId) {
+                                exists = true
+                                if (completed) {
+                                    updateEntryCompleted(entry, true)
+                                    kept.put(entry)
+                                } else {
+                                    changed = true
+                                }
+                            } else {
+                                kept.put(entry)
+                            }
+                        }
+                        if (completed && !exists && sampleEntry != null) {
+                            val clone = JSONObject(sampleEntry.toString())
+                            updateEntryCompleted(clone, true)
+                            kept.put(clone)
+                            changed = true
+                        }
+                        view.put("entries", kept)
+                    } else {
+                        for (j in 0 until entries.length()) {
+                            val entry = entries.optJSONObject(j) ?: continue
+                            if (entry.optString("taskId") == taskId) {
+                                updateEntryCompleted(entry, completed)
+                                if (sampleEntry == null) sampleEntry = JSONObject(entry.toString())
+                                changed = true
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (changed) {
+                root.put("updatedAt", System.currentTimeMillis())
+                writeV6Root(context, root)
+            }
+            changed
+        }.onFailure {
+            Log.w(TAG, "Failed to apply optimistic toggle to widget snapshot", it)
+        }.getOrDefault(false)
+    }
+
+    /** 就地乐观插入快速添加的待办或日程到快照，待主应用下次启动/回前台时由 store 正式落盘。 */
+    fun applyOptimisticAdd(
+        context: Context,
+        taskId: String,
+        title: String,
+        listId: String,
+        dueDate: String?,
+        myDay: String?,
+        important: Boolean,
+        defaultListName: String = "Tasks",
+        kind: String = "todo",
+        startDate: String? = null,
+        startTime: String? = null,
+        endTime: String? = null,
+        isAllDay: Boolean = true,
+    ): Boolean = synchronized(v6Lock) {
+        val file = File(context.filesDir, V6_RELATIVE_PATH)
+        if (!file.exists()) return false
+        return runCatching {
+            val root = JSONObject(file.readText(Charsets.UTF_8))
+            if (root.optInt("version") != 2) return false
+            val isEvent = kind == "event"
+            val today = WidgetV6Date.todayISO()
+            val tomorrow = WidgetV6Date.addDays(today, 1)
+            val normalizedStart = startDate?.takeIf { WidgetV6Date.isValidISO(it) }
+            val normalizedDue = dueDate?.takeIf { WidgetV6Date.isValidISO(it) }
+            val normalizedMyDay = if (isEvent) null else myDay?.takeIf { WidgetV6Date.isValidISO(it) }
+            val targetDate = if (isEvent) (normalizedStart ?: normalizedDue ?: today) else normalizedDue
+
+            var resolvedListId = listId
+            var listName = defaultListName
+            var color = "#2564cf"
+            root.optJSONArray("sources")?.let { sources ->
+                var matched: JSONObject? = null
+                for (i in 0 until sources.length()) {
+                    val src = sources.optJSONObject(i) ?: continue
+                    if (src.optString("id") == listId) {
+                        matched = src
+                        break
+                    }
+                }
+                val chosen = matched ?: sources.optJSONObject(0)
+                if (chosen != null) {
+                    resolvedListId = chosen.optString("id", listId)
+                    listName = chosen.optString("name", listName)
+                    color = chosen.optString("colorLight", color)
+                }
+            }
+
+            fun insertDayItem(date: String, itemObj: JSONObject) {
+                val days = root.optJSONArray("days") ?: JSONArray().also { root.put("days", it) }
+                var dayObj: JSONObject? = null
+                for (i in 0 until days.length()) {
+                    val candidate = days.optJSONObject(i) ?: continue
+                    if (candidate.optString("date") == date) {
+                        dayObj = candidate
+                        break
+                    }
+                }
+                if (dayObj == null) {
+                    dayObj = JSONObject()
+                        .put("date", date)
+                        .put("items", JSONArray())
+                        .put("totalCount", 0)
+                        .put("overflowCount", 0)
+                        .put("overlaps", JSONArray())
+                    days.put(dayObj)
+                }
+                val dayItems = dayObj.optJSONArray("items")
+                    ?: JSONArray().also { dayObj.put("items", it) }
+                dayItems.put(itemObj)
+                dayObj.put("totalCount", dayObj.optInt("totalCount", 0) + 1)
+            }
+
+            if (isEvent) {
+                val eventDate = targetDate ?: today
+                val allDay = isAllDay || startTime.isNullOrBlank() || endTime.isNullOrBlank()
+                val itemObj = JSONObject()
+                    .put("key", "event:$taskId:$eventDate")
+                    .put("taskId", taskId)
+                    .put("occurrenceId", taskId)
+                    .put("date", eventDate)
+                    .put("kind", "event")
+                    .put("display", if (allDay) "allDayEvent" else "event")
+                    .put("status", "open")
+                    .put("checkable", false)
+                    .put("title", title)
+                    .put("listId", resolvedListId)
+                    .put("listName", listName)
+                    .put("color", color)
+                    .put("important", false)
+                    .put("completed", false)
+                    .put("overdue", false)
+                    .put("ended", false)
+                    .put("allDay", allDay)
+                    .put("startDate", eventDate)
+                    .put("endDate", eventDate)
+                    .put("live", false)
+                    .put("stepsTotal", 0)
+                    .put("stepsDone", 0)
+                    .apply {
+                        if (!allDay) {
+                            put("startTime", startTime)
+                            put("endTime", endTime)
+                        }
+                    }
+
+                insertDayItem(eventDate, itemObj)
+
+                root.optJSONArray("listViews")?.let { views ->
+                    for (i in 0 until views.length()) {
+                        val view = views.optJSONObject(i) ?: continue
+                        val matches = when (view.optString("viewKey")) {
+                            "list:$resolvedListId" -> true
+                            "smart:all" -> true
+                            "smart:planned" -> true
+                            "smart:myday" -> eventDate == today
+                            "smart:tomorrow" -> eventDate == tomorrow
+                            else -> false
+                        }
+                        if (!matches) continue
+                        val events = view.optJSONArray("events")
+                            ?: JSONArray().also { view.put("events", it) }
+                        events.put(JSONObject(itemObj.toString()))
+                    }
+                }
+            } else {
+                val overdue = normalizedDue != null && normalizedDue < today
+                val entryObj = JSONObject()
+                    .put("taskId", taskId)
+                    .put("occurrenceId", taskId)
+                    .put("title", title)
+                    .put("listId", resolvedListId)
+                    .put("listName", listName)
+                    .put("color", color)
+                    .put("important", important)
+                    .put("completed", false)
+                    .put("overdue", overdue)
+                    .put("status", "open")
+                    .put("stepsTotal", 0)
+                    .put("stepsDone", 0)
+                    .apply {
+                        if (normalizedDue != null) put("dueDate", normalizedDue)
+                    }
+
+                val listObj = root.optJSONObject("list") ?: JSONObject().also { root.put("list", it) }
+                val listEntries = listObj.optJSONArray("entries")
+                    ?: JSONArray().also { listObj.put("entries", it) }
+                listEntries.put(JSONObject(entryObj.toString()))
+                listObj.put("openCount", listObj.optInt("openCount", 0) + 1)
+
+                if (normalizedDue != null) {
+                    val itemObj = JSONObject()
+                        .put("key", "due:$taskId:$normalizedDue")
+                        .put("taskId", taskId)
+                        .put("occurrenceId", taskId)
+                        .put("date", normalizedDue)
+                        .put("kind", "todo")
+                        .put("display", "due")
+                        .put("status", "open")
+                        .put("checkable", true)
+                        .put("title", title)
+                        .put("listId", resolvedListId)
+                        .put("listName", listName)
+                        .put("color", color)
+                        .put("important", important)
+                        .put("completed", false)
+                        .put("overdue", overdue)
+                        .put("ended", false)
+                        .put("allDay", true)
+                        .put("startDate", normalizedDue)
+                        .put("endDate", normalizedDue)
+                        .put("dueDate", normalizedDue)
+                        .put("live", false)
+                        .put("stepsTotal", 0)
+                        .put("stepsDone", 0)
+                    insertDayItem(normalizedDue, itemObj)
+                }
+
+                root.optJSONArray("listViews")?.let { views ->
+                    for (i in 0 until views.length()) {
+                        val view = views.optJSONObject(i) ?: continue
+                        val matches = when (view.optString("viewKey")) {
+                            "list:$resolvedListId" -> true
+                            "smart:all" -> true
+                            "smart:myday" -> normalizedMyDay != null
+                            "smart:tomorrow" -> normalizedDue == tomorrow
+                            "smart:important" -> important
+                            "smart:planned" -> normalizedDue != null
+                            else -> false
+                        }
+                        if (!matches) continue
+                        val entries = view.optJSONArray("entries")
+                            ?: JSONArray().also { view.put("entries", it) }
+                        entries.put(JSONObject(entryObj.toString()))
+                    }
+                }
+            }
+
+            root.put("updatedAt", System.currentTimeMillis())
+            writeV6Root(context, root)
+            true
+        }.onFailure {
+            Log.w(TAG, "Failed to apply optimistic add to widget snapshot", it)
+        }.getOrDefault(false)
     }
 }

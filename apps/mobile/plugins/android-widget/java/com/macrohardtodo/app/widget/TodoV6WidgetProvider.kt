@@ -179,48 +179,39 @@ open class TodoV6WidgetProvider(
 
         private fun openAddIntent(
             context: Context,
+            widgetId: Int,
             listId: String,
             dueDate: String? = null,
         ): PendingIntent {
-            val uri = Uri.Builder()
-                .scheme("macrohardtodo")
-                .authority("add")
-                .appendQueryParameter("listId", listId)
+            val intent = Intent(context, TodoV6QuickAddActivity::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                .putExtra(TodoV6QuickAddActivity.EXTRA_LIST_ID, listId)
                 .apply {
                     if (!dueDate.isNullOrBlank()) {
-                        appendQueryParameter("dueDate", dueDate)
+                        putExtra(TodoV6QuickAddActivity.EXTRA_DUE_DATE, dueDate)
                     }
                 }
-                .build()
-            val intent = Intent(
-                Intent.ACTION_VIEW,
-                uri,
-                context,
-                MainActivity::class.java,
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             return PendingIntent.getActivity(
                 context,
-                uri.toString().hashCode() and 0x7fffffff,
+                widgetId * 100 + 91,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
 
-        private fun openAddForViewIntent(context: Context, viewKey: String): PendingIntent {
-            val uri = Uri.Builder()
-                .scheme("macrohardtodo")
-                .authority("add")
-                .appendQueryParameter("viewKey", viewKey)
-                .build()
-            val intent = Intent(
-                Intent.ACTION_VIEW,
-                uri,
-                context,
-                MainActivity::class.java,
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        private fun openAddForViewIntent(
+            context: Context,
+            widgetId: Int,
+            viewKey: String,
+        ): PendingIntent {
+            val intent = Intent(context, TodoV6QuickAddActivity::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                .putExtra(TodoV6QuickAddActivity.EXTRA_VIEW_KEY, viewKey)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             return PendingIntent.getActivity(
                 context,
-                uri.toString().hashCode() and 0x7fffffff,
+                widgetId * 100 + 92,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -356,6 +347,7 @@ open class TodoV6WidgetProvider(
                 R.id.v6_add,
                 openAddIntent(
                     context,
+                    widgetId,
                     defaultListId,
                     dueDate = if (config.type != WidgetV6Type.LIST) selectedDate else null,
                 ),
@@ -633,7 +625,7 @@ open class TodoV6WidgetProvider(
                             if (listView.canQuickAdd) {
                                 views.setOnClickPendingIntent(
                                     R.id.v6_add,
-                                    openAddForViewIntent(context, listView.viewKey),
+                                    openAddForViewIntent(context, widgetId, listView.viewKey),
                                 )
                             }
                             views.setTextViewText(

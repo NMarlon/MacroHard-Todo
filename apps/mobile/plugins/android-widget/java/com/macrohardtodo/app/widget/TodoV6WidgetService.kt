@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Paint
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
@@ -209,6 +210,15 @@ private class TodoV6RemoteViewsFactory(
             R.id.v6_row_title,
             if (item.completed || item.ended) pal.secondary else pal.text,
         )
+        row.setInt(
+            R.id.v6_row_title,
+            "setPaintFlags",
+            if (item.completed) {
+                Paint.ANTI_ALIAS_FLAG or Paint.STRIKE_THRU_TEXT_FLAG
+            } else {
+                Paint.ANTI_ALIAS_FLAG
+            },
+        )
         row.setTextViewText(R.id.v6_row_title, item.title)
 
         val timeLabel = when {
@@ -243,6 +253,9 @@ private class TodoV6RemoteViewsFactory(
             if (compactTimeInMeta && item.overdue) pal.danger else pal.secondary,
         )
 
+        val openIntent = Intent()
+            .putExtra(TodoV6WidgetProvider.EXTRA_ROW_ACTION, TodoV6WidgetProvider.ROW_ACTION_OPEN)
+            .putExtra(TodoV6WidgetProvider.EXTRA_TASK_ID, item.taskId)
         val isEvent = item.kind == "event"
         if (isEvent) {
             row.setViewVisibility(R.id.v6_row_check, View.GONE)
@@ -256,23 +269,24 @@ private class TodoV6RemoteViewsFactory(
                 },
             )
             row.setInt(R.id.v6_row_icon, "setColorFilter", color)
+            row.setOnClickFillInIntent(R.id.v6_row_icon, openIntent)
+            row.setOnClickFillInIntent(R.id.v6_row_check, Intent())
         } else {
             row.setViewVisibility(R.id.v6_row_check, View.VISIBLE)
             row.setViewVisibility(R.id.v6_row_icon, View.GONE)
-            row.setTextViewText(R.id.v6_row_check, if (item.completed) "✓" else "○")
-            row.setTextColor(
+            bindCheckIcon(row, item.completed, color)
+            row.setOnClickFillInIntent(
                 R.id.v6_row_check,
-                if (item.completed) pal.secondary else color,
-            )
-            if (item.checkable) {
-                row.setOnClickFillInIntent(
-                    R.id.v6_row_check,
+                if (item.checkable) {
                     Intent()
                         .putExtra(TodoV6WidgetProvider.EXTRA_ROW_ACTION, TodoV6WidgetProvider.ROW_ACTION_TOGGLE)
                         .putExtra(TodoV6WidgetProvider.EXTRA_TASK_ID, item.taskId)
-                        .putExtra(TodoV6WidgetProvider.EXTRA_COMPLETED, !item.completed),
-                )
-            }
+                        .putExtra(TodoV6WidgetProvider.EXTRA_COMPLETED, !item.completed)
+                } else {
+                    Intent()
+                },
+            )
+            row.setOnClickFillInIntent(R.id.v6_row_icon, Intent())
         }
 
         if (compactTimeInMeta) {
@@ -285,13 +299,24 @@ private class TodoV6RemoteViewsFactory(
                 if (item.overdue) pal.danger else pal.secondary,
             )
         }
-        row.setOnClickFillInIntent(
-            R.id.v6_row_root,
-            Intent()
-                .putExtra(TodoV6WidgetProvider.EXTRA_ROW_ACTION, TodoV6WidgetProvider.ROW_ACTION_OPEN)
-                .putExtra(TodoV6WidgetProvider.EXTRA_TASK_ID, item.taskId),
-        )
+        row.setOnClickFillInIntent(R.id.v6_row_content, openIntent)
         return row
+    }
+
+    private fun bindCheckIcon(row: RemoteViews, completed: Boolean, color: Int) {
+        row.setImageViewResource(
+            R.id.v6_row_check_circle,
+            if (completed) {
+                R.drawable.ic_widget_check_filled
+            } else {
+                R.drawable.ic_widget_check_unchecked
+            },
+        )
+        row.setInt(R.id.v6_row_check_circle, "setColorFilter", color)
+        row.setViewVisibility(
+            R.id.v6_row_check_mark,
+            if (completed) View.VISIBLE else View.GONE,
+        )
     }
 
     private fun buildListEntryRow(
@@ -307,11 +332,7 @@ private class TodoV6RemoteViewsFactory(
         )
         row.setViewVisibility(R.id.v6_row_icon, View.GONE)
         row.setViewVisibility(R.id.v6_row_check, View.VISIBLE)
-        row.setTextViewText(R.id.v6_row_check, if (entry.completed) "✓" else "○")
-        row.setTextColor(
-            R.id.v6_row_check,
-            if (entry.completed) pal.secondary else color,
-        )
+        bindCheckIcon(row, entry.completed, color)
         row.setOnClickFillInIntent(
             R.id.v6_row_check,
             Intent()
@@ -319,10 +340,20 @@ private class TodoV6RemoteViewsFactory(
                 .putExtra(TodoV6WidgetProvider.EXTRA_TASK_ID, entry.taskId)
                 .putExtra(TodoV6WidgetProvider.EXTRA_COMPLETED, !entry.completed),
         )
+        row.setOnClickFillInIntent(R.id.v6_row_icon, Intent())
         row.setTextViewText(R.id.v6_row_title, entry.title)
         row.setTextColor(
             R.id.v6_row_title,
             if (entry.completed) pal.secondary else pal.text,
+        )
+        row.setInt(
+            R.id.v6_row_title,
+            "setPaintFlags",
+            if (entry.completed) {
+                Paint.ANTI_ALIAS_FLAG or Paint.STRIKE_THRU_TEXT_FLAG
+            } else {
+                Paint.ANTI_ALIAS_FLAG
+            },
         )
         val metaParts = ArrayList<String>()
         if (entry.listName.isNotBlank()) metaParts.add(entry.listName)
@@ -352,7 +383,7 @@ private class TodoV6RemoteViewsFactory(
             if (entry.overdue) pal.danger else pal.secondary,
         )
         row.setOnClickFillInIntent(
-            R.id.v6_row_root,
+            R.id.v6_row_content,
             Intent()
                 .putExtra(TodoV6WidgetProvider.EXTRA_ROW_ACTION, TodoV6WidgetProvider.ROW_ACTION_OPEN)
                 .putExtra(TodoV6WidgetProvider.EXTRA_TASK_ID, entry.taskId),

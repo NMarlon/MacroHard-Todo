@@ -76,4 +76,15 @@
   <string name="widget_v6_view_planned">Planned</string>
   <string name="widget_v6_view_all">All</string>
   <string name="widget_v6_view_completed">Completed</string>
+  <string name="widget_quick_add_myday">My Day</string>
+  <string name="widget_quick_add_due">Set due date</string>
+  <string name="widget_quick_add_important">Important</string>
+  <string name="widget_quick_add_send">Add</string>
+  <string name="widget_add_event_title">Add event</string>
+  <string name="widget_quick_add_kind_todo">Todo</string>
+  <string name="widget_quick_add_kind_event">Event</string>
+  <string name="widget_quick_add_date">Date</string>
+  <string name="widget_quick_add_pick_date">Pick date…</string>
+  <string name="widget_quick_add_clear_date">No due date</string>
+  <string name="widget_quick_add_pick_time">Pick time…</string>
 </resources>
