@@ -46,8 +46,8 @@ describe("withAndroidBuildOptimization", () => {
     const twice = plugin.applyAppBuildGradle(once);
     expect(twice).toBe(once);
     expect(once).toContain('resourceConfigurations += ["zh", "zh-rCN", "en"]');
-    expect(once).toContain("android.enableSeparateBuildPerCPUArchitecture");
-    expect(once).toContain("universalApk false");
+    expect(once).toContain("enable = (findProperty('android.enableSeparateBuildPerCPUArchitecture') ?: 'false').toBoolean()");
+    expect(once).toContain("universalApk = false");
     for (const abi of plugin.ANDROID_ABIS) {
       expect(once).toContain(`"${abi}"`);
     }
