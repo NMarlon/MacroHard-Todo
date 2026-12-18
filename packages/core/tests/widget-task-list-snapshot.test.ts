@@ -5,6 +5,8 @@ import {
   createDB,
   createTask,
   desktopWidgetListViewOptions,
+  getActiveLocale,
+  setActiveLocale,
   type Task,
 } from "../src";
 
@@ -114,7 +116,13 @@ describe("desktop widget smart list views", () => {
     expect(work.entries.map((entry) => entry.title)).toEqual(["今日到期", "工作区无日期", "已经完成"]);
     expect(work.events.map((event) => event.title)).toEqual(["昨日复盘会", "今日会议"]);
     db.settings.sortBy = { "list:work": "alpha" };
-    expect(buildDesktopWidgetTaskListSnapshot(db, { ...options, viewKey: "list:work" }).entries.map((entry) => entry.title)).toEqual(["工作区无日期", "今日到期"]);
+    const prevLocale = getActiveLocale();
+    try {
+      setActiveLocale("en");
+      expect(buildDesktopWidgetTaskListSnapshot(db, { ...options, viewKey: "list:work" }).entries.map((entry) => entry.title)).toEqual(["工作区无日期", "今日到期"]);
+    } finally {
+      setActiveLocale(prevLocale);
+    }
     expect(buildDesktopWidgetTaskListSnapshot(db, { ...options, viewKey: "smart:important" }).title).toBe("重要");
   });
 

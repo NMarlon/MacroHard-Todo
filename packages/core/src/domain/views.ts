@@ -67,17 +67,26 @@ function compareDueDate(a: Task, b: Task): number {
 }
 
 /** 稳定排序：相同比较结果保持 tasksForView 的原始顺序 */
-export function sortTasks(tasks: Task[], sort: SortKey): Task[] {
+export function sortTasks(
+  tasks: Task[],
+  sort: SortKey,
+  locale: Locale = getActiveLocale(),
+): Task[] {
   if (sort === "manual" || tasks.length < 2) return tasks.slice();
   const indexed = tasks.map((task, index) => ({ task, index }));
   indexed.sort((a, b) => {
-    const diff = compareBySort(a.task, b.task, sort);
+    const diff = compareBySort(a.task, b.task, sort, locale);
     return diff !== 0 ? diff : a.index - b.index;
   });
   return indexed.map((item) => item.task);
 }
 
-function compareBySort(a: Task, b: Task, sort: SortKey): number {
+function compareBySort(
+  a: Task,
+  b: Task,
+  sort: SortKey,
+  locale: Locale,
+): number {
   switch (sort) {
     case "importance": {
       const rankA = a.importance === "high" ? 0 : 1;
@@ -95,7 +104,7 @@ function compareBySort(a: Task, b: Task, sort: SortKey): number {
     case "added":
       return a.createdAt - b.createdAt;
     case "alpha":
-      return a.title.localeCompare(b.title, getActiveLocale(), {
+      return a.title.localeCompare(b.title, locale, {
         sensitivity: "base",
         numeric: true,
       });

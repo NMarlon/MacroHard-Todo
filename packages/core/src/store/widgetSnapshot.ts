@@ -98,7 +98,7 @@ export function buildMyDayWidgetSnapshot(
     .sort((a, b) => a.order - b.order);
 
   const sort = db.settings.sortBy?.["smart:myday"] ?? "manual";
-  const sortedMyDay = sortTasks(myDayRaw, sort);
+  const sortedMyDay = sortTasks(myDayRaw, sort, locale);
 
   const isTaskOverdue = (dueDate?: string, dueTime?: string): boolean => {
     if (!dueDate) return false;
@@ -430,6 +430,7 @@ export function buildDesktopWidgetTaskListSnapshot(
   const openTasks = sortTasks(
     tasksForView(db, view, today).filter((task) => !isEventTask(task)),
     sort,
+    locale,
   );
   const completed = !isCompletedView && options.includeCompleted
     ? completedTasksForView(db, view, today)
