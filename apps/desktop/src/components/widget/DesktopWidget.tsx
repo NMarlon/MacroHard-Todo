@@ -51,7 +51,9 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
+  ClockIcon,
   CloseIcon,
+  HourglassIcon,
   MoreVerticalIcon,
   OpenIcon,
   PlusIcon,
@@ -1683,179 +1685,286 @@ export function DesktopWidget() {
       </div>
 
       <WidgetResizeHandles instance={instance} />
-      {detail ? (
-        <div className="w6-sheet-backdrop" onClick={() => setDetail(null)}>
-          <div className="w6-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="w6-sheet-head">
-              <b>{dialogTitle}</b>
-              <button
-                type="button"
-                className="w6-icon-btn"
-                aria-label={t("common.close", undefined, locale)}
-                onClick={() => setDetail(null)}
-              >
-                <CloseIcon size={14} />
-              </button>
-            </div>
-            <div className="w6-sheet-body">
-              {detail.kind === "item" ? (
-                <>
-                  <div className="w6-detail-meta">
-                    <span>{detail.item.listName}</span>
-                    <span>
-                      {detail.item.kind === "event"
-                        ? detail.item.ended
-                          ? t("widget.eventEnded", undefined, locale)
-                          : t("widget.event", undefined, locale)
-                        : detail.item.display === "timeblock"
-                          ? t("widget.timeblock", undefined, locale)
-                          : t("widget.due", undefined, locale)}
-                    </span>
-                    {detail.item.overdue ? (
-                      <span className="w6-alert-text">
-                        {t("widget.overdue", undefined, locale)}
-                      </span>
+      {detail ? (() => {
+        const sheetColor =
+          detail.kind === "item"
+            ? detail.item.overdue
+              ? "var(--w6-alert)"
+              : detail.item.color
+            : detail.kind === "entry"
+              ? detail.entry.overdue
+                ? "var(--w6-alert)"
+                : detail.entry.color
+              : "var(--w6-accent)";
+        const isEventDetail = detail.kind === "item" && detail.item.kind === "event";
+        const isDoneDetail =
+          detail.kind === "item"
+            ? detail.item.completed || detail.item.ended
+            : detail.kind === "entry"
+              ? detail.entry.completed
+              : false;
+        const itemTimeValue =
+          detail.kind === "item"
+            ? detail.item.display === "allDayEvent"
+              ? t("widget.allDayEvent", undefined, locale)
+              : detail.item.display === "due"
+                ? detail.item.dueTime ?? t("widget.allDay", undefined, locale)
+                : itemRightLabel(detail.item, locale)
+            : "";
+        return (
+          <div className="w6-sheet-backdrop" onClick={() => setDetail(null)}>
+            <div
+              className={`w6-sheet ${detail.kind === "day" ? "is-day" : ""}`}
+              style={{ "--w6-sheet-accent": sheetColor } as CSSProperties}
+              role="dialog"
+              aria-modal="true"
+              aria-label={dialogTitle}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w6-sheet-accent-bar" aria-hidden="true" />
+              <div className="w6-sheet-head">
+                <div className="w6-sheet-head-main">
+                  <span
+                    className={`w6-sheet-lead ${detail.kind === "day" || isEventDetail ? "is-icon" : "is-check"} ${isDoneDetail ? "is-done" : ""}`}
+                    aria-hidden="true"
+                  >
+                    {detail.kind === "day" ? (
+                      <CalendarDaysIcon size={17} strokeWidth={1.85} />
+                    ) : isEventDetail ? (
+                      detail.kind === "item" && detail.item.ended ? (
+                        <CalendarCheckIcon size={17} strokeWidth={1.85} />
+                      ) : (
+                        <CalendarDaysIcon size={17} strokeWidth={1.85} />
+                      )
+                    ) : isDoneDetail ? (
+                      <CheckIcon size={11} strokeWidth={2.8} />
+                    ) : null}
+                  </span>
+                  <div className="w6-sheet-title-wrap">
+                    <b className={`w6-sheet-title ${isDoneDetail ? "is-done" : ""}`}>
+                      {dialogTitle}
+                    </b>
+                    {detail.kind === "item" ? (
+                      <div className="w6-sheet-sub">
+                        {detail.item.listName ? (
+                          <span className="w6-sheet-meta-text">{detail.item.listName}</span>
+                        ) : null}
+                        {detail.item.listName ? (
+                          <span className="w6-sheet-sep" aria-hidden="true">·</span>
+                        ) : null}
+                        <span className="w6-sheet-meta-text">
+                          {detail.item.kind === "event"
+                            ? detail.item.ended
+                              ? t("widget.eventEnded", undefined, locale)
+                              : t("widget.event", undefined, locale)
+                            : detail.item.display === "timeblock"
+                              ? t("widget.timeblock", undefined, locale)
+                              : t("task.kind.todo", undefined, locale)}
+                        </span>
+                        {detail.item.overdue ? (
+                          <span className="w6-sheet-tag is-alert">
+                            {t("widget.overdue", undefined, locale)}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : detail.kind === "entry" ? (
+                      <div className="w6-sheet-sub">
+                        {detail.entry.listName ? (
+                          <span className="w6-sheet-meta-text">{detail.entry.listName}</span>
+                        ) : null}
+                        {detail.entry.listName ? (
+                          <span className="w6-sheet-sep" aria-hidden="true">·</span>
+                        ) : null}
+                        <span className="w6-sheet-meta-text">
+                          {t("task.kind.todo", undefined, locale)}
+                        </span>
+                        {detail.entry.overdue ? (
+                          <span className="w6-sheet-tag is-alert">
+                            {t("widget.overdue", undefined, locale)}
+                          </span>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
-                  <div className="w6-detail-line">
-                    {formatDayShort(detail.item.date, locale)}
-                  </div>
-                  <div className="w6-detail-line">
-                    {detail.item.display === "allDayEvent"
-                      ? t("widget.allDayEvent", undefined, locale)
-                      : detail.item.display === "due"
-                        ? shortDueLabel(
-                            detail.item.dueDate ?? detail.item.date,
-                            detail.item.dueTime,
-                            today,
-                            locale,
-                          )
-                        : itemRightLabel(detail.item, locale)}
-                  </div>
-                  {detail.item.dueDate &&
-                  detail.item.display === "timeblock" ? (
-                    <div className="w6-detail-line">
-                      {t("widget.due", undefined, locale)}{" "}
-                      {shortDueLabel(
-                        detail.item.dueDate,
-                        detail.item.dueTime,
-                        today,
-                        locale,
-                      )}
+                </div>
+                <button
+                  type="button"
+                  className="w6-icon-btn w6-sheet-close"
+                  aria-label={t("common.close", undefined, locale)}
+                  onClick={() => setDetail(null)}
+                >
+                  <CloseIcon size={14} />
+                </button>
+              </div>
+              <div className="w6-sheet-body">
+                {detail.kind === "item" ? (
+                  <>
+                    <div className="w6-detail-card">
+                      <div className="w6-detail-row">
+                        <span className="w6-detail-label">
+                          <CalendarDaysIcon size={13} strokeWidth={1.8} />
+                          {detail.item.display === "due"
+                            ? t("date.dueDate", undefined, locale)
+                            : t("schedule.modeDate", undefined, locale)}
+                        </span>
+                        <span className={`w6-detail-value ${detail.item.overdue && detail.item.display === "due" ? "is-alert" : ""}`}>
+                          {formatDayShort(detail.item.date, locale)}
+                        </span>
+                      </div>
+                      <div className="w6-detail-row">
+                        <span className="w6-detail-label">
+                          <ClockIcon size={13} strokeWidth={1.8} />
+                          {t("schedule.time", undefined, locale)}
+                        </span>
+                        <span className={`w6-detail-value ${detail.item.overdue && detail.item.dueTime ? "is-alert" : ""}`}>
+                          {itemTimeValue}
+                        </span>
+                      </div>
+                      {detail.item.dueDate && detail.item.display === "timeblock" ? (
+                        <div className="w6-detail-row">
+                          <span className="w6-detail-label">
+                            <CalendarCheckIcon size={13} strokeWidth={1.8} />
+                            {t("widget.due", undefined, locale)}
+                          </span>
+                          <span className={`w6-detail-value ${detail.item.overdue ? "is-alert" : ""}`}>
+                            {shortDueLabel(
+                              detail.item.dueDate,
+                              detail.item.dueTime,
+                              today,
+                              locale,
+                            )}
+                          </span>
+                        </div>
+                      ) : null}
+                      {detail.item.spanDays && detail.item.spanDays > 1 ? (
+                        <div className="w6-detail-row">
+                          <span className="w6-detail-label">
+                            <HourglassIcon size={13} strokeWidth={1.8} />
+                            {t("widget.event", undefined, locale)}
+                          </span>
+                          <span className="w6-detail-value">
+                            {t(
+                              "widget.spanDay",
+                              {
+                                index: detail.item.spanDayIndex ?? 1,
+                                total: detail.item.spanDays,
+                              },
+                              locale,
+                            )}
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
-                  ) : null}
-                  {detail.item.spanDays && detail.item.spanDays > 1 ? (
-                    <div className="w6-detail-line">
-                      {t(
-                        "widget.spanDay",
-                        {
-                          index: detail.item.spanDayIndex ?? 1,
-                          total: detail.item.spanDays,
-                        },
-                        locale,
-                      )}
-                    </div>
-                  ) : null}
-                  <div className="w6-detail-actions">
-                    {detail.item.checkable ? (
+                    <div className="w6-detail-actions">
+                      {detail.item.checkable ? (
+                        <button
+                          type="button"
+                          className="w6-primary-btn w6-detail-btn"
+                          onClick={() => {
+                            toggleTask(detail.item.taskId);
+                            setDetail(null);
+                          }}
+                        >
+                          <CheckIcon size={13} strokeWidth={2.3} />
+                          {detail.item.completed
+                            ? t("widget.clickRestore", undefined, locale)
+                            : t("widget.clickComplete", undefined, locale)}
+                        </button>
+                      ) : null}
                       <button
                         type="button"
-                        className="w6-primary-btn"
+                        className={`${detail.item.checkable ? "w6-secondary-btn" : "w6-primary-btn"} w6-detail-btn`}
+                        onClick={() =>
+                          openMain(
+                            type === "list" ? listSnapshot?.viewKey : undefined,
+                            detail.item.taskId,
+                          )
+                        }
+                      >
+                        <OpenIcon size={13} strokeWidth={1.9} />
+                        {t("widget.openMain", undefined, locale)}
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+                {detail.kind === "entry" ? (
+                  <>
+                    {detail.entry.dueDate || detail.entry.timeblock ? (
+                      <div className="w6-detail-card">
+                        {detail.entry.dueDate ? (
+                          <div className="w6-detail-row">
+                            <span className="w6-detail-label">
+                              <CalendarDaysIcon size={13} strokeWidth={1.8} />
+                              {t("date.dueDate", undefined, locale)}
+                            </span>
+                            <span className={`w6-detail-value ${detail.entry.overdue ? "is-alert" : ""}`}>
+                              {shortDueLabel(
+                                detail.entry.dueDate,
+                                detail.entry.dueTime,
+                                today,
+                                locale,
+                              )}
+                            </span>
+                          </div>
+                        ) : null}
+                        {detail.entry.timeblock ? (
+                          <div className="w6-detail-row">
+                            <span className="w6-detail-label">
+                              <ClockIcon size={13} strokeWidth={1.8} />
+                              {t("widget.timeblock", undefined, locale)}
+                            </span>
+                            <span className="w6-detail-value">
+                              {detail.entry.timeblock.startTime}–{detail.entry.timeblock.endTime}
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    <div className="w6-detail-actions">
+                      <button
+                        type="button"
+                        className="w6-primary-btn w6-detail-btn"
                         onClick={() => {
-                          toggleTask(detail.item.taskId);
+                          toggleTask(detail.entry.taskId);
                           setDetail(null);
                         }}
                       >
-                        {detail.item.completed
+                        <CheckIcon size={13} strokeWidth={2.3} />
+                        {detail.entry.completed
                           ? t("widget.clickRestore", undefined, locale)
                           : t("widget.clickComplete", undefined, locale)}
                       </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="w6-secondary-btn"
-                      onClick={() =>
-                        openMain(
-                          type === "list" ? listSnapshot?.viewKey : undefined,
-                          detail.item.taskId,
-                        )
-                      }
-                    >
-                      {t("widget.openMain", undefined, locale)}
-                    </button>
-                  </div>
-                </>
-              ) : null}
-              {detail.kind === "entry" ? (
-                <>
-                  <div className="w6-detail-meta">
-                    <span>{detail.entry.listName}</span>
-                    {detail.entry.overdue ? (
-                      <span className="w6-alert-text">
-                        {t("widget.overdue", undefined, locale)}
-                      </span>
-                    ) : null}
-                  </div>
-                  {detail.entry.dueDate ? (
-                    <div className="w6-detail-line">
-                      {t("widget.due", undefined, locale)}{" "}
-                      {shortDueLabel(
-                        detail.entry.dueDate,
-                        detail.entry.dueTime,
-                        today,
-                        locale,
-                      )}
+                      <button
+                        type="button"
+                        className="w6-secondary-btn w6-detail-btn"
+                        onClick={() =>
+                          openMain(
+                            type === "list" ? listSnapshot?.viewKey : undefined,
+                            detail.entry.taskId,
+                          )
+                        }
+                      >
+                        <OpenIcon size={13} strokeWidth={1.9} />
+                        {t("widget.openMain", undefined, locale)}
+                      </button>
                     </div>
-                  ) : null}
-                  {detail.entry.timeblock ? (
-                    <div className="w6-detail-line">
-                      {t("widget.timeblock", undefined, locale)}{" "}
-                      {detail.entry.timeblock.startTime}–
-                      {detail.entry.timeblock.endTime}
-                    </div>
-                  ) : null}
-                  <div className="w6-detail-actions">
-                    <button
-                      type="button"
-                      className="w6-primary-btn"
-                      onClick={() => {
-                        toggleTask(detail.entry.taskId);
-                        setDetail(null);
-                      }}
-                    >
-                      {detail.entry.completed
-                        ? t("widget.clickRestore", undefined, locale)
-                        : t("widget.clickComplete", undefined, locale)}
-                    </button>
-                    <button
-                      type="button"
-                      className="w6-secondary-btn"
-                      onClick={() =>
-                        openMain(
-                          type === "list" ? listSnapshot?.viewKey : undefined,
-                          detail.entry.taskId,
-                        )
-                      }
-                    >
-                      {t("widget.openMain", undefined, locale)}
-                    </button>
-                  </div>
-                </>
-              ) : null}
-              {detail.kind === "day" ? (
-                <DayAgenda
-                  day={dayMap.get(detail.date)}
-                  locale={locale}
-                  today={today}
-                  emptyText={t("widget.emptyDay", undefined, locale)}
-                  onOpen={(item) => setDetail({ kind: "item", item })}
-                  onToggle={(item) => toggleTask(item.taskId)}
-                />
-              ) : null}
+                  </>
+                ) : null}
+                {detail.kind === "day" ? (
+                  <DayAgenda
+                    day={dayMap.get(detail.date)}
+                    locale={locale}
+                    today={today}
+                    emptyText={t("widget.emptyDay", undefined, locale)}
+                    onOpen={(item) => setDetail({ kind: "item", item })}
+                    onToggle={(item) => toggleTask(item.taskId)}
+                  />
+                ) : null}
+              </div>
             </div>
           </div>
-        </div>
-      ) : null}
+        );
+      })() : null}
     </div>
   );
 }

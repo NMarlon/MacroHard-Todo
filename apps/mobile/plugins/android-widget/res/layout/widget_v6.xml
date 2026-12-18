@@ -82,14 +82,15 @@
                 android:padding="6dp"
                 android:src="@drawable/ic_widget_settings" />
         </LinearLayout>
-    </FrameLayout>
 
-    <ImageView
-        android:id="@+id/v6_header_divider"
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#18000000"
-        android:importantForAccessibility="no" />
+        <ImageView
+            android:id="@+id/v6_header_divider"
+            android:layout_width="match_parent"
+            android:layout_height="0.5dp"
+            android:layout_gravity="bottom"
+            android:background="#12000000"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
 
     <!-- 下方独立通透内容区（背景不透明度由滑块独立控制，文字始终清晰） -->
     <FrameLayout
@@ -167,11 +168,11 @@
 
                 <ImageView
                     android:id="@+id/v6_month_divider"
-                    android:layout_width="1dp"
+                    android:layout_width="0.5dp"
                     android:layout_height="match_parent"
                     android:layout_marginTop="2dp"
                     android:layout_marginBottom="2dp"
-                    android:background="#18000000"
+                    android:background="#12000000"
                     android:importantForAccessibility="no" />
 
                 <LinearLayout
