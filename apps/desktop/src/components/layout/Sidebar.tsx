@@ -49,6 +49,8 @@ import {
   CalendarIcon,
   CheckSmallIcon,
   ChevronRightIcon,
+  ClockIcon,
+  CloseIcon,
   CloudIcon,
   CompletedIcon,
   EditIcon,
@@ -123,7 +125,24 @@ export function Sidebar({
   const view = useStore((s) => s.view);
   const query = useStore((s) => s.query);
   const setQuery = useStore((s) => s.setQuery);
+  const searchNonce = useStore((s) => s.searchNonce);
+  const focusSearch = useStore((s) => s.focusSearch);
+  const recentSearches = useStore((s) => s.recentSearches);
+  const addRecentSearch = useStore((s) => s.addRecentSearch);
+  const removeRecentSearch = useStore((s) => s.removeRecentSearch);
+  const clearRecentSearches = useStore((s) => s.clearRecentSearches);
   const setView = useStore((s) => s.setView);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  useEffect(() => {
+    if (collapsed || searchNonce === 0) return;
+    const frame = requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [collapsed, searchNonce]);
   const openSettings = useStore((s) => s.openSettings);
   const updateSettings = useStore((s) => s.updateSettings);
   const openDialog = useStore((s) => s.openDialog);
@@ -402,6 +421,18 @@ export function Sidebar({
           <img src={avatarUrl ?? assetUrl("logo.png")} alt="" />
         </button>
         <div className="sidebar-divider" />
+        <button
+          type="button"
+          className="sidebar-rail-btn"
+          onClick={() => {
+            onExpand?.();
+            focusSearch();
+          }}
+          title={t("search.shortcutHint")}
+          aria-label={t("common.search")}
+        >
+          <SearchIcon size={16} strokeWidth={1.5} />
+        </button>
         <div className="sidebar-rail-nav">
           <button
             type="button"
@@ -568,19 +599,92 @@ export function Sidebar({
       <div className="sidebar-search">
         <div className="search-box">
           <input
+            ref={searchInputRef}
             value={query}
             placeholder={t("common.search")}
             aria-label={t("common.search")}
+            title={t("search.shortcutHint")}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 setQuery("");
+                setSearchFocused(false);
                 e.currentTarget.blur();
+              } else if (e.key === "Enter" && query.trim()) {
+                addRecentSearch(query);
               }
             }}
           />
-          <SearchIcon />
+          {query ? (
+            <button
+              type="button"
+              className="search-clear-btn"
+              aria-label={t("search.clear")}
+              title={t("search.clear")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setQuery("");
+                searchInputRef.current?.focus();
+              }}
+            >
+              <CloseIcon size={14} strokeWidth={2} />
+            </button>
+          ) : (
+            <>
+              {!searchFocused ? (
+                <kbd className="search-kbd" aria-hidden="true">
+                  Ctrl F
+                </kbd>
+              ) : null}
+              <SearchIcon />
+            </>
+          )}
         </div>
+        {searchFocused && !query.trim() && recentSearches.length > 0 ? (
+          <div
+            className="search-recent-popover"
+            role="listbox"
+            aria-label={t("search.recent")}
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            <div className="search-recent-head">
+              <span>{t("search.recent")}</span>
+              <button
+                type="button"
+                className="search-recent-clear"
+                onClick={() => clearRecentSearches()}
+              >
+                {t("search.clearRecent")}
+              </button>
+            </div>
+            {recentSearches.map((item) => (
+              <div key={item} className="search-recent-row">
+                <button
+                  type="button"
+                  className="search-recent-item"
+                  onClick={() => {
+                    setQuery(item);
+                    addRecentSearch(item);
+                    setSearchFocused(false);
+                  }}
+                >
+                  <ClockIcon size={13} strokeWidth={1.6} />
+                  <span>{item}</span>
+                </button>
+                <button
+                  type="button"
+                  className="search-recent-remove"
+                  aria-label={t("search.removeRecent")}
+                  onClick={() => removeRecentSearch(item)}
+                >
+                  <CloseIcon size={12} strokeWidth={1.9} />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="sidebar-scroll">

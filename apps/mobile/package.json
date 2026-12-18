@@ -36,6 +36,7 @@
     "lucide-react-native": "^0.511.0",
     "macrohard-todo": "file:../..",
     "papaparse": "^5.4.1",
+    "pinyin-pro": "^3.29.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",

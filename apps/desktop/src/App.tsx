@@ -247,6 +247,21 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
         e.preventDefault();
         useStore.getState().focusQuickAdd();
+        return;
+      }
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "k")
+      ) {
+        e.preventDefault();
+        const st = useStore.getState();
+        if (narrow) {
+          setSidebarOpen(true);
+        } else if (st.db.settings.sidebarCollapsed) {
+          st.updateSettings({ sidebarCollapsed: false });
+        }
+        st.focusSearch();
+        return;
       }
       if (e.key === "Escape") {
         const st = useStore.getState();
@@ -265,7 +280,14 @@ export default function App() {
           st.closeSettings();
           return;
         }
-        st.selectTask(null);
+        if (st.selectedTaskId) {
+          st.selectTask(null);
+          return;
+        }
+        if (st.query.trim()) {
+          st.setQuery("");
+          return;
+        }
         return;
       }
 

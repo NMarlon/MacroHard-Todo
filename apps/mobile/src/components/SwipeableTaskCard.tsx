@@ -30,8 +30,12 @@ import {
   isTaskOverdueOnDate,
   primaryReminderAt,
   resolveTaskReminderTimestamps,
+  splitHighlightSegments,
   todayISO,
   tomorrowISO,
+  type MessageKey,
+  type SearchMatchField,
+  type SearchMatchSnippet,
   type Task,
 } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
@@ -46,6 +50,8 @@ interface SwipeableTaskCardProps {
   showMyDay?: boolean;
   includeDueToday?: boolean;
   includeOverdue?: boolean;
+  highlightQuery?: string;
+  matchSnippet?: SearchMatchSnippet | null;
   onPress: (task: Task) => void;
   onLongPress?: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
@@ -53,6 +59,30 @@ interface SwipeableTaskCardProps {
   onToggleMyDay: (task: Task) => void;
   onMoveToList: (task: Task) => void;
   onDelete: (task: Task) => void;
+}
+
+const SNIPPET_LABEL_KEY: Record<SearchMatchField, MessageKey> = {
+  title: "common.search",
+  note: "search.matchNote",
+  step: "search.matchStep",
+  tag: "search.matchTag",
+  attachment: "search.matchAttachment",
+  list: "search.matchList",
+};
+
+function renderHighlightedText(text: string, query?: string): ReactNode {
+  if (!query?.trim()) return text;
+  const segments = splitHighlightSegments(text, query);
+  if (segments.length === 1 && !segments[0].match) return text;
+  return segments.map((seg, idx) =>
+    seg.match ? (
+      <Text key={idx} style={styles.highlight}>
+        {seg.text}
+      </Text>
+    ) : (
+      <Fragment key={idx}>{seg.text}</Fragment>
+    ),
+  );
 }
 
 export const SwipeableTaskCard = memo(function SwipeableTaskCard({
@@ -64,6 +94,8 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   showMyDay = true,
   includeDueToday = true,
   includeOverdue = false,
+  highlightQuery,
+  matchSnippet,
   onPress,
   onLongPress,
   onToggleComplete,
@@ -460,7 +492,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
                 isDone && styles.titleDone,
               ]}
             >
-              {task.title}
+              {renderHighlightedText(task.title, highlightQuery)}
             </Text>
 
             {metaItems.length > 0 ? (
@@ -468,6 +500,28 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
                 {metaItems.map((item) => (
                   <Fragment key={item.key}>{item.node}</Fragment>
                 ))}
+              </View>
+            ) : null}
+
+            {matchSnippet ? (
+              <View style={styles.snippetRow}>
+                <Text
+                  style={[
+                    styles.snippetLabel,
+                    {
+                      backgroundColor: palette.bgGrouped,
+                      color: palette.textMuted,
+                    },
+                  ]}
+                >
+                  {t(SNIPPET_LABEL_KEY[matchSnippet.field])}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.snippetText, { color: palette.textSecondary }]}
+                >
+                  {renderHighlightedText(matchSnippet.text, highlightQuery)}
+                </Text>
               </View>
             ) : null}
           </View>
@@ -569,5 +623,26 @@ const styles = StyleSheet.create({
   },
   rightAction: {
     width: 74,
+  },
+  highlight: {
+    backgroundColor: "rgba(234, 179, 8, 0.30)",
+    borderRadius: 2,
+  },
+  snippetRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 3,
+  },
+  snippetLabel: {
+    fontSize: 10.5,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  snippetText: {
+    flex: 1,
+    fontSize: 12,
   },
 });

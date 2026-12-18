@@ -18,7 +18,8 @@ export type EmptyIllustrationKind =
   | "planned"
   | "completed"
   | "all"
-  | "list";
+  | "list"
+  | "search";
 
 interface EmptyStateViewProps {
   kind: EmptyIllustrationKind;
@@ -268,6 +269,60 @@ function FluentSpotIllustration({
           <Circle cx="20" cy="28" r="2.2" fill={colors.accent} opacity={0.55} />
           <Circle cx="69" cy="32" r="1.8" fill={colors.warm} opacity={0.8} />
           <Circle cx="65" cy="64" r="2" fill={colors.accent} opacity={0.45} />
+        </>
+      ) : kind === "search" ? (
+        <>
+          <Rect
+            x="19"
+            y="24"
+            width="42"
+            height="44"
+            rx="8"
+            transform="rotate(-5 40 46)"
+            fill={colors.paperBg}
+            stroke={colors.paperStroke}
+            strokeWidth="1.5"
+          />
+          <Path
+            d="M19 32C19 27.5817 22.5817 24 27 24H53C57.4183 24 61 27.5817 61 32V36H19V32Z"
+            transform="rotate(-5 40 46)"
+            fill="url(#accentGrad)"
+          />
+          <Rect
+            x="27"
+            y="44"
+            width="24"
+            height="3.8"
+            rx="1.9"
+            transform="rotate(-5 40 46)"
+            fill={colors.line}
+          />
+          <Rect
+            x="27"
+            y="53"
+            width="16"
+            height="3.8"
+            rx="1.9"
+            transform="rotate(-5 40 46)"
+            fill={colors.line}
+            opacity={0.75}
+          />
+          <Circle
+            cx="57"
+            cy="52"
+            r="11"
+            fill={colors.paperBg}
+            stroke={colors.accent}
+            strokeWidth="2.8"
+          />
+          <Path
+            d="M65 60L71 66"
+            stroke={colors.accent}
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+          <Circle cx="15" cy="30" r="2" fill={colors.accent} opacity={0.5} />
+          <Circle cx="72" cy="30" r="1.8" fill={colors.warm} opacity={0.75} />
         </>
       ) : (
         <>

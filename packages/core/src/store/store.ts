@@ -9,6 +9,11 @@ import {
 } from "../i18n";
 import { createLogger, formatLogError } from "../logging/logger";
 import {
+  RECENT_SEARCHES_KEY,
+  pushRecentSearch,
+  removeRecentSearch as removeRecentSearchEntry,
+} from "../domain/search";
+import {
   DEFAULT_LIST_ID,
   DEFAULT_SETTINGS,
   SHARED_PROFILE_KEY,
@@ -94,6 +99,8 @@ export interface StoreState {
   dialog: DialogKind;
   confirm: ConfirmRequest | null;
   quickAddNonce: number;
+  searchNonce: number;
+  recentSearches: string[];
   loadWarning: string | null;
   pendingRolloverTaskIds: string[];
 
@@ -110,6 +117,10 @@ export interface StoreState {
   confirmDelete: (req: ConfirmRequest) => void;
   closeConfirm: () => void;
   focusQuickAdd: () => void;
+  focusSearch: () => void;
+  addRecentSearch: (q: string) => void;
+  removeRecentSearch: (q: string) => void;
+  clearRecentSearches: () => void;
 
   addList: (name: string, groupId?: string) => string | null;
   renameList: (id: string, name: string) => void;
@@ -375,6 +386,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
       dialog: null,
       confirm: null,
       quickAddNonce: 0,
+      searchNonce: 0,
+      recentSearches: [],
       loadWarning: null,
       pendingRolloverTaskIds: [],
 
@@ -403,7 +416,21 @@ export function createTodoStore(adapter: PlatformAdapter) {
         const db = normalizeDb(raw);
         setActiveLocale(resolveLocale(db.settings.language));
         await kvSetSafe(DEVICE_KEY, db.deviceId);
-        set({ db, ready: true, loadWarning: warning });
+        let recentSearches: string[] = [];
+        try {
+          const rawRecent = await kvGetSafe(RECENT_SEARCHES_KEY);
+          if (rawRecent) {
+            const parsed = JSON.parse(rawRecent) as unknown;
+            if (Array.isArray(parsed)) {
+              recentSearches = parsed
+                .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+                .slice(0, 8);
+            }
+          }
+        } catch {
+          recentSearches = [];
+        }
+        set({ db, ready: true, loadWarning: warning, recentSearches });
         void persist(db);
 
         // 自动清理过期已完成任务（软删除，保证多端一致）
@@ -527,7 +554,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
       setView: (view) => set({ view, selectedTaskId: null, query: "" }),
       selectTask: (id) => set({ selectedTaskId: id }),
-      setQuery: (q) => set({ query: q }),
+      setQuery: (q) =>
+        set((s) => ({
+          query: q,
+          settingsOpen: q.trim() ? false : s.settingsOpen,
+        })),
       openSettings: () => set({ settingsOpen: true, selectedTaskId: null }),
       closeSettings: () => set({ settingsOpen: false }),
       openDialog: (dialog) => set({ dialog }),
@@ -541,6 +572,26 @@ export function createTodoStore(adapter: PlatformAdapter) {
       closeConfirm: () => set({ confirm: null }),
       focusQuickAdd: () =>
         set((s) => ({ settingsOpen: false, quickAddNonce: s.quickAddNonce + 1 })),
+
+      focusSearch: () =>
+        set((s) => ({ settingsOpen: false, searchNonce: s.searchNonce + 1 })),
+
+      addRecentSearch: (q) => {
+        const next = pushRecentSearch(get().recentSearches, q);
+        set({ recentSearches: next });
+        void kvSetSafe(RECENT_SEARCHES_KEY, JSON.stringify(next));
+      },
+
+      removeRecentSearch: (q) => {
+        const next = removeRecentSearchEntry(get().recentSearches, q);
+        set({ recentSearches: next });
+        void kvSetSafe(RECENT_SEARCHES_KEY, JSON.stringify(next));
+      },
+
+      clearRecentSearches: () => {
+        set({ recentSearches: [] });
+        void kvSetSafe(RECENT_SEARCHES_KEY, "[]");
+      },
 
       addList: (name, groupId) => {
         const trimmed = name.trim();

@@ -4,7 +4,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import type { Task } from "@macrohard-todo/core";
+import type { MessageKey, SearchMatchField, SearchMatchSnippet, Task } from "@macrohard-todo/core";
 import {
   dateToISO,
   dueDateLabel,
@@ -15,6 +15,7 @@ import {
   isTaskOverdueOnDate,
   primaryReminderAt,
   resolveTaskReminderTimestamps,
+  splitHighlightSegments,
   stepProgress,
   todayISO,
   tomorrowISO,
@@ -41,6 +42,8 @@ export interface TaskRowProps {
   selected: boolean;
   listName?: string;
   hideMyDay?: boolean;
+  highlightQuery?: string;
+  matchSnippet?: SearchMatchSnippet | null;
   onSelect: () => void;
   onToggle: () => void;
   onToggleStar: () => void;
@@ -52,11 +55,37 @@ export interface TaskRowProps {
   rowDragProps?: Record<string, unknown>;
 }
 
+const SNIPPET_LABEL_KEY: Record<SearchMatchField, MessageKey> = {
+  title: "common.search",
+  note: "search.matchNote",
+  step: "search.matchStep",
+  tag: "search.matchTag",
+  attachment: "search.matchAttachment",
+  list: "search.matchList",
+};
+
+function renderHighlighted(text: string, query?: string): ReactNode {
+  if (!query?.trim()) return text;
+  const segments = splitHighlightSegments(text, query);
+  if (segments.length === 1 && !segments[0].match) return text;
+  return segments.map((seg, idx) =>
+    seg.match ? (
+      <mark key={idx} className="search-mark">
+        {seg.text}
+      </mark>
+    ) : (
+      <Fragment key={idx}>{seg.text}</Fragment>
+    ),
+  );
+}
+
 export function TaskRow({
   task,
   selected,
   listName,
   hideMyDay,
+  highlightQuery,
+  matchSnippet,
   onSelect,
   onToggle,
   onToggleStar,
@@ -273,13 +302,23 @@ export function TaskRow({
             (!isEvent && task.completed) || isPastEvent ? "completed" : ""
           }`}
         >
-          {task.title}
+          {renderHighlighted(task.title, highlightQuery)}
         </div>
         {meta.length > 0 ? (
           <div className="task-meta">
             {meta.map((item) => (
               <Fragment key={item.key}>{item.node}</Fragment>
             ))}
+          </div>
+        ) : null}
+        {matchSnippet ? (
+          <div className="task-match-snippet">
+            <span className="task-match-label">
+              {t(SNIPPET_LABEL_KEY[matchSnippet.field])}
+            </span>
+            <span className="task-match-text">
+              {renderHighlighted(matchSnippet.text, highlightQuery)}
+            </span>
           </div>
         ) : null}
       </div>

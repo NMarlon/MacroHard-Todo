@@ -38,6 +38,7 @@ import {
   formatYearMonth,
   getChineseDayBadge,
   getChineseDaySubLabel,
+  matchesQuery,
   getTaskSpanDays,
   groupTasksByCalendarDate,
   hasTaskTimeblock,
@@ -249,16 +250,13 @@ export function CalendarView({
   );
 
   const visibleTasks = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     return activeTasks(db).filter((item) => {
       if (!showEnded && isCalendarItemEnded(item, today)) return false;
       if (!q) return true;
-      return (
-        item.title.toLowerCase().includes(q) ||
-        (item.notes?.toLowerCase().includes(q) ?? false)
-      );
+      return matchesQuery(item, q, { listName: listNames.get(item.listId) });
     });
-  }, [db, showEnded, today, query]);
+  }, [db, showEnded, today, query, listNames]);
 
   const tasksByDate = useMemo(() => {
     const grouped = groupTasksByCalendarDate(db, {
@@ -267,14 +265,12 @@ export function CalendarView({
       includeTodos: true,
       today,
     });
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return grouped;
     const filtered = new Map<string, Task[]>();
     for (const [iso, list] of grouped.entries()) {
-      const hits = list.filter(
-        (item) =>
-          item.title.toLowerCase().includes(q) ||
-          (item.notes?.toLowerCase().includes(q) ?? false),
+      const hits = list.filter((item) =>
+        matchesQuery(item, q, { listName: listNames.get(item.listId) }),
       );
       if (hits.length > 0) filtered.set(iso, hits);
     }

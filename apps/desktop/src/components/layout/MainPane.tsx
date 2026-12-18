@@ -98,6 +98,7 @@ import {
   type WeekDropPreview,
 } from "../calendar/WeekTimelinePanel";
 import { SectionHeader } from "./SectionHeader";
+import { SearchResultsPane } from "./SearchResultsPane";
 import { TaskRow } from "../task/TaskRow";
 import { TaskContextMenu } from "../task/TaskContextMenu";
 import { DateTimePicker } from "../ui/DateTimePicker";
@@ -808,7 +809,36 @@ export function MainPane({
       ? { ...(mainStyle ?? {}), ...(accentStyle ?? {}) }
       : undefined;
 
-  const mainElement = (
+  const isSearching = query.trim().length > 0;
+  const canScopeCurrent =
+    view.type === "list" ||
+    (view.type === "smart" &&
+      view.id !== "all" &&
+      view.id !== "completed" &&
+      view.id !== "calendar");
+  const currentScopeTasks = useMemo(() => {
+    if (!canScopeCurrent) return [];
+    const seen = new Map<string, Task>();
+    for (const item of allForView) seen.set(item.id, item);
+    if (supportsKindSwitch) {
+      for (const item of eventsForView(db, view, today)) seen.set(item.id, item);
+    }
+    for (const item of completedTasksForView(db, view)) seen.set(item.id, item);
+    return Array.from(seen.values());
+  }, [canScopeCurrent, allForView, supportsKindSwitch, db, view, today]);
+
+  const mainElement = isSearching ? (
+    <SearchResultsPane
+      query={query}
+      view={view}
+      currentViewLabel={titleText}
+      currentScopeTasks={currentScopeTasks}
+      canScopeCurrent={canScopeCurrent}
+      listNames={listNames}
+      buildRowProps={rowProps}
+      onOpenSidebar={onOpenSidebar}
+    />
+  ) : (
     <main
       className={`main ${isCalendar ? "calendar-page" : ""} ${
         plannerVisible ? "planner-open" : ""
