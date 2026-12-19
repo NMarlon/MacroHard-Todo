@@ -1110,3 +1110,30 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Next Steps
 
 - 在 Windows 实际窗口验收拖拽缩放、锁定、置顶与贴靠桌面切换，以及多实例持久化。
+
+
+## Session 37: 重整中英文 README、官网与使用文档
+<!-- trellis-session: v=2 fp=592a15c17252bd44 -->
+
+**Date**: 2026-12-19
+**Task**: 重整中英文 README、官网与使用文档
+**Branch**: `master`
+
+### Summary
+
+完成双语 README、文档中心、五组指南和官网导航、下载与 FAQ 改版。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `dd5f033` | docs: reorganize bilingual READMEs and documentation hub |
+| `67d2261` | feat(website): improve navigation, downloads and FAQ |
+
+### Testing
+
+- [OK] npm run verify、235 处链接与资源引用、桌面和移动浏览器双语交互检查通过。
+
+### Status
+
+[OK] **Completed**
