@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AppTextInput } from "./AppTextInput";
 import { usePalette } from "../theme/colors";
 
 interface NameCardProps {
@@ -34,7 +35,7 @@ export function NameCard({
       onPress={(e) => e.stopPropagation()}
     >
       <Text style={[styles.title, { color: palette.text }]}>{title}</Text>
-      <TextInput
+      <AppTextInput
         autoFocus
         value={value}
         onChangeText={onChangeText}

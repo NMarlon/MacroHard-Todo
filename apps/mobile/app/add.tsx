@@ -5,9 +5,9 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
+import { AppTextInput } from "../src/components/AppTextInput";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeft, Plus } from "lucide-react-native";
@@ -147,7 +147,7 @@ export default function AddTaskScreen() {
               {viewHeaderLabel}
             </Text>
           ) : null}
-          <TextInput
+          <AppTextInput
             autoFocus
             value={title}
             onChangeText={setTitle}

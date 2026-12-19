@@ -6,10 +6,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type ListRenderItemInfo,
 } from "react-native";
+import { AppTextInput } from "../src/components/AppTextInput";
 import { FlatList } from "react-native-gesture-handler";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -367,7 +367,7 @@ export default function SearchScreen() {
         </Pressable>
         <View style={[styles.inputBox, { backgroundColor: palette.bgGrouped }]}>
           <Search size={17} color={palette.textMuted} />
-          <TextInput
+          <AppTextInput
             autoFocus
             value={query}
             onChangeText={setQuery}

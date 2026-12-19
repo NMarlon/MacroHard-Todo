@@ -393,6 +393,14 @@ select {
   min-width: 0;
 }
 
+.brand-name-row,
+.brand-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
 .brand-name {
   font-weight: 600;
   font-size: 16px;
@@ -406,9 +414,22 @@ select {
 .brand-sub {
   font-size: 13px;
   color: var(--text-secondary);
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.brand-dropdown-chevron {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  opacity: 0.72;
+  transition: opacity 120ms ease;
+}
+
+.brand:hover .brand-dropdown-chevron,
+.brand[aria-expanded="true"] .brand-dropdown-chevron {
+  opacity: 1;
 }
 
 .sidebar-search {

@@ -8,9 +8,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
+  type TextInput,
 } from "react-native";
+import { AppTextInput } from "./AppTextInput";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { toggleMarkdownCheckbox } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
@@ -149,7 +150,7 @@ export function NotesSheetModal({
         </View>
 
         {editing ? (
-          <TextInput
+          <AppTextInput
             ref={inputRef}
             value={draft}
             onChangeText={setDraft}

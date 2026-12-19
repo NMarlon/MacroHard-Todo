@@ -7,7 +7,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AppTextInput } from "./AppTextInput";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -418,10 +419,11 @@ function StepRowContent({
           {step.title}
         </Text>
       ) : (
-        <TextInput
+        <AppTextInput
           value={step.title}
           onChangeText={(next) => onRename(step.id, next)}
           multiline
+          scrollEnabled={false}
           returnKeyType="done"
           blurOnSubmit
           style={[

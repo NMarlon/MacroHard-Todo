@@ -7,9 +7,9 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
+import { AppTextInput } from "../../src/components/AppTextInput";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Camera, ChevronLeft, Image as ImageIcon, Trash2 } from "lucide-react-native";
@@ -206,7 +206,7 @@ export default function EditProfileScreen() {
               <Text style={[styles.fieldLabel, { color: palette.text }]}>
                 {t("settings.profileName")}
               </Text>
-              <TextInput
+              <AppTextInput
                 value={nameDraft}
                 onChangeText={setNameDraft}
                 placeholder="MacroHard Todo"
@@ -221,7 +221,7 @@ export default function EditProfileScreen() {
               <Text style={[styles.fieldLabel, { color: palette.text }]}>
                 {t("settings.subtitle")}
               </Text>
-              <TextInput
+              <AppTextInput
                 value={subDraft}
                 onChangeText={setSubDraft}
                 placeholder={t("settings.optional")}

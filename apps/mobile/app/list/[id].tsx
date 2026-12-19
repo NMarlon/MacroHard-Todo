@@ -42,10 +42,12 @@ import {
   activeLists,
   buildCalendarAgendaSections,
   completedTasksForView,
+  createLogger,
   defaultCollapsedSections,
   displayListName,
   eventsForView,
   formatDateHeader,
+  formatLogError,
   formatShortMonthDayWeekday,
   getChineseDaySubLabel,
   isoToDate,
@@ -55,7 +57,6 @@ import {
   moveList,
   parseGradientStops,
   presetTone,
-  resolveThemeBackgroundWith,
   sectionsForView,
   shiftEventStartDate,
   smartTheme,
@@ -76,7 +77,7 @@ import {
   type TaskKind,
   type View as TodoView,
 } from "@macrohard-todo/core";
-import { mobileAdapter } from "../../src/adapter/mobileAdapter";
+import { resolveAttachmentUri } from "../../src/adapter/mobileAdapter";
 import { CalendarPanel } from "../../src/components/CalendarPanel";
 import { DatePickerSheet } from "../../src/components/DatePickerSheet";
 import { DraggableTaskList } from "../../src/components/DraggableTaskList";
@@ -99,7 +100,11 @@ import { PRESET_BACKGROUNDS } from "../../src/theme/backgrounds";
 import { usePalette } from "../../src/theme/colors";
 
 /** 超过该阈值时切换为逐行虚拟化渲染，避免大列表全量挂载拖慢帧率 */
-const DRAG_REORDER_LIMIT = 24;
+const DRAG_REORDER_LIMIT = 16;
+/** 进入大列表时首帧渲染条数，保证路由切页瞬间响应，下一帧再展开余下项 */
+const FIRST_FRAME_ROW_LIMIT = 12;
+
+const themeLog = createLogger("mobile.theme");
 
 const SMART_TITLE_KEYS: Record<SmartViewId, MessageKey> = {
   myday: "view.myday",
@@ -270,14 +275,35 @@ export default function TaskListScreen() {
     "all",
   );
   const [moveTarget, setMoveTarget] = useState<Task | null>(null);
+  const [moveMounted, setMoveMounted] = useState(false);
   const [menuTask, setMenuTask] = useState<Task | null>(null);
+  const [actionMounted, setActionMounted] = useState(false);
   const [dueEditTask, setDueEditTask] = useState<Task | null>(null);
+  const [dueMounted, setDueMounted] = useState(false);
   const [isDraggingTask, setIsDraggingTask] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [suggestOpen, setSuggestOpen] = useState(false);
+  const [suggestMounted, setSuggestMounted] = useState(false);
   const [customImageUri, setCustomImageUri] = useState<string | undefined>(
     undefined,
   );
+
+  const openMoveTarget = useCallback((task: Task) => {
+    setMoveMounted(true);
+    setMoveTarget(task);
+  }, []);
+  const openMenuTask = useCallback((task: Task) => {
+    setActionMounted(true);
+    setMenuTask(task);
+  }, []);
+  const openDueEditTask = useCallback((task: Task) => {
+    setDueMounted(true);
+    setDueEditTask(task);
+  }, []);
+  const openSuggest = useCallback(() => {
+    setSuggestMounted(true);
+    setSuggestOpen(true);
+  }, []);
 
   useEffect(() => {
     quickOpenRef.current = quickOpen;
@@ -454,24 +480,37 @@ export default function TaskListScreen() {
     setSuggestOpen(false);
   }, [view]);
 
-  // 解析 PC 端同步过来的自定义图片壁纸
+  // 直接使用本地 file:// URI 渲染自定义壁纸，避免大图/16:9 宽图转 Base64 Data URI 触发解码失败或 OOM（#32）
   useEffect(() => {
     let active = true;
-    if (!theme?.image) {
+    const relPath = theme?.image?.relPath;
+    if (!relPath) {
       setCustomImageUri(undefined);
       return;
     }
-    void resolveThemeBackgroundWith(
-      theme,
-      ensureAttachment,
-      (relPath) => mobileAdapter.attachmentRead(relPath),
-    ).then((uri) => {
-      if (active) setCustomImageUri(uri);
-    });
+    void ensureAttachment(relPath)
+      .then((ok) => {
+        if (!active) return;
+        if (!ok) {
+          themeLog.warn("Custom background image unavailable locally", {
+            relPath,
+          });
+          setCustomImageUri(undefined);
+          return;
+        }
+        setCustomImageUri(resolveAttachmentUri(relPath));
+      })
+      .catch((err) => {
+        themeLog.warn("Failed to resolve custom background image", {
+          relPath,
+          error: formatLogError(err),
+        });
+        if (active) setCustomImageUri(undefined);
+      });
     return () => {
       active = false;
     };
-  }, [theme, ensureAttachment]);
+  }, [theme?.image?.relPath, ensureAttachment]);
 
   const wallpaperSource: ImageSourcePropType | undefined = useMemo(() => {
     if (theme?.preset && PRESET_BACKGROUNDS[theme.preset]) {
@@ -667,7 +706,7 @@ export default function TaskListScreen() {
         onToggleComplete={toggleComplete}
         onToggleStar={toggleImportance}
         onToggleMyDay={handleToggleMyDay}
-        onMoveToList={setMoveTarget}
+        onMoveToList={openMoveTarget}
         onDelete={handleDelete}
       />
     ),
@@ -684,6 +723,7 @@ export default function TaskListScreen() {
       toggleComplete,
       toggleImportance,
       handleToggleMyDay,
+      openMoveTarget,
       handleDelete,
     ],
   );
@@ -704,7 +744,8 @@ export default function TaskListScreen() {
     view.type === "list" ||
     (view.type === "smart" &&
       (view.id === "myday" || view.id === "tomorrow" || view.id === "important"));
-  const canReorderSection = view.type === "smart" && view.id === "all";
+  // 「全部」视图始终逐行虚拟化，避免多个子清单打包为 draggable-group 绕过 FlatList 导致进页 0.5s 卡顿（#30）
+  const canReorderSection = false;
 
   const handleReorderFlat = useCallback(
     (nextIds: string[]) => {
@@ -925,6 +966,27 @@ export default function TaskListScreen() {
     t,
   ]);
 
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null);
+  const currentListScope = `${vKey}:${kindTab}`;
+  useEffect(() => {
+    let cancelled = false;
+    const frame = requestAnimationFrame(() => {
+      if (!cancelled) setHydratedKey(currentListScope);
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [currentListScope]);
+
+  const displayedRows = useMemo(
+    () =>
+      hydratedKey === currentListScope || listRows.length <= FIRST_FRAME_ROW_LIMIT
+        ? listRows
+        : listRows.slice(0, FIRST_FRAME_ROW_LIMIT),
+    [hydratedKey, currentListScope, listRows],
+  );
+
   const handleToggleSection = useCallback(
     (sectionKey: string) => {
       if (sectionKey === "__past_events__") {
@@ -968,7 +1030,7 @@ export default function TaskListScreen() {
             enabled
             accentColor={visual.accent}
             renderCard={renderDraggableCard}
-            onLongPressItem={setMenuTask}
+            onLongPressItem={openMenuTask}
             onDragStateChange={setIsDraggingTask}
             onReorder={(nextIds) => {
               if (item.sectionKey) {
@@ -993,11 +1055,11 @@ export default function TaskListScreen() {
           includeDueToday={includeDueToday}
           includeOverdue={includeOverdue}
           onPress={handleOpenTask}
-          onLongPress={setMenuTask}
+          onLongPress={openMenuTask}
           onToggleComplete={toggleComplete}
           onToggleStar={toggleImportance}
           onToggleMyDay={handleToggleMyDay}
-          onMoveToList={setMoveTarget}
+          onMoveToList={openMoveTarget}
           onDelete={handleDelete}
         />
       );
@@ -1021,6 +1083,7 @@ export default function TaskListScreen() {
       toggleComplete,
       toggleImportance,
       handleToggleMyDay,
+      openMoveTarget,
       handleDelete,
     ],
   );
@@ -1131,7 +1194,7 @@ export default function TaskListScreen() {
             {isMyDay || isTomorrow ? (
               <Pressable
                 style={styles.headerIconBtn}
-                onPress={() => setSuggestOpen(true)}
+                onPress={openSuggest}
                 hitSlop={10}
                 accessibilityLabel={t("task.suggestions")}
               >
@@ -1377,7 +1440,7 @@ export default function TaskListScreen() {
               setQuickOpen(true);
             }}
             onOpenTask={handleOpenTask}
-            onLongPressTask={setMenuTask}
+            onLongPressTask={openMenuTask}
             onToggleComplete={toggleComplete}
             onToggleStar={toggleImportance}
             onOpenTheme={() => setMenuOpen(true)}
@@ -1393,7 +1456,7 @@ export default function TaskListScreen() {
           ]}
         >
         <FlatList
-          data={listRows}
+          data={displayedRows}
           keyExtractor={keyExtractor}
           renderItem={renderRow}
           ListHeaderComponent={
@@ -1412,7 +1475,7 @@ export default function TaskListScreen() {
               >
                 <Pressable
                   style={styles.rolloverInfo}
-                  onPress={() => setSuggestOpen(true)}
+                  onPress={openSuggest}
                   hitSlop={4}
                 >
                   <Sun
@@ -1506,7 +1569,7 @@ export default function TaskListScreen() {
                 ) : undefined
               }
               onAction={
-                isMyDay || isTomorrow ? () => setSuggestOpen(true) : undefined
+                isMyDay || isTomorrow ? openSuggest : undefined
               }
             />
           }
@@ -1555,62 +1618,68 @@ export default function TaskListScreen() {
       />
       </KeyboardAvoidingView>
 
-      <MoveToListSheet task={moveTarget} onClose={() => setMoveTarget(null)} />
-      <TaskActionSheet
-        task={menuTask}
-        listName={menuTask ? listNames.get(menuTask.listId) : undefined}
-        onClose={() => setMenuTask(null)}
-        onToggleMyDay={handleToggleMyDay}
-        onToggleTomorrow={handleToggleTomorrow}
-        onToggleStar={(target) => toggleImportance(target.id)}
-        onToggleComplete={(target) => toggleComplete(target.id)}
-        onSetDueDate={(target, dueDate) =>
-          updateTask(
-            target.id,
-            isEventTask(target)
-              ? shiftEventStartDate(target, dueDate)
-              : { dueDate },
-          )
-        }
-        onPickDueDate={(target) => setDueEditTask(target)}
-        onClearDueDate={(target) =>
-          updateTask(target.id, { dueDate: undefined, dueTime: undefined })
-        }
-        onClearTimeblock={
-          timeblocksEnabled ? (target) => setTaskTimeblock(target.id, null) : undefined
-        }
-        onMoveToList={(target) => setMoveTarget(target)}
-        onDuplicate={(target) => duplicateTask(target.id)}
-        onDelete={handleDelete}
-      />
-      <DatePickerSheet
-        visible={Boolean(dueEditTask)}
-        value={
-          dueEditTask
-            ? isEventTask(dueEditTask)
-              ? (dueEditTask.startDate ?? dueEditTask.dueDate)
-              : dueEditTask.dueDate
-            : undefined
-        }
-        timeValue={
-          dueEditTask && !isEventTask(dueEditTask)
-            ? dueEditTask.dueTime
-            : undefined
-        }
-        weekStartsOn={db.settings.weekStartsOn}
-        onClose={() => setDueEditTask(null)}
-        onConfirm={(dueDate, dueTime) => {
-          if (!dueEditTask) return;
-          if (isEventTask(dueEditTask)) {
-            if (dueDate) {
-              updateTask(dueEditTask.id, shiftEventStartDate(dueEditTask, dueDate));
-            }
-          } else {
-            updateTask(dueEditTask.id, { dueDate, dueTime });
+      {moveMounted ? (
+        <MoveToListSheet task={moveTarget} onClose={() => setMoveTarget(null)} />
+      ) : null}
+      {actionMounted ? (
+        <TaskActionSheet
+          task={menuTask}
+          listName={menuTask ? listNames.get(menuTask.listId) : undefined}
+          onClose={() => setMenuTask(null)}
+          onToggleMyDay={handleToggleMyDay}
+          onToggleTomorrow={handleToggleTomorrow}
+          onToggleStar={(target) => toggleImportance(target.id)}
+          onToggleComplete={(target) => toggleComplete(target.id)}
+          onSetDueDate={(target, dueDate) =>
+            updateTask(
+              target.id,
+              isEventTask(target)
+                ? shiftEventStartDate(target, dueDate)
+                : { dueDate },
+            )
           }
-        }}
-      />
-      {isMyDay || isTomorrow ? (
+          onPickDueDate={openDueEditTask}
+          onClearDueDate={(target) =>
+            updateTask(target.id, { dueDate: undefined, dueTime: undefined })
+          }
+          onClearTimeblock={
+            timeblocksEnabled ? (target) => setTaskTimeblock(target.id, null) : undefined
+          }
+          onMoveToList={openMoveTarget}
+          onDuplicate={(target) => duplicateTask(target.id)}
+          onDelete={handleDelete}
+        />
+      ) : null}
+      {dueMounted ? (
+        <DatePickerSheet
+          visible={Boolean(dueEditTask)}
+          value={
+            dueEditTask
+              ? isEventTask(dueEditTask)
+                ? (dueEditTask.startDate ?? dueEditTask.dueDate)
+                : dueEditTask.dueDate
+              : undefined
+          }
+          timeValue={
+            dueEditTask && !isEventTask(dueEditTask)
+              ? dueEditTask.dueTime
+              : undefined
+          }
+          weekStartsOn={db.settings.weekStartsOn}
+          onClose={() => setDueEditTask(null)}
+          onConfirm={(dueDate, dueTime) => {
+            if (!dueEditTask) return;
+            if (isEventTask(dueEditTask)) {
+              if (dueDate) {
+                updateTask(dueEditTask.id, shiftEventStartDate(dueEditTask, dueDate));
+              }
+            } else {
+              updateTask(dueEditTask.id, { dueDate, dueTime });
+            }
+          }}
+        />
+      ) : null}
+      {(isMyDay || isTomorrow) && suggestMounted ? (
         <SuggestionSheet
           visible={suggestOpen}
           target={isTomorrow ? "tomorrow" : "myday"}
@@ -1670,6 +1739,13 @@ export default function TaskListScreen() {
         source={wallpaperSource}
         resizeMode="cover"
         style={styles.gradient}
+        onError={(err) => {
+          themeLog.warn("Failed to render custom wallpaper image", {
+            relPath: theme?.image?.relPath,
+            error: err.nativeEvent?.error,
+          });
+          if (customImageUri) setCustomImageUri(undefined);
+        }}
       >
         <View
           style={[

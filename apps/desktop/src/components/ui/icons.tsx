@@ -49,6 +49,7 @@ export {
   ChevronRight as ChevronRightIcon,
   ChevronDown as ChevronDownIcon,
   ChevronUp as ChevronUpIcon,
+  ChevronsUpDown as ChevronsUpDownIcon,
   ArrowUpDown as SortIcon,
   Copy as CopyIcon,
   Cloud as CloudIcon,

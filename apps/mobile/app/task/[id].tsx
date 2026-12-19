@@ -11,10 +11,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
+import { AppTextInput } from "../../src/components/AppTextInput";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
@@ -541,7 +541,7 @@ export default function TaskDetailScreen() {
             </Pressable>
           )}
 
-          <TextInput
+          <AppTextInput
             value={task.title}
             onChangeText={(text) => updateTask(task.id, { title: text })}
             multiline
@@ -601,7 +601,7 @@ export default function TaskDetailScreen() {
         {/* 添加步骤 */}
         <View style={[styles.attrRow, { borderBottomColor: palette.border }]}>
           <Plus size={20} color={palette.accent} />
-          <TextInput
+          <AppTextInput
             value={stepDraft}
             onChangeText={setStepDraft}
             placeholder={t("task.addStep")}
@@ -1012,7 +1012,7 @@ export default function TaskDetailScreen() {
                   </Pressable>
                 </View>
               ))}
-              <TextInput
+              <AppTextInput
                 value={tagDraft}
                 onChangeText={handleTagInputChange}
                 placeholder={
@@ -1256,7 +1256,7 @@ export default function TaskDetailScreen() {
           ]}
         >
           <Search size={16} color={palette.textMuted} />
-          <TextInput
+          <AppTextInput
             value={tagSearch}
             onChangeText={setTagSearch}
             placeholder={t("common.search")}

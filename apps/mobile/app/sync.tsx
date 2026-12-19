@@ -8,9 +8,9 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
+import { AppTextInput } from "../src/components/AppTextInput";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -326,7 +326,7 @@ export default function SyncScreen() {
           <Text style={[styles.label, { color: palette.textSecondary }]}>
             {t("sync.serverUrl")}
           </Text>
-          <TextInput
+          <AppTextInput
             value={url}
             onChangeText={(v) => {
               setUrl(v);
@@ -346,7 +346,7 @@ export default function SyncScreen() {
           <Text style={[styles.label, { color: palette.textSecondary }]}>
             {t("sync.username")}
           </Text>
-          <TextInput
+          <AppTextInput
             value={user}
             onChangeText={(v) => {
               setUser(v);
@@ -371,7 +371,7 @@ export default function SyncScreen() {
               { borderColor: palette.border },
             ]}
           >
-            <TextInput
+            <AppTextInput
               value={password}
               onChangeText={(v) => {
                 setPassword(v);
@@ -439,7 +439,7 @@ export default function SyncScreen() {
                     { borderColor: palette.border },
                   ]}
                 >
-                  <TextInput
+                  <AppTextInput
                     value={passphrase}
                     onChangeText={setPassphrase}
                     secureTextEntry={!showPassphrase}

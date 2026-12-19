@@ -49,6 +49,7 @@ import {
   CalendarIcon,
   CheckSmallIcon,
   ChevronRightIcon,
+  ChevronsUpDownIcon,
   ClockIcon,
   CloseIcon,
   CloudIcon,
@@ -546,10 +547,30 @@ export function Sidebar({
             )}
           </button>
           <div className="brand-text">
-            <div className="brand-name">{profile.name}</div>
             {profile.subtitle ? (
-              <div className="brand-sub">{profile.subtitle}</div>
-            ) : null}
+              <>
+                <div className="brand-name">{profile.name}</div>
+                <div className="brand-sub-row">
+                  <span className="brand-sub">{profile.subtitle}</span>
+                  <ChevronsUpDownIcon
+                    size={12}
+                    strokeWidth={1.75}
+                    className="brand-dropdown-chevron"
+                    aria-hidden="true"
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="brand-name-row">
+                <span className="brand-name">{profile.name}</span>
+                <ChevronsUpDownIcon
+                  size={13}
+                  strokeWidth={1.75}
+                  className="brand-dropdown-chevron"
+                  aria-hidden="true"
+                />
+              </div>
+            )}
           </div>
         </div>
         <button

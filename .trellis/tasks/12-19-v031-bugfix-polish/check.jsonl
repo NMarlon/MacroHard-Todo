@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Quality verification commands and forbidden patterns"}
+{"file": ".trellis/spec/frontend/testing.md", "reason": "Test and coverage gate verification"}
+{"file": ".trellis/spec/frontend/logging.md", "reason": "Verify structured logging and no silent error swallowing"}
+{"file": ".trellis/spec/frontend/i18n.md", "reason": "Verify any new copy is localized in both zh-CN and en"}

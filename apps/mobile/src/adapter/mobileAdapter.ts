@@ -279,6 +279,8 @@ function guessMime(name: string): string {
       return "image/webp";
     case "gif":
       return "image/gif";
+    case "bmp":
+      return "image/bmp";
     case "heic":
     case "heif":
       return "image/heic";
@@ -300,6 +302,33 @@ function guessMime(name: string): string {
       return "application/zip";
     default:
       return "application/octet-stream";
+  }
+}
+
+export function extensionFromMime(mime?: string | null): string {
+  const normalized = mime?.split(";")[0]?.trim().toLowerCase() ?? "";
+  switch (normalized) {
+    case "image/jpeg":
+    case "image/jpg":
+      return ".jpg";
+    case "image/png":
+      return ".png";
+    case "image/webp":
+      return ".webp";
+    case "image/gif":
+      return ".gif";
+    case "image/bmp":
+      return ".bmp";
+    case "image/heic":
+      return ".heic";
+    case "image/heif":
+      return ".heif";
+    case "application/pdf":
+      return ".pdf";
+    case "text/plain":
+      return ".txt";
+    default:
+      return "";
   }
 }
 
@@ -402,7 +431,9 @@ export const mobileAdapter: PlatformAdapter = {
     }
     const name = meta?.name || decoded || "file";
     const extMatch = /\.([a-zA-Z0-9]{1,10})$/.exec(name);
-    const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : "";
+    const ext = extMatch
+      ? `.${extMatch[1].toLowerCase()}`
+      : extensionFromMime(meta?.mime);
     const id = uid("att");
     const relPath = `attachments/${id}${ext}`;
     const dest = safeAttachmentUri(relPath);
@@ -410,9 +441,9 @@ export const mobileAdapter: PlatformAdapter = {
     const stat = await FileSystem.getInfoAsync(dest);
     return {
       id,
-      name,
+      name: extMatch || !ext ? name : `${name}${ext}`,
       size: stat.exists && "size" in stat ? (stat.size ?? 0) : 0,
-      mime: meta?.mime || guessMime(name),
+      mime: meta?.mime || guessMime(ext ? `file${ext}` : name),
       relPath,
       updatedAt: Date.now(),
     };

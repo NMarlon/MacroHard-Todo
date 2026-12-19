@@ -13,9 +13,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
+  type TextInput,
 } from "react-native";
+import { AppTextInput } from "./AppTextInput";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowUp,
@@ -329,7 +330,7 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                   ]}
                 />
               )}
-              <TextInput
+              <AppTextInput
                 ref={quickInputRef}
                 editable={!anyPickerOpen}
                 value={quickTitle}

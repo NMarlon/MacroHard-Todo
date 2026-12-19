@@ -21,6 +21,21 @@ const GWL_STYLE: i32 = -16;
 // 无边框外观由 WM_NCPAINT 和 Tao 的无装饰客户区处理维持。
 const SYSTEM_FRAME: u32 = 0x00cb_0000;
 
+const WIN11_MIN_BUILD: u32 = 22000;
+
+pub fn should_apply_acrylic(build: Option<u32>) -> bool {
+    matches!(build, Some(b) if b >= WIN11_MIN_BUILD)
+}
+
+#[test]
+fn acrylic_glass_is_restricted_to_windows_11_and_newer() {
+    assert!(!should_apply_acrylic(None));
+    assert!(!should_apply_acrylic(Some(17763)));
+    assert!(!should_apply_acrylic(Some(19045)));
+    assert!(should_apply_acrylic(Some(22000)));
+    assert!(should_apply_acrylic(Some(26100)));
+}
+
 #[test]
 fn frameless_widgets_keep_the_native_resize_flag_only_when_unlocked() {
     const WS_THICKFRAME: u32 = 0x0004_0000;
@@ -91,9 +106,85 @@ pub fn install(window: &tauri::WebviewWindow) -> Result<(), String> {
     }).map_err(|e| e.to_string())
 }
 
-/// Win11 系统亚克力会忽略指定的染色值。优先用可控透明度的窗口合成策略，
-/// 若系统不提供该接口则退回系统亚克力，再由前端处理无材质的情形。
+/// 通过 `ntdll!RtlGetVersion` 读取真实 Windows Build 号，不受兼容层/清单伪装影响。
+pub fn windows_build_number() -> Option<u32> {
+    #[repr(C)]
+    struct RtlOsVersionInfoW {
+        os_version_info_size: u32,
+        major_version: u32,
+        minor_version: u32,
+        build_number: u32,
+        platform_id: u32,
+        csd_version: [u16; 128],
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetModuleHandleA(name: *const u8) -> isize;
+        fn GetProcAddress(module: isize, name: *const u8) -> *const c_void;
+    }
+    type RtlGetVersion = unsafe extern "system" fn(*mut RtlOsVersionInfoW) -> i32;
+    unsafe {
+        let module = GetModuleHandleA(b"ntdll.dll\0".as_ptr());
+        if module == 0 {
+            return None;
+        }
+        let proc = GetProcAddress(module, b"RtlGetVersion\0".as_ptr());
+        if proc.is_null() {
+            return None;
+        }
+        let get_version = std::mem::transmute::<*const c_void, RtlGetVersion>(proc);
+        let mut info: RtlOsVersionInfoW = std::mem::zeroed();
+        info.os_version_info_size = std::mem::size_of::<RtlOsVersionInfoW>() as u32;
+        if get_version(&mut info) == 0 {
+            Some(info.build_number)
+        } else {
+            None
+        }
+    }
+}
+
+/// 原子更新无边框窗口的物理像素坐标与尺寸，避免北/西侧缩放时的对边抖动，
+/// 并绕过 Win10 下原生 `startResizeDragging` 在无边框/置底工具窗上拉不动的问题。
+pub fn set_window_bounds_atomic(
+    window: &tauri::WebviewWindow,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    snap_guard: &'static std::sync::atomic::AtomicBool,
+) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    const SWP_NOZORDER: u32 = 0x0004;
+    const SWP_NOACTIVATE: u32 = 0x0010;
+    const SWP_NOOWNERZORDER: u32 = 0x0200;
+    let win = window.clone();
+    window
+        .run_on_main_thread(move || {
+            if let Ok(hwnd) = win.hwnd() {
+                snap_guard.store(true, Ordering::Relaxed);
+                unsafe {
+                    SetWindowPos(
+                        hwnd.0 as isize,
+                        0,
+                        x,
+                        y,
+                        width.max(1),
+                        height.max(1),
+                        SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+                    );
+                }
+                snap_guard.store(false, Ordering::Relaxed);
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
+/// Win10 上 `ACCENT_ENABLE_ACRYLICBLURBEHIND` 存在已知 DWM 拖动/缩放阻塞缺陷，
+/// 因此仅在 Win11（Build >= 22000）启用亚克力，Win10 自动回退前端半透明圆角卡片。
 pub fn apply_glass(window: &tauri::WebviewWindow) -> bool {
+    if !should_apply_acrylic(windows_build_number()) {
+        return false;
+    }
     window.hwnd().is_ok_and(|hwnd| accent_acrylic(hwnd.0 as isize))
         || window_vibrancy::apply_acrylic(window, Some((0, 0, 0, 1))).is_ok()
 }

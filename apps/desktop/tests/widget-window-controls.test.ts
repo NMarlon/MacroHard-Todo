@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   WidgetResizeHandles,
   WidgetWindowButtons,
+  computeResizedWidgetBounds,
 } from "../src/components/widget/WidgetWindowControls";
 
 describe("desktop widget window controls", () => {
@@ -37,5 +38,29 @@ describe("desktop widget window controls", () => {
     }
     expect(render(true, false)).toBe("");
     expect(render(false, true)).toBe("");
+  });
+
+  it("computes clamped 8-direction resize bounds while anchoring opposite edges", () => {
+    const start = { x: 100, y: 200, width: 320, height: 400 };
+    expect(computeResizedWidgetBounds(start, "SouthEast", 80, -50)).toEqual({
+      x: 100,
+      y: 200,
+      width: 400,
+      height: 350,
+    });
+    // West/North dragging past minimum size keeps right/bottom anchored
+    expect(computeResizedWidgetBounds(start, "NorthWest", 200, 350)).toEqual({
+      x: 180,
+      y: 480,
+      width: 240,
+      height: 120,
+    });
+    // East/South respects maximum dimensions
+    expect(computeResizedWidgetBounds(start, "SouthEast", 900, 900)).toEqual({
+      x: 100,
+      y: 200,
+      width: 800,
+      height: 1000,
+    });
   });
 });

@@ -501,8 +501,12 @@ fn apply_widget_material(window: &tauri::WebviewWindow) -> bool {
 }
 
 /// 将原生窗口裁剪为与前端卡片一致的圆角，避免原生毛玻璃从四角露出。
+/// 仅在原生毛玻璃启用时执行；Win10 回退前端 CSS 圆角半透明，避免每帧同步 GDI 重绘。
 #[cfg(windows)]
 fn apply_widget_window_region(window: &tauri::WebviewWindow) {
+    if !WIDGET_GLASS_ACTIVE.load(Ordering::Relaxed) {
+        return;
+    }
     #[link(name = "gdi32")]
     extern "system" {
         fn CreateRoundRectRgn(
@@ -646,6 +650,78 @@ async fn close_widget_window(
         existing.close().map_err(|err| err.to_string())?;
     }
     Ok(())
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WidgetCurrentBounds {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    scale_factor: f64,
+}
+
+#[tauri::command]
+fn get_widget_window_bounds(window: tauri::WebviewWindow) -> Result<WidgetCurrentBounds, String> {
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let safe_scale = if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    };
+    let pos = window.outer_position().map_err(|e| e.to_string())?;
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    let lp = pos.to_logical::<f64>(safe_scale);
+    let ls = size.to_logical::<f64>(safe_scale);
+    Ok(WidgetCurrentBounds {
+        x: lp.x,
+        y: lp.y,
+        width: ls.width,
+        height: ls.height,
+        scale_factor: safe_scale,
+    })
+}
+
+#[tauri::command]
+fn set_widget_window_bounds(
+    window: tauri::WebviewWindow,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    if !x.is_finite() || !y.is_finite() {
+        return Err("invalid widget position".to_string());
+    }
+    let (w, h) = sanitize_widget_size(Some(width), Some(height));
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let safe_scale = if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    };
+    #[cfg(windows)]
+    {
+        widget_frame::set_window_bounds_atomic(
+            &window,
+            (x * safe_scale).round() as i32,
+            (y * safe_scale).round() as i32,
+            (w * safe_scale).round() as i32,
+            (h * safe_scale).round() as i32,
+            &WIDGET_SNAP_GUARD,
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        WIDGET_SNAP_GUARD.store(true, Ordering::Relaxed);
+        let result = window
+            .set_position(LogicalPosition::new(x, y))
+            .and_then(|_| window.set_size(LogicalSize::new(w, h)))
+            .map_err(|e| e.to_string());
+        WIDGET_SNAP_GUARD.store(false, Ordering::Relaxed);
+        result
+    }
 }
 
 #[tauri::command]
@@ -1367,6 +1443,8 @@ pub fn run() {
             open_widget_window,
             close_widget_window,
             set_widget_window_options,
+            get_widget_window_bounds,
+            set_widget_window_bounds,
             widget_glass_active,
             show_main_window,
             logging::log_write,
