@@ -105,7 +105,7 @@ code {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 20px;
   font-size: 14.5px;
   font-weight: 500;
   color: var(--ink-2);
@@ -1545,6 +1545,54 @@ section[id] {
   color: var(--brand);
 }
 
+.guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 24px;
+  margin-top: 28px;
+}
+
+.guide-link {
+  display: inline-block;
+  color: var(--brand-deep);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.guide-link:hover {
+  text-decoration: underline;
+}
+
+p + .guide-link {
+  margin-top: 12px;
+}
+
+.faq-list {
+  max-width: 800px;
+}
+
+.faq-list h2 {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.faq-list details {
+  border-top: 1px solid var(--border-strong);
+  padding: 20px 0;
+}
+
+.faq-list summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.faq-list p {
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  line-height: 1.75;
+}
+
 .dl-note {
   margin: 28px auto 0;
   max-width: 720px;
@@ -1611,12 +1659,18 @@ section[id] {
 /* =========================================
    RESPONSIVE BREAKPOINTS
    ========================================= */
-@media (max-width: 960px) {
-  .nav-links {
-    gap: 18px;
-    font-size: 13.5px;
+@media (max-width: 1120px) {
+  .nav-links,
+  .nav-actions {
+    display: none;
   }
 
+  .nav-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 960px) {
   .showcase-card {
     padding: 36px 30px;
   }
@@ -1655,18 +1709,6 @@ section[id] {
   .brand img {
     width: 24px;
     height: 24px;
-  }
-
-  .nav-links {
-    display: none;
-  }
-
-  .nav-actions {
-    display: none;
-  }
-
-  .nav-toggle {
-    display: inline-flex;
   }
 
   .lang-btn {
