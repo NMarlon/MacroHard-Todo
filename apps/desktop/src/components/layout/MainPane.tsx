@@ -239,17 +239,30 @@ export function MainPane({
   const isTomorrow = view.type === "smart" && view.id === "tomorrow";
   const isCalendar = view.type === "smart" && view.id === "calendar";
   const isCompleted = view.type === "smart" && view.id === "completed";
-  const supportsKindSwitch = viewSupportsKindSwitch(view);
+  const eventsEnabled = db.settings.eventsEnabled !== false;
+  const timeblocksEnabled = db.settings.timeblocksEnabled !== false;
+  const calendarEnabled = db.settings.smartListVisibility?.calendar !== false;
+  const supportsKindSwitch = eventsEnabled && viewSupportsKindSwitch(view);
   const isEventTab = supportsKindSwitch && kindTab === "event";
-  const canOpenWeekPlanner = !isCalendar && !isCompleted && !isEventTab;
+  const canOpenWeekPlanner =
+    (calendarEnabled || timeblocksEnabled) && !isCalendar && !isCompleted && !isEventTab;
   const plannerVisible = weekPlannerOpen && canOpenWeekPlanner && !selectedTaskId;
   const SmartTitleIcon =
     view.type === "smart" ? SMART_TITLE_ICONS[view.id] : null;
 
   const plannerTasks = useMemo(() => {
     if (!plannerVisible) return [];
-    return activeTasks(db).filter((item) => taskCalendarRange(item) !== null);
-  }, [db, plannerVisible]);
+    const list: Task[] = [];
+    for (const item of activeTasks(db)) {
+      if (!eventsEnabled && isEventTask(item)) continue;
+      const effective =
+        !timeblocksEnabled && item.timeblock ? { ...item, timeblock: undefined } : item;
+      if (taskCalendarRange(effective, { includeTimeblocks: timeblocksEnabled }) !== null) {
+        list.push(effective);
+      }
+    }
+    return list;
+  }, [db, plannerVisible, eventsEnabled, timeblocksEnabled]);
 
   const weekStartsOn = useMemo(
     () => resolveWeekStartsOn(db.settings.weekStartsOn),
@@ -593,6 +606,12 @@ export function MainPane({
       setWeekPlannerOpen(false);
     }
   }, [canOpenWeekPlanner]);
+
+  useEffect(() => {
+    if (!eventsEnabled && kindTab === "event") {
+      setKindTab("todo");
+    }
+  }, [eventsEnabled, kindTab]);
 
   useEffect(() => {
     setSkipSuggestAnim(false);
@@ -1102,7 +1121,9 @@ export function MainPane({
               (() => {
                 const isDayView = isMyDay || isTomorrow;
                 const dayEvents =
-                  isDayView && !plannerVisible ? visible.filter(isEventTask) : [];
+                  eventsEnabled && isDayView && !plannerVisible
+                    ? visible.filter(isEventTask)
+                    : [];
                 const flatTodos = isDayView
                   ? visible.filter((item) => !isEventTask(item))
                   : visible;
@@ -1226,12 +1247,14 @@ export function MainPane({
           </div>
         );
 
-        const inlineKindSwitch = !supportsKindSwitch;
-        const quickAddKind: TaskKind = inlineKindSwitch
-          ? dayQuickKind
-          : isEventTab
-            ? "event"
-            : "todo";
+        const inlineKindSwitch = eventsEnabled && !supportsKindSwitch;
+        const quickAddKind: TaskKind = !eventsEnabled
+          ? "todo"
+          : inlineKindSwitch
+            ? dayQuickKind
+            : isEventTab
+              ? "event"
+              : "todo";
         const quickAddBar = !isCompleted ? (
           <QuickAdd
             listId={targetListId}
@@ -1275,9 +1298,9 @@ export function MainPane({
       {isCalendar ? (
         <QuickAdd
           listId={targetListId}
-          kind={calendarQuickKind}
-          allowKindSwitch
-          onKindChange={setCalendarQuickKind}
+          kind={eventsEnabled ? calendarQuickKind : "todo"}
+          allowKindSwitch={eventsEnabled}
+          onKindChange={eventsEnabled ? setCalendarQuickKind : undefined}
           myDay={false}
           important={false}
           dueToday={false}

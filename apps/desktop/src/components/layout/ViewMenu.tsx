@@ -221,6 +221,7 @@ export function ViewMenu({
             <div className="sep" />
             <div className="menu-accent-section">
               <div className="menu-section-title">{t("theme.listAccent")}</div>
+              <div className="menu-accent-hint">{t("theme.listAccentHint")}</div>
               <div
                 className="menu-accent-grid"
                 role="radiogroup"

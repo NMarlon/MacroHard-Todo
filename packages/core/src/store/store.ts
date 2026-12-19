@@ -248,6 +248,18 @@ export function normalizeDb(raw: Partial<DB>): DB {
       typeof raw.settings?.hapticsEnabled === "boolean"
         ? raw.settings.hapticsEnabled
         : DEFAULT_SETTINGS.hapticsEnabled,
+    eventsEnabled:
+      typeof raw.settings?.eventsEnabled === "boolean"
+        ? raw.settings.eventsEnabled
+        : DEFAULT_SETTINGS.eventsEnabled,
+    timeblocksEnabled:
+      typeof raw.settings?.timeblocksEnabled === "boolean"
+        ? raw.settings.timeblocksEnabled
+        : DEFAULT_SETTINGS.timeblocksEnabled,
+    showListAccentDots:
+      typeof raw.settings?.showListAccentDots === "boolean"
+        ? raw.settings.showListAccentDots
+        : DEFAULT_SETTINGS.showListAccentDots,
     smartListVisibility: {
       ...DEFAULT_SETTINGS.smartListVisibility,
       ...(raw.settings?.smartListVisibility ?? {}),

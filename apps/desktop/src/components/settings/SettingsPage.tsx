@@ -139,12 +139,6 @@ const SMART_LIST_SETTINGS: {
     color: "var(--text-secondary)",
   },
   {
-    id: "calendar",
-    labelKey: "view.calendar",
-    Icon: CalendarDaysIcon,
-    color: "var(--accent)",
-  },
-  {
     id: "completed",
     labelKey: "view.completed",
     Icon: CompletedIcon,
@@ -848,6 +842,39 @@ export function SettingsPage() {
                   checked={settings.autoHideEmptySmartLists}
                   onChange={(checked) =>
                     updateSettings({ autoHideEmptySmartLists: checked })
+                  }
+                />
+              </SettingGroup>
+
+              <SettingGroup title={t("settings.section.features")}>
+                <SettingToggleRow
+                  label={t("settings.feature.calendar")}
+                  description={t("settings.feature.calendarDesc")}
+                  checked={settings.smartListVisibility?.calendar !== false}
+                  onChange={(checked) => toggleSmartList("calendar", checked)}
+                />
+                <SettingToggleRow
+                  label={t("settings.feature.events")}
+                  description={t("settings.feature.eventsDesc")}
+                  checked={settings.eventsEnabled !== false}
+                  onChange={(checked) =>
+                    updateSettings({ eventsEnabled: checked })
+                  }
+                />
+                <SettingToggleRow
+                  label={t("settings.feature.timeblocks")}
+                  description={t("settings.feature.timeblocksDesc")}
+                  checked={settings.timeblocksEnabled !== false}
+                  onChange={(checked) =>
+                    updateSettings({ timeblocksEnabled: checked })
+                  }
+                />
+                <SettingToggleRow
+                  label={t("settings.feature.listAccentDots")}
+                  description={t("settings.feature.listAccentDotsDesc")}
+                  checked={settings.showListAccentDots !== false}
+                  onChange={(checked) =>
+                    updateSettings({ showListAccentDots: checked })
                   }
                 />
               </SettingGroup>

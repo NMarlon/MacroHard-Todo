@@ -910,6 +910,12 @@ export interface Settings {
   smartListVisibility: Record<ToggleableSmartViewId, boolean>;
   /** 自动隐藏空的智能列表 */
   autoHideEmptySmartLists: boolean;
+  /** 启用「日程」功能（关闭后仅隐藏入口与展示，不删除已有日程；仅本地保存） */
+  eventsEnabled: boolean;
+  /** 启用「专注时段」功能（关闭后仅隐藏入口与展示，不删除已有数据；仅本地保存） */
+  timeblocksEnabled: boolean;
+  /** 在侧栏显示手动设置了标识色的清单圆点（关闭后全部隐藏；仅本地保存） */
+  showListAccentDots: boolean;
   /** 在「我的一天」中自动显示今天截止的任务 */
   showDueTodayInMyDay: boolean;
   /** 在「我的一天」中自动显示已逾期的未完成任务 */
@@ -1060,11 +1066,22 @@ export const DEFAULT_SETTINGS: Settings = {
     completed: true,
   },
   autoHideEmptySmartLists: false,
+  eventsEnabled: true,
+  timeblocksEnabled: true,
+  showListAccentDots: true,
   showDueTodayInMyDay: true,
   showOverdueInMyDay: false,
   myDayRollover: "off",
   autoCheckUpdates: true,
 };
+
+/** 判断侧栏是否应显示该清单的标识色圆点（需开启开关且用户手动设置了标识色） */
+export function shouldShowListAccentDot(
+  list: Pick<TaskList, "theme"> | undefined,
+  settings: Pick<Settings, "showListAccentDots"> | undefined,
+): boolean {
+  return (settings?.showListAccentDots ?? true) && Boolean(list?.theme?.accent);
+}
 
 export function nowMs(): number {
   return Date.now();
@@ -1216,11 +1233,11 @@ export function createGroup(deviceId: string, name: string, order: number): Task
   };
 }
 
-export function activeLists(db: DB): TaskList[] {
+export function activeLists(db: Pick<DB, "lists">): TaskList[] {
   return db.lists.filter((l) => !l.deletedAt).sort((a, b) => a.order - b.order);
 }
 
-export function activeGroups(db: DB): TaskGroup[] {
+export function activeGroups(db: Pick<DB, "groups">): TaskGroup[] {
   return (db.groups ?? [])
     .filter((g) => !g.deletedAt)
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));

@@ -1218,7 +1218,7 @@ export function TaskDetail() {
                 ) : null}
               </div>
 
-              {(() => {
+              {db.settings.timeblocksEnabled !== false ? (() => {
                 const activeTb = sanitizeTaskTimeblock(task.timeblock);
                 const defaultTb = (() => {
                   if (activeTb) return activeTb;
@@ -1293,7 +1293,7 @@ export function TaskDetail() {
                     ) : null}
                   </div>
                 );
-              })()}
+              })() : null}
 
               <div className="detail-row-wrap">
                 <button

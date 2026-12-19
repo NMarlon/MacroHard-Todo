@@ -1,5 +1,8 @@
-import { format } from "date-fns";
 import { getActiveLocale, type Locale } from "../i18n";
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : String(n);
+}
 
 const EN_MONTHS_SHORT = [
   "Jan",
@@ -43,7 +46,7 @@ const EN_WEEKDAYS_FULL = [
 ];
 
 export function todayISO(): string {
-  return format(new Date(), "yyyy-MM-dd");
+  return dateToISO(new Date());
 }
 
 export function tomorrowISO(today = todayISO()): string {
@@ -55,7 +58,7 @@ export function yesterdayISO(today = todayISO()): string {
 }
 
 export function dateToISO(d: Date): string {
-  return format(d, "yyyy-MM-dd");
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
 export function isoToDate(iso: string): Date {
@@ -64,7 +67,8 @@ export function isoToDate(iso: string): Date {
 }
 
 export function nowHHmm(): string {
-  return format(new Date(), "HH:mm");
+  const d = new Date();
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
 export function isOverdue(dueDate?: string, dueTime?: string): boolean {
@@ -86,10 +90,10 @@ export function dueDateLabel(dueDate?: string, locale?: Locale): string {
   const loc = locale ?? getActiveLocale();
   const today = todayISO();
   if (dueDate === today) return loc === "zh-CN" ? "今天" : "Today";
-  if (dueDate === dateToISO(new Date(Date.now() + 86400000))) {
+  if (dueDate === tomorrowISO(today)) {
     return loc === "zh-CN" ? "明天" : "Tomorrow";
   }
-  if (dueDate === dateToISO(new Date(Date.now() - 86400000))) {
+  if (dueDate === yesterdayISO(today)) {
     return loc === "zh-CN" ? "昨天" : "Yesterday";
   }
   const d = isoToDate(dueDate);
@@ -111,8 +115,9 @@ export function dueLabel(dueDate?: string, dueTime?: string, locale?: Locale): s
   if (!dueDate) return "";
   const loc = locale ?? getActiveLocale();
   const today = todayISO();
-  const tomorrow = dateToISO(new Date(Date.now() + 86400000));
-  const yesterday = dateToISO(new Date(Date.now() - 86400000));
+  if (dueDate === today) return dueTime ? `${loc === "zh-CN" ? "今天" : "Today"} ${dueTime}` : loc === "zh-CN" ? "今天" : "Today";
+  const tomorrow = tomorrowISO(today);
+  const yesterday = yesterdayISO(today);
   let base: string;
   if (dueDate === today) base = loc === "zh-CN" ? "今天" : "Today";
   else if (dueDate === tomorrow) base = loc === "zh-CN" ? "明天" : "Tomorrow";
@@ -140,10 +145,10 @@ export function dayLabel(iso: string, locale?: Locale): string {
   const loc = locale ?? getActiveLocale();
   const today = todayISO();
   if (iso === today) return loc === "zh-CN" ? "今天" : "Today";
-  if (iso === dateToISO(new Date(Date.now() + 86400000))) {
+  if (iso === tomorrowISO(today)) {
     return loc === "zh-CN" ? "明天" : "Tomorrow";
   }
-  if (iso === dateToISO(new Date(Date.now() - 86400000))) {
+  if (iso === yesterdayISO(today)) {
     return loc === "zh-CN" ? "昨天" : "Yesterday";
   }
   const d = isoToDate(iso);
@@ -157,7 +162,7 @@ export function reminderLabel(ts?: number, locale?: Locale): string {
   if (!ts) return "";
   const loc = locale ?? getActiveLocale();
   const d = new Date(ts);
-  const date = format(d, "yyyy-MM-dd");
+  const date = dateToISO(d);
   const today = todayISO();
   const day =
     date === today
@@ -165,7 +170,7 @@ export function reminderLabel(ts?: number, locale?: Locale): string {
         ? "今天"
         : "Today"
       : dueLabel(date, undefined, loc);
-  return `${day} ${format(d, "HH:mm")}`;
+  return `${day} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
 /** 「我的一天」顶部日期副标题：11月29日，星期日 / Sunday, November 29 */
@@ -221,5 +226,6 @@ export function daysBetweenISO(a: string, b: string): number {
 }
 
 export function formatTimestamp(ts: number): string {
-  return format(new Date(ts), "yyyy-MM-dd HH:mm");
+  const d = new Date(ts);
+  return `${dateToISO(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }

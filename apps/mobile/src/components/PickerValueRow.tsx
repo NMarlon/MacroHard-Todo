@@ -67,8 +67,9 @@ export function PickerValueRow(props: PickerProps) {
 }
 
 export function SwitchRow({
-  icon, label, value, onValueChange, last, inset, badge,
+  icon, label, description, value, onValueChange, last, inset, badge,
 }: RowProps & {
+  description?: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
   last?: boolean;
@@ -78,9 +79,16 @@ export function SwitchRow({
   const palette = usePalette();
   return (
     <View style={[styles.container, !last && styles.bottom, { borderColor: palette.border }]}>
-      <View style={[styles.row, inset && styles.inset]}>
+      <View style={[styles.row, description && styles.rowWithDesc, inset && styles.inset]}>
         {icon}
-        <Text style={[styles.label, { color: palette.text }]}>{label}</Text>
+        <View style={styles.labelWrap}>
+          <Text style={[styles.label, styles.labelInline, { color: palette.text }]}>{label}</Text>
+          {description ? (
+            <Text style={[styles.description, { color: palette.textSecondary }]}>
+              {description}
+            </Text>
+          ) : null}
+        </View>
         {badge}
         <Switch
           accessibilityLabel={label}
@@ -106,6 +114,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 6,
     gap: 12,
+  },
+  rowWithDesc: {
+    paddingVertical: 10,
+  },
+  labelWrap: {
+    flex: 1,
+    minWidth: 64,
+    gap: 2,
+  },
+  labelInline: {
+    flex: 0,
+  },
+  description: {
+    fontSize: 12.5,
+    lineHeight: 17,
   },
   inset: { paddingHorizontal: 0 },
   beforeAction: { paddingRight: 6 },

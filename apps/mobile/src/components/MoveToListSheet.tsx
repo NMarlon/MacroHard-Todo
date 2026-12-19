@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import {
   Pressable,
   ScrollView,
@@ -31,14 +31,17 @@ export function MoveToListSheet({ task, onClose }: MoveToListSheetProps) {
   const { height: windowHeight } = useWindowDimensions();
   const palette = usePalette();
   const { locale, t } = useI18n();
-  const db = useMobileStore((s) => s.db);
+  const rawLists = useMobileStore((s) => s.db.lists);
   const moveTask = useMobileStore((s) => s.moveTask);
-  const lists = activeLists(db);
 
   // 关闭滑出动画期间保留上一次 task 引用，避免选中勾号中途闪烁消失
   const lastTaskRef = useRef<Task | null>(null);
   if (task) lastTaskRef.current = task;
   const displayTask = task ?? lastTaskRef.current;
+  const lists = useMemo(
+    () => (displayTask ? activeLists({ lists: rawLists }) : []),
+    [displayTask, rawLists],
+  );
 
   return (
     <BottomSheetOverlay

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -102,6 +102,7 @@ interface DraggableListSectionProps {
   groupMap: Map<string, TaskGroup>;
   collapsed: Set<string>;
   listTaskCounts: Map<string, number>;
+  showAccentDots?: boolean;
   onOpenList: (listId: string) => void;
   onToggleGroup: (groupId: string) => void;
   onOpenGroupMenu: (group: TaskGroup, hasLists: boolean) => void;
@@ -116,6 +117,7 @@ export function DraggableListSection({
   groupMap,
   collapsed,
   listTaskCounts,
+  showAccentDots = true,
   onOpenList,
   onToggleGroup,
   onOpenGroupMenu,
@@ -536,6 +538,7 @@ export function DraggableListSection({
             list={row.list}
             nested={Boolean(row.groupId)}
             count={listTaskCounts.get(row.list.id) ?? 0}
+            showAccentDot={showAccentDots && Boolean(row.list.theme?.accent)}
             isBeingDragged={dragging?.list.id === row.list.id}
             rowMeta={rowMeta}
             groupActiveIdx={groupActiveIdx}
@@ -662,6 +665,7 @@ interface DraggableListRowProps {
   list: TaskList;
   nested: boolean;
   count: number;
+  showAccentDot: boolean;
   isBeingDragged: boolean;
   rowMeta: { isGroup: number; groupId: string }[];
   groupActiveIdx: SharedValue<number>;
@@ -691,6 +695,7 @@ function DraggableListRow({
   list,
   nested,
   count,
+  showAccentDot,
   isBeingDragged,
   rowMeta,
   groupActiveIdx,
@@ -711,11 +716,16 @@ function DraggableListRow({
   const split = splitLeadingEmoji(list.name);
   const emoji = split.emoji ?? list.theme?.emoji;
   const text = split.text;
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchMovedRef = useRef(false);
 
   const pan = useMemo(
     () =>
       Gesture.Pan()
-        .activateAfterLongPress(220)
+        .activateAfterLongPress(380)
+        .maxPointers(1)
+        .failOffsetX([-10, 10])
+        .failOffsetY([-10, 10])
         .onStart(() => {
           activeIdx.value = index;
           hoverIdx.value = index;
@@ -860,7 +870,24 @@ function DraggableListRow({
       >
         <Pressable
           style={[styles.navRow, nested && styles.nestedRow]}
-          onPress={onPress}
+          onTouchStart={(e) => {
+            touchStartRef.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+            touchMovedRef.current = false;
+          }}
+          onTouchMove={(e) => {
+            const start = touchStartRef.current;
+            if (!start || touchMovedRef.current) return;
+            if (
+              Math.abs(e.nativeEvent.pageX - start.x) > 8 ||
+              Math.abs(e.nativeEvent.pageY - start.y) > 8
+            ) {
+              touchMovedRef.current = true;
+            }
+          }}
+          onPress={() => {
+            if (touchMovedRef.current) return;
+            onPress();
+          }}
         >
           <View style={styles.navLeft}>
             {emoji ? (
@@ -879,17 +906,19 @@ function DraggableListRow({
             </Text>
           </View>
           <View style={styles.rowRight}>
-            <View
-              style={[
-                styles.accentDot,
-                {
-                  backgroundColor: listAccentColor(
-                    list.theme,
-                    palette.dark,
-                  ),
-                },
-              ]}
-            />
+            {showAccentDot ? (
+              <View
+                style={[
+                  styles.accentDot,
+                  {
+                    backgroundColor: listAccentColor(
+                      list.theme,
+                      palette.dark,
+                    ),
+                  },
+                ]}
+              />
+            ) : null}
             <View style={styles.countSlot}>
               {count > 0 ? (
                 <Text style={[styles.countText, { color: palette.textMuted }]}>
@@ -952,12 +981,17 @@ function GroupHeaderRow({
   onStepHaptic,
 }: GroupHeaderRowProps) {
   const { t } = useI18n();
+  const groupTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const groupTouchMovedRef = useRef(false);
 
-  // 长按分组标题 220ms 后开始拖动；目标为覆盖行上方最近的分组
+  // 长按分组标题 380ms 后开始拖动；目标为覆盖行上方最近的分组
   const pan = useMemo(
     () =>
       Gesture.Pan()
-        .activateAfterLongPress(220)
+        .activateAfterLongPress(380)
+        .maxPointers(1)
+        .failOffsetX([-10, 10])
+        .failOffsetY([-10, 10])
         .onStart(() => {
           groupActiveIdx.value = index;
           groupOverIdx.value = -1;
@@ -1078,7 +1112,27 @@ function GroupHeaderRow({
   return (
     <GestureDetector gesture={pan}>
       <Animated.View style={[styles.groupRowWrap, animatedStyle]}>
-        <Pressable style={styles.groupNavRow} onPress={onToggle}>
+        <Pressable
+          style={styles.groupNavRow}
+          onTouchStart={(e) => {
+            groupTouchStartRef.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+            groupTouchMovedRef.current = false;
+          }}
+          onTouchMove={(e) => {
+            const start = groupTouchStartRef.current;
+            if (!start || groupTouchMovedRef.current) return;
+            if (
+              Math.abs(e.nativeEvent.pageX - start.x) > 8 ||
+              Math.abs(e.nativeEvent.pageY - start.y) > 8
+            ) {
+              groupTouchMovedRef.current = true;
+            }
+          }}
+          onPress={() => {
+            if (groupTouchMovedRef.current) return;
+            onToggle();
+          }}
+        >
           <View style={styles.navLeft}>
             <GroupIcon size={19} color={palette.textSecondary} />
             <Text

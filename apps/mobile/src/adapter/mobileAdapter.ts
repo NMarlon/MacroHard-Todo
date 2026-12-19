@@ -137,6 +137,95 @@ function refreshHomeWidgets() {
 let kvCache: Record<string, string> | null = null;
 let dirsEnsured = false;
 let lastBackupDate: string | null = null;
+let widgetSnapshotTimer: ReturnType<typeof setTimeout> | null = null;
+let widgetSnapshotFrame: number | null = null;
+let latestWidgetSnapshotDb: DB | null = null;
+const WIDGET_SNAPSHOT_DEBOUNCE_MS = 1200;
+
+async function writeAndroidWidgetSnapshot(db: DB): Promise<void> {
+  const nowDate = new Date();
+  const today = todayISO();
+  const nowTime = `${String(nowDate.getHours()).padStart(2, "0")}:${String(
+    nowDate.getMinutes(),
+  ).padStart(2, "0")}`;
+  const locale = resolveLocale(db.settings.language);
+  const calendarSnapshot = buildWidgetCalendarSnapshot(db, {
+    today,
+    now: nowDate.getTime(),
+    locale,
+    theme: "light",
+    rangeStart: addDaysISO(today, -62),
+    rangeEnd: addDaysISO(today, 186),
+    includeCompleted: true,
+    includeTimeblocks: true,
+  });
+  const rawListViewOptions = desktopWidgetListViewOptions(db, locale);
+  const listViewOptions = rawListViewOptions.map((option) => ({
+    viewKey: option.key,
+    label: option.label,
+    kind: option.kind,
+    colorLight: option.color ?? null,
+    colorDark: option.color ?? null,
+  }));
+  const listViews = rawListViewOptions.map((option) => {
+    const snap = buildDesktopWidgetTaskListSnapshot(db, {
+      viewKey: option.key,
+      today,
+      now: nowDate.getTime(),
+      nowTime,
+      locale,
+      includeCompleted: true,
+      includeTimeblocks: true,
+    });
+    return {
+      viewKey: snap.viewKey,
+      title: snap.title,
+      kind: option.kind,
+      missing: !snap.hasValidView,
+      supportsCompletedToggle: option.key !== "smart:completed",
+      canQuickAdd: option.key !== "smart:completed",
+      events: snap.events,
+      entries: snap.entries,
+    };
+  });
+  const v6Snapshot = {
+    ...calendarSnapshot,
+    listViewOptions,
+    listViews,
+  };
+  await ensureDirs();
+  await FileSystem.writeAsStringAsync(
+    WIDGET_V6_SNAPSHOT_PATH,
+    JSON.stringify(v6Snapshot),
+  );
+  refreshHomeWidgets();
+}
+
+function scheduleAndroidWidgetSnapshot(db: DB): void {
+  // iOS WidgetKit 需在 macOS 工程中通过 App Group 读取同一份快照，当前不落盘避免白白占用 JS 线程
+  if (Platform.OS !== "android") return;
+  latestWidgetSnapshotDb = db;
+  if (widgetSnapshotTimer) {
+    clearTimeout(widgetSnapshotTimer);
+  }
+  if (widgetSnapshotFrame !== null) {
+    cancelAnimationFrame(widgetSnapshotFrame);
+    widgetSnapshotFrame = null;
+  }
+  widgetSnapshotTimer = setTimeout(() => {
+    widgetSnapshotTimer = null;
+    widgetSnapshotFrame = requestAnimationFrame(() => {
+      widgetSnapshotFrame = null;
+      const target = latestWidgetSnapshotDb;
+      if (!target) return;
+      void writeAndroidWidgetSnapshot(target).catch((err) => {
+        createLogger("mobile.widget").warn("Widget snapshot write failed", {
+          error: formatLogError(err),
+        });
+      });
+    });
+  }, WIDGET_SNAPSHOT_DEBOUNCE_MS);
+}
 
 async function ensureDirs(): Promise<void> {
   if (dirsEnsured) return;
@@ -398,64 +487,6 @@ export const mobileAdapter: PlatformAdapter = {
 
   onDbSaved: async (db) => {
     scheduleNotificationSync(db);
-    const nowDate = new Date();
-    const today = todayISO();
-    const nowTime = `${String(nowDate.getHours()).padStart(2, "0")}:${String(
-      nowDate.getMinutes(),
-    ).padStart(2, "0")}`;
-    const locale = resolveLocale(db.settings.language);
-    // 第六版共享日历快照：覆盖前后数月并包含全部来源/已完成项，
-    // 同时预生成智能视图与活跃自定义列表快照，供原生按实例 viewKey 渲染。
-    const calendarSnapshot = buildWidgetCalendarSnapshot(db, {
-      today,
-      now: nowDate.getTime(),
-      locale,
-      theme: "light",
-      rangeStart: addDaysISO(today, -62),
-      rangeEnd: addDaysISO(today, 186),
-      includeCompleted: true,
-      includeTimeblocks: true,
-    });
-    const rawListViewOptions = desktopWidgetListViewOptions(db, locale);
-    const listViewOptions = rawListViewOptions.map((option) => ({
-      viewKey: option.key,
-      label: option.label,
-      kind: option.kind,
-      colorLight: option.color ?? null,
-      colorDark: option.color ?? null,
-    }));
-    const listViews = rawListViewOptions.map((option) => {
-      const snap = buildDesktopWidgetTaskListSnapshot(db, {
-        viewKey: option.key,
-        today,
-        now: nowDate.getTime(),
-        nowTime,
-        locale,
-        includeCompleted: true,
-        includeTimeblocks: true,
-      });
-      return {
-        viewKey: snap.viewKey,
-        title: snap.title,
-        kind: option.kind,
-        missing: !snap.hasValidView,
-        supportsCompletedToggle: option.key !== "smart:completed",
-        canQuickAdd: option.key !== "smart:completed",
-        events: snap.events,
-        entries: snap.entries,
-      };
-    });
-    const v6Snapshot = {
-      ...calendarSnapshot,
-      listViewOptions,
-      listViews,
-    };
-    await ensureDirs();
-    await FileSystem.writeAsStringAsync(
-      WIDGET_V6_SNAPSHOT_PATH,
-      JSON.stringify(v6Snapshot),
-    );
-    refreshHomeWidgets();
-    // iOS WidgetKit 需在 macOS 工程中通过 App Group 读取同一份快照
+    scheduleAndroidWidgetSnapshot(db);
   },
 };

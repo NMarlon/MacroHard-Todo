@@ -376,6 +376,9 @@ export function Sidebar({
       list={list}
       count={perList[list.id] ?? 0}
       active={view.type === "list" && view.id === list.id}
+      showAccentDot={
+        db.settings.showListAccentDots !== false && Boolean(list.theme?.accent)
+      }
       groups={groups}
       onRename={(name) => renameList(list.id, name)}
       onDelete={() =>
@@ -896,6 +899,7 @@ function SortableListRow({
   list,
   count,
   active,
+  showAccentDot,
   groups,
   onSelect,
   onRename,
@@ -905,6 +909,7 @@ function SortableListRow({
   list: TaskList;
   count: number;
   active: boolean;
+  showAccentDot: boolean;
   groups: TaskGroup[];
   onSelect: () => void;
   onRename: (name: string) => void;
@@ -1050,16 +1055,18 @@ function SortableListRow({
           <span className="nav-label">{label}</span>
         )}
         <span className="nav-trailing">
-          <span
-            className="nav-accent-dot"
-            style={{
-              backgroundColor: listAccentColor(
-                list.theme,
-                document.documentElement.dataset.theme === "dark",
-              ),
-            }}
-            aria-hidden="true"
-          />
+          {showAccentDot ? (
+            <span
+              className="nav-accent-dot"
+              style={{
+                backgroundColor: listAccentColor(
+                  list.theme,
+                  document.documentElement.dataset.theme === "dark",
+                ),
+              }}
+              aria-hidden="true"
+            />
+          ) : null}
           <span className="nav-count-slot">
             {count > 0 ? <span className="nav-count">{count}</span> : null}
           </span>

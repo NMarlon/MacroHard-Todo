@@ -585,7 +585,11 @@ export default function SearchScreen() {
         onClearDueDate={(target) =>
           updateTask(target.id, { dueDate: undefined, dueTime: undefined })
         }
-        onClearTimeblock={(target) => setTaskTimeblock(target.id, null)}
+        onClearTimeblock={
+          db.settings.timeblocksEnabled !== false
+            ? (target) => setTaskTimeblock(target.id, null)
+            : undefined
+        }
         onMoveToList={(target) => setMoveTarget(target)}
         onDuplicate={(target) => duplicateTask(target.id)}
         onDelete={handleDelete}

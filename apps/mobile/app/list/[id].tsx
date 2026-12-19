@@ -13,7 +13,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -217,8 +216,6 @@ export default function TaskListScreen() {
   const palette = usePalette();
   const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
-  const sync = useMobileStore((s) => s.sync);
-  const syncNow = useMobileStore((s) => s.syncNow);
   const toggleComplete = useMobileStore((s) => s.toggleComplete);
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
   const setMyDay = useMobileStore((s) => s.setMyDay);
@@ -242,6 +239,27 @@ export default function TaskListScreen() {
 
   const quickBarRef = useRef<QuickAddBarHandle>(null);
   const quickOpenRef = useRef(false);
+  const isScrollingRef = useRef(false);
+  const scrollResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollResetTimerRef.current) clearTimeout(scrollResetTimerRef.current);
+    };
+  }, []);
+
+  const markScrolling = useCallback(() => {
+    if (scrollResetTimerRef.current) clearTimeout(scrollResetTimerRef.current);
+    isScrollingRef.current = true;
+  }, []);
+
+  const clearScrollingSoon = useCallback(() => {
+    if (scrollResetTimerRef.current) clearTimeout(scrollResetTimerRef.current);
+    scrollResetTimerRef.current = setTimeout(() => {
+      isScrollingRef.current = false;
+      scrollResetTimerRef.current = null;
+    }, 140);
+  }, []);
 
   const [quickOpen, setQuickOpen] = useState(false);
   const [calendarDate, setCalendarDate] = useState(() => todayISO());
@@ -381,10 +399,20 @@ export default function TaskListScreen() {
   const isMyDay = view.type === "smart" && view.id === "myday";
   const isTomorrow = view.type === "smart" && view.id === "tomorrow";
   const isCalendar = view.type === "smart" && view.id === "calendar";
-  const supportsKindSwitch = viewSupportsKindSwitch(view);
+  const eventsEnabled = db.settings.eventsEnabled !== false;
+  const timeblocksEnabled = db.settings.timeblocksEnabled !== false;
+  const supportsKindSwitch = eventsEnabled && viewSupportsKindSwitch(view);
   const isEventTab = supportsKindSwitch && kindTab === "event";
   const vKey = viewKey(view);
   const today = todayISO();
+  const tomorrow = useMemo(() => tomorrowISO(today), [today]);
+
+  useEffect(() => {
+    if (!eventsEnabled && kindTab === "event") {
+      setKindTab("todo");
+      kindTabAnim.setValue(0);
+    }
+  }, [eventsEnabled, kindTab, kindTabAnim]);
   const viewEvents = useMemo(
     () => (supportsKindSwitch ? eventsForView(db, view, today) : []),
     [db, view, supportsKindSwitch, today],
@@ -518,9 +546,9 @@ export default function TaskListScreen() {
       new Map(
         activeLists(db).map((l) => [l.id, displayListName(l, locale)]),
       ),
-    [db, locale],
+    [db.lists, locale],
   );
-  const groups = useMemo(() => activeGroups(db), [db]);
+  const groups = useMemo(() => activeGroups(db), [db.groups]);
   const sort = db.settings.sortBy?.[vKey] ?? "manual";
   const tasks = useMemo(
     () => sortTasks(tasksForView(db, view), sort),
@@ -554,6 +582,7 @@ export default function TaskListScreen() {
 
   const handleOpenTask = useCallback(
     (task: Task) => {
+      if (isScrollingRef.current) return;
       if (quickOpenRef.current) quickBarRef.current?.close();
       router.push({
         pathname: "/task/[id]",
@@ -628,6 +657,7 @@ export default function TaskListScreen() {
         task={task}
         accentColor={visual.accent}
         today={today}
+        tomorrow={tomorrow}
         listName={listNames.get(task.listId)}
         showListName={showListName}
         showMyDay={showMyDay}
@@ -644,6 +674,7 @@ export default function TaskListScreen() {
     [
       visual.accent,
       today,
+      tomorrow,
       listNames,
       showListName,
       showMyDay,
@@ -798,7 +829,7 @@ export default function TaskListScreen() {
       const isDayView =
         view.type === "smart" &&
         (view.id === "myday" || view.id === "tomorrow");
-      const dayEvents = isDayView ? tasks.filter(isEventTask) : [];
+      const dayEvents = eventsEnabled && isDayView ? tasks.filter(isEventTask) : [];
       const flatTodos = isDayView
         ? tasks.filter((item) => !isEventTask(item))
         : tasks;
@@ -888,6 +919,7 @@ export default function TaskListScreen() {
     collapsed,
     canReorderSection,
     canReorderFlat,
+    eventsEnabled,
     tasks,
     completedInList,
     t,
@@ -954,6 +986,7 @@ export default function TaskListScreen() {
           task={item.task}
           accentColor={visual.accent}
           today={today}
+          tomorrow={tomorrow}
           listName={listNames.get(item.task.listId)}
           showListName={showListName}
           showMyDay={showMyDay}
@@ -978,6 +1011,7 @@ export default function TaskListScreen() {
       handleReorderSection,
       handleReorderFlat,
       today,
+      tomorrow,
       listNames,
       showListName,
       showMyDay,
@@ -1483,18 +1517,15 @@ export default function TaskListScreen() {
           keyboardDismissMode={
             Platform.OS === "ios" ? "interactive" : "on-drag"
           }
-          initialNumToRender={16}
-          maxToRenderPerBatch={12}
-          windowSize={7}
-          updateCellsBatchingPeriod={30}
-          removeClippedSubviews={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={sync.running}
-              onRefresh={() => void syncNow()}
-              tintColor={headerFg}
-            />
-          }
+          initialNumToRender={12}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          updateCellsBatchingPeriod={40}
+          removeClippedSubviews={Platform.OS === "android"}
+          onScrollBeginDrag={markScrolling}
+          onScrollEndDrag={clearScrollingSoon}
+          onMomentumScrollBegin={markScrolling}
+          onMomentumScrollEnd={clearScrollingSoon}
         />
         </Animated.View>
         )}
@@ -1517,8 +1548,8 @@ export default function TaskListScreen() {
         addBarBg={addBarBg}
         defaultDueDate={isCalendar ? calendarDate : undefined}
         defaultDueTime={isCalendar ? calendarAddTime : undefined}
-        defaultKind={isCalendar || isEventTab ? "event" : "todo"}
-        allowKindSwitch={isCalendar || !supportsKindSwitch}
+        defaultKind={eventsEnabled && (isCalendar || isEventTab) ? "event" : "todo"}
+        allowKindSwitch={eventsEnabled && (isCalendar || !supportsKindSwitch)}
         hideClosedBar={isCalendar}
         onOpenChange={handleQuickOpenChange}
       />
@@ -1545,7 +1576,9 @@ export default function TaskListScreen() {
         onClearDueDate={(target) =>
           updateTask(target.id, { dueDate: undefined, dueTime: undefined })
         }
-        onClearTimeblock={(target) => setTaskTimeblock(target.id, null)}
+        onClearTimeblock={
+          timeblocksEnabled ? (target) => setTaskTimeblock(target.id, null) : undefined
+        }
         onMoveToList={(target) => setMoveTarget(target)}
         onDuplicate={(target) => duplicateTask(target.id)}
         onDelete={handleDelete}

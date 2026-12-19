@@ -50,6 +50,7 @@ export function taskCalendarDate(task: Task): string | undefined {
 /** 日历中任务的起止日期区间（单日任务 start === end） */
 export function taskCalendarRange(
   task: Task,
+  options?: { includeTimeblocks?: boolean },
 ): { start: string; end: string } | null {
   if (isValidISODate(task.startDate)) {
     const end =
@@ -58,7 +59,7 @@ export function taskCalendarRange(
         : task.startDate;
     return { start: task.startDate, end };
   }
-  if (!isEventTask(task)) {
+  if (!isEventTask(task) && options?.includeTimeblocks !== false) {
     const tb = sanitizeTaskTimeblock(task.timeblock);
     if (tb) return { start: tb.date, end: tb.date };
   }
@@ -170,6 +171,8 @@ export function groupTasksByCalendarDate(
     includeCompleted?: boolean;
     includePastEvents?: boolean;
     includeTodos?: boolean;
+    includeEvents?: boolean;
+    includeTimeblocks?: boolean;
     today?: string;
     listIds?: readonly string[] | ReadonlySet<string>;
   },
@@ -177,6 +180,8 @@ export function groupTasksByCalendarDate(
   const includeCompleted = options?.includeCompleted ?? true;
   const includePastEvents = options?.includePastEvents ?? true;
   const includeTodos = options?.includeTodos ?? true;
+  const includeEvents = options?.includeEvents ?? true;
+  const includeTimeblocks = options?.includeTimeblocks ?? true;
   const today = options?.today ?? todayISO();
   const listFilter =
     options?.listIds === undefined
@@ -188,11 +193,12 @@ export function groupTasksByCalendarDate(
   for (const task of activeTasks(db)) {
     if (listFilter && !listFilter.has(task.listId)) continue;
     if (!includeTodos && !isEventTask(task)) continue;
+    if (!includeEvents && isEventTask(task)) continue;
     if (!includeCompleted && !isEventTask(task) && task.completed) continue;
     if (!includePastEvents && isEventTask(task) && isCalendarItemEnded(task, today)) {
       continue;
     }
-    const range = taskCalendarRange(task);
+    const range = taskCalendarRange(task, { includeTimeblocks });
     if (!range) continue;
     const spanDays = Math.min(
       MAX_CALENDAR_SPAN_DAYS,

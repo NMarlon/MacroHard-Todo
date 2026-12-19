@@ -218,7 +218,21 @@ export function CalendarPanel({
 }: CalendarPanelProps) {
   const palette = usePalette();
   const { locale, t } = useI18n();
-  const db = useMobileStore((s) => s.db);
+  const rawDb = useMobileStore((s) => s.db);
+  const eventsEnabled = rawDb.settings.eventsEnabled !== false;
+  const timeblocksEnabled = rawDb.settings.timeblocksEnabled !== false;
+  const db = useMemo(
+    () =>
+      timeblocksEnabled
+        ? rawDb
+        : {
+            ...rawDb,
+            tasks: rawDb.tasks.map((item) =>
+              item.timeblock ? { ...item, timeblock: undefined } : item,
+            ),
+          },
+    [rawDb, timeblocksEnabled],
+  );
   const today = todayISO();
   const isZh = locale === "zh-CN";
 
@@ -285,11 +299,13 @@ export function CalendarPanel({
     () =>
       groupTasksByCalendarDate(db, {
         includeTodos: true,
+        includeEvents: eventsEnabled,
+        includeTimeblocks: timeblocksEnabled,
         includeCompleted: showEnded,
         includePastEvents: showEnded,
         today,
       }),
-    [db, showEnded, today],
+    [db, eventsEnabled, timeblocksEnabled, showEnded, today],
   );
 
   const selectedDayItems = useMemo(
@@ -299,11 +315,12 @@ export function CalendarPanel({
 
   const agendaData = useMemo(() => {
     const visible = activeTasks(db).filter((item) => {
+      if (!eventsEnabled && isEventTask(item)) return false;
       if (!showEnded && isCalendarItemEnded(item, today)) return false;
       return true;
     });
     return buildCalendarAgendaSections(visible, today);
-  }, [db, showEnded, today]);
+  }, [db, eventsEnabled, showEnded, today]);
 
   const periodTitle = useMemo(
     () =>

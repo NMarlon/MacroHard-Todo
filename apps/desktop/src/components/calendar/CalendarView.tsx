@@ -130,7 +130,21 @@ export function CalendarView({
   listNames,
 }: CalendarViewProps) {
   const { locale, t } = useI18n();
-  const db = useStore((s) => s.db);
+  const rawDb = useStore((s) => s.db);
+  const eventsEnabled = rawDb.settings.eventsEnabled !== false;
+  const timeblocksEnabled = rawDb.settings.timeblocksEnabled !== false;
+  const db = useMemo(
+    () =>
+      timeblocksEnabled
+        ? rawDb
+        : {
+            ...rawDb,
+            tasks: rawDb.tasks.map((item) =>
+              item.timeblock ? { ...item, timeblock: undefined } : item,
+            ),
+          },
+    [rawDb, timeblocksEnabled],
+  );
   const selectedTaskId = useStore((s) => s.selectedTaskId);
   const query = useStore((s) => s.query);
   const toggleComplete = useStore((s) => s.toggleComplete);
@@ -252,17 +266,20 @@ export function CalendarView({
   const visibleTasks = useMemo(() => {
     const q = query.trim();
     return activeTasks(db).filter((item) => {
+      if (!eventsEnabled && isEventTask(item)) return false;
       if (!showEnded && isCalendarItemEnded(item, today)) return false;
       if (!q) return true;
       return matchesQuery(item, q, { listName: listNames.get(item.listId) });
     });
-  }, [db, showEnded, today, query, listNames]);
+  }, [db, eventsEnabled, showEnded, today, query, listNames]);
 
   const tasksByDate = useMemo(() => {
     const grouped = groupTasksByCalendarDate(db, {
       includeCompleted: showEnded,
       includePastEvents: showEnded,
       includeTodos: true,
+      includeEvents: eventsEnabled,
+      includeTimeblocks: timeblocksEnabled,
       today,
     });
     const q = query.trim();
@@ -275,7 +292,7 @@ export function CalendarView({
       if (hits.length > 0) filtered.set(iso, hits);
     }
     return filtered;
-  }, [db, showEnded, today, query]);
+  }, [db, eventsEnabled, timeblocksEnabled, showEnded, today, query]);
 
   const multiDayTasks = useMemo(
     () => visibleTasks.filter(isMultiDaySpan),

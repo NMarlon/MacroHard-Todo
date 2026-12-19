@@ -286,7 +286,7 @@ export function TaskContextMenu({
             </button>
           ) : null}
 
-          {hasTaskTimeblock(task) ? (
+          {db.settings.timeblocksEnabled !== false && hasTaskTimeblock(task) ? (
             <button
               role="menuitem"
               onClick={() => {

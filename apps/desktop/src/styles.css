@@ -5127,6 +5127,13 @@ button.detail-row:hover {
   padding: 2px 4px 8px;
 }
 
+.menu-accent-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-tertiary, var(--text-secondary));
+  padding: 0 6px 8px;
+}
+
 .menu-accent-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

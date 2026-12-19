@@ -45,6 +45,7 @@ interface SwipeableTaskCardProps {
   task: Task;
   accentColor: string;
   today?: string;
+  tomorrow?: string;
   listName?: string;
   showListName?: boolean;
   showMyDay?: boolean;
@@ -89,6 +90,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   task,
   accentColor,
   today: todayProp,
+  tomorrow: tomorrowProp,
   listName,
   showListName,
   showMyDay = true,
@@ -107,6 +109,8 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   const palette = usePalette();
   const { locale, t } = useI18n();
   const swipeRef = useRef<SwipeableMethods | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchMovedRef = useRef(false);
   const today = todayProp ?? todayISO();
 
   const { activeStepsCount, doneStepsCount } = useMemo(() => {
@@ -158,10 +162,16 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
     includeDueToday,
     includeOverdue,
   });
-  const tomorrow = tomorrowISO(today);
+  const tomorrow = useMemo(
+    () => tomorrowProp ?? tomorrowISO(today),
+    [tomorrowProp, today],
+  );
   const inTomorrow = task.myDay === tomorrow;
 
-  const handlePress = useCallback(() => onPress(task), [onPress, task]);
+  const handlePress = useCallback(() => {
+    if (touchMovedRef.current) return;
+    onPress(task);
+  }, [onPress, task]);
   const handleLongPress = useMemo(
     () =>
       onLongPress
@@ -446,6 +456,19 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
               borderBottomColor: palette.dark ? "#8b6d1f" : "#d99a1e",
             },
           ]}
+          onTouchStart={(e) => {
+            const p = e.nativeEvent;
+            touchStartRef.current = { x: p.pageX, y: p.pageY };
+            touchMovedRef.current = false;
+          }}
+          onTouchMove={(e) => {
+            const start = touchStartRef.current;
+            if (!start || touchMovedRef.current) return;
+            const p = e.nativeEvent;
+            if (Math.abs(p.pageX - start.x) > 8 || Math.abs(p.pageY - start.y) > 8) {
+              touchMovedRef.current = true;
+            }
+          }}
           onPress={handlePress}
           onLongPress={handleLongPress}
           delayLongPress={320}

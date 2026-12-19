@@ -233,6 +233,8 @@ export function ViewMenuSheet({
           ? t("list.moveToGroup")
           : t("list.options");
 
+  if (!visible) return null;
+
   if (mode === "rename") {
     return (
       <Modal
@@ -350,10 +352,18 @@ export function ViewMenuSheet({
                   <Text
                     style={[
                       styles.sectionTitle,
-                      { color: palette.textSecondary, marginBottom: 8 },
+                      { color: palette.textSecondary, marginBottom: 4 },
                     ]}
                   >
                     {t("theme.listAccent")}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.accentHint,
+                      { color: palette.textMuted },
+                    ]}
+                  >
+                    {t("theme.listAccentHint")}
                   </Text>
                   <View style={styles.accentGrid}>
                     <Pressable
@@ -806,6 +816,11 @@ const styles = StyleSheet.create({
   },
   accentSection: {
     marginBottom: 16,
+  },
+  accentHint: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 10,
   },
   accentGrid: {
     flexDirection: "row",

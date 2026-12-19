@@ -96,7 +96,6 @@ const SMART_LIST_ITEMS: {
   { id: "tomorrow", labelKey: "view.tomorrow", color: "#2564cf" },
   { id: "important", labelKey: "view.important", color: "#c239b3" },
   { id: "planned", labelKey: "view.planned", color: "#0f766e" },
-  { id: "calendar", labelKey: "view.calendar", color: "#2564cf" },
   { id: "completed", labelKey: "view.completed", color: "#64748b" },
   { id: "all", labelKey: "view.all", color: "#4f46e5" },
 ];
@@ -538,6 +537,45 @@ export default function SettingsScreen() {
             label={t("settings.autoHideEmptySmartLists")}
             value={settings.autoHideEmptySmartLists}
             onValueChange={(v) => updateSettings({ autoHideEmptySmartLists: v })}
+            last
+          />
+        </View>
+
+        {/* 4.5 扩展功能（日历 / 日程 / 专注时段 / 清单标识色圆点） */}
+        <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
+          {t("settings.section.features")}
+        </Text>
+        <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
+          <SwitchRow
+            label={t("settings.feature.calendar")}
+            description={t("settings.feature.calendarDesc")}
+            value={settings.smartListVisibility?.calendar !== false}
+            onValueChange={(v) =>
+              updateSettings({
+                smartListVisibility: {
+                  ...settings.smartListVisibility,
+                  calendar: v,
+                },
+              })
+            }
+          />
+          <SwitchRow
+            label={t("settings.feature.events")}
+            description={t("settings.feature.eventsDesc")}
+            value={settings.eventsEnabled !== false}
+            onValueChange={(v) => updateSettings({ eventsEnabled: v })}
+          />
+          <SwitchRow
+            label={t("settings.feature.timeblocks")}
+            description={t("settings.feature.timeblocksDesc")}
+            value={settings.timeblocksEnabled !== false}
+            onValueChange={(v) => updateSettings({ timeblocksEnabled: v })}
+          />
+          <SwitchRow
+            label={t("settings.feature.listAccentDots")}
+            description={t("settings.feature.listAccentDotsDesc")}
+            value={settings.showListAccentDots !== false}
+            onValueChange={(v) => updateSettings({ showListAccentDots: v })}
             last
           />
         </View>

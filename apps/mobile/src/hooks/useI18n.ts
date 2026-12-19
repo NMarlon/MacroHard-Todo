@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { I18nManager, NativeModules, Platform, Settings } from "react-native";
 import {
   resolveLocale,
@@ -102,12 +102,15 @@ export function useI18n(): {
 } {
   const langPref = useMobileStore((s) => s.db.settings.language);
   const locale = resolveLocale(langPref);
-  setActiveLocale(locale);
+
+  useEffect(() => {
+    setActiveLocale(locale);
+  }, [locale]);
 
   const translate = useCallback(
     (key: MessageKey, params?: TranslateParams) => coreT(key, params, locale),
     [locale],
   );
 
-  return { locale, t: translate };
+  return useMemo(() => ({ locale, t: translate }), [locale, translate]);
 }

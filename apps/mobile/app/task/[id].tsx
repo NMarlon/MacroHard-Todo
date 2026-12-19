@@ -545,6 +545,8 @@ export default function TaskDetailScreen() {
             value={task.title}
             onChangeText={(text) => updateTask(task.id, { title: text })}
             multiline
+            scrollEnabled={false}
+            textAlignVertical="top"
             style={[
               styles.titleInput,
               {
@@ -558,6 +560,7 @@ export default function TaskDetailScreen() {
           />
 
           <Pressable
+            style={styles.titleStarBtn}
             onPress={() => toggleImportance(task.id)}
             hitSlop={10}
             accessibilityLabel={
@@ -730,7 +733,7 @@ export default function TaskDetailScreen() {
         })()}
 
         {/* 安排专注时段（仅待办，不改变截止日期） */}
-        {!isEvent ? (() => {
+        {!isEvent && db.settings.timeblocksEnabled !== false ? (() => {
           const activeTb = sanitizeTaskTimeblock(task.timeblock);
           const openTbSheet = () => {
             Keyboard.dismiss();
@@ -1455,7 +1458,7 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: 14,
     paddingVertical: 14,
   },
@@ -1464,20 +1467,29 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 13,
     borderWidth: 2,
+    marginTop: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   eventIcon: {
     width: 26,
     height: 26,
+    marginTop: 1,
     alignItems: "center",
     justifyContent: "center",
   },
+  titleStarBtn: {
+    marginTop: 3,
+  },
   titleInput: {
     flex: 1,
+    minWidth: 0,
     fontSize: 20,
+    lineHeight: 28,
+    minHeight: 28,
     fontWeight: "600",
     padding: 0,
+    includeFontPadding: false,
   },
   titleDone: {
     textDecorationLine: "line-through",

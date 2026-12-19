@@ -201,6 +201,7 @@ export function isSmartViewVisible(
 
 export function tasksForView(db: DB, view: View, today = todayISO()): Task[] {
   const all = activeTasks(db);
+  const eventsOn = db.settings.eventsEnabled !== false;
   if (view.type === "list") {
     return all
       .filter((t) => !isEventTask(t) && t.listId === view.id && !t.completed)
@@ -210,14 +211,24 @@ export function tasksForView(db: DB, view: View, today = todayISO()): Task[] {
     case "myday": {
       const myDayOpts = myDayOptionsFromSettings(db.settings);
       return all
-        .filter((t) => !t.completed && isTaskInMyDay(t, today, myDayOpts))
+        .filter(
+          (t) =>
+            !t.completed &&
+            (eventsOn || !isEventTask(t)) &&
+            isTaskInMyDay(t, today, myDayOpts),
+        )
         .sort((a, b) => a.order - b.order);
     }
     case "tomorrow": {
       const tomorrow = tomorrowISO(today);
       const includeDueTomorrow = db.settings.showDueTodayInMyDay ?? true;
       return all
-        .filter((t) => !t.completed && isTaskInTomorrow(t, tomorrow, includeDueTomorrow))
+        .filter(
+          (t) =>
+            !t.completed &&
+            (eventsOn || !isEventTask(t)) &&
+            isTaskInTomorrow(t, tomorrow, includeDueTomorrow),
+        )
         .sort((a, b) => a.order - b.order);
     }
     case "important":
@@ -237,8 +248,9 @@ export function tasksForView(db: DB, view: View, today = todayISO()): Task[] {
       return all
         .filter(
           (t) =>
-            isEventTask(t) ||
-            (!t.completed &&
+            (eventsOn && isEventTask(t)) ||
+            (!isEventTask(t) &&
+              !t.completed &&
               (t.startDate || t.dueDate || t.reminderAt || (t.reminders?.length ?? 0) > 0)),
         )
         .sort((a, b) => compareDueDate(a, b) || a.order - b.order);
@@ -281,7 +293,9 @@ export function eventsForView(
   view: View,
   today = todayISO(),
 ): Task[] {
-  if (!viewSupportsKindSwitch(view)) return [];
+  if (db.settings.eventsEnabled === false || !viewSupportsKindSwitch(view)) {
+    return [];
+  }
   const allEvents = activeTasks(db).filter(isEventTask);
   let filtered: Task[];
   if (view.type === "list") {
@@ -642,7 +656,10 @@ function isPastEvent(task: Task, today: string): boolean {
 }
 
 export function smartCounts(db: DB): Record<SmartViewId, number> {
-  const all = activeTasks(db);
+  const eventsOn = db.settings.eventsEnabled !== false;
+  const all = eventsOn
+    ? activeTasks(db)
+    : activeTasks(db).filter((t) => !isEventTask(t));
   const today = todayISO();
   const tomorrow = tomorrowISO(today);
   const myDayOpts = myDayOptionsFromSettings(db.settings);
@@ -678,8 +695,9 @@ export function smartCounts(db: DB): Record<SmartViewId, number> {
 export function listCounts(db: DB): Record<string, number> {
   const counts: Record<string, number> = {};
   const today = todayISO();
+  const eventsOn = db.settings.eventsEnabled !== false;
   for (const t of activeTasks(db)) {
-    if (isUpcomingEvent(t, today) || (!isEventTask(t) && !t.completed)) {
+    if ((eventsOn && isUpcomingEvent(t, today)) || (!isEventTask(t) && !t.completed)) {
       counts[t.listId] = (counts[t.listId] ?? 0) + 1;
     }
   }

@@ -1,16 +1,17 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  Animated,
+  Easing,
   Image,
   Modal,
   Pressable,
-  RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { router } from "expo-router";
+import { ScrollView } from "react-native-gesture-handler";
+import { router, useFocusEffect, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AlertTriangle,
@@ -112,6 +113,60 @@ export default function ListsHomeScreen() {
   const { avatarUri } = useAvatar();
 
   const [isDraggingList, setIsDraggingList] = useState(false);
+  const [isFocused, setIsFocused] = useState(true);
+  const isScrollingRef = useRef(false);
+  const scrollResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const spinAnim = useRef(new Animated.Value(0)).current;
+
+  useFocusEffect(
+    useCallback(() => {
+      setIsFocused(true);
+      return () => setIsFocused(false);
+    }, []),
+  );
+
+  useEffect(() => {
+    return () => {
+      if (scrollResetTimerRef.current) clearTimeout(scrollResetTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sync.running) {
+      spinAnim.stopAnimation();
+      spinAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.timing(spinAnim, {
+        toValue: 1,
+        duration: 900,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [sync.running, spinAnim]);
+
+  const markScrolling = useCallback(() => {
+    if (scrollResetTimerRef.current) clearTimeout(scrollResetTimerRef.current);
+    isScrollingRef.current = true;
+  }, []);
+
+  const clearScrollingSoon = useCallback(() => {
+    if (scrollResetTimerRef.current) clearTimeout(scrollResetTimerRef.current);
+    scrollResetTimerRef.current = setTimeout(() => {
+      isScrollingRef.current = false;
+      scrollResetTimerRef.current = null;
+    }, 140);
+  }, []);
+
+  const openRoute = useCallback((href: Href) => {
+    if (isScrollingRef.current) return;
+    router.push(href);
+  }, []);
+
   const [createKind, setCreateKind] = useState<"list" | "group" | null>(null);
   const [createInGroupId, setCreateInGroupId] = useState<string | undefined>(
     undefined,
@@ -124,22 +179,31 @@ export default function ListsHomeScreen() {
   } | null>(null);
 
   const profile = useMemo(() => profileDisplay(db), [db]);
-  const counts = useMemo(() => smartCounts(db), [db]);
+  const countsRef = useRef<ReturnType<typeof smartCounts> | null>(null);
+  const listCountsRef = useRef<Map<string, number> | null>(null);
+  const counts = useMemo(() => {
+    if (!isFocused && countsRef.current) return countsRef.current;
+    const next = smartCounts(db);
+    countsRef.current = next;
+    return next;
+  }, [db, isFocused]);
 
   const listTaskCounts = useMemo(() => {
-    const counts = listCounts(db);
-    return new Map<string, number>(Object.entries(counts));
-  }, [db]);
+    if (!isFocused && listCountsRef.current) return listCountsRef.current;
+    const next = new Map<string, number>(Object.entries(listCounts(db)));
+    listCountsRef.current = next;
+    return next;
+  }, [db, isFocused]);
 
   const defaultList = useMemo(
     () => activeLists(db).find((l) => l.id === DEFAULT_LIST_ID),
-    [db],
+    [db.lists],
   );
   const customLists = useMemo(
     () => activeLists(db).filter((l) => l.id !== DEFAULT_LIST_ID),
-    [db],
+    [db.lists],
   );
-  const groups = useMemo(() => activeGroups(db), [db]);
+  const groups = useMemo(() => activeGroups(db), [db.groups]);
   const listMap = useMemo(
     () => new Map(customLists.map((l) => [l.id, l])),
     [customLists],
@@ -228,16 +292,10 @@ export default function ListsHomeScreen() {
     );
   };
 
-  const handleRefresh = () => {
-    if (!db.settings.webdavUrl || !db.settings.webdavUser) {
-      Alert.alert(t("sync.notConfiguredTitle"), t("sync.notConfiguredBody"), [
-        { text: t("common.cancel"), style: "cancel" },
-        { text: t("sync.goConfigure"), onPress: () => router.push("/sync") },
-      ]);
-      return;
-    }
-    void syncNow();
-  };
+  const spinRotate = spinAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "360deg"],
+  });
 
   return (
     <View
@@ -308,10 +366,12 @@ export default function ListsHomeScreen() {
             accessibilityLabel={t("sync.openOrSyncAria")}
           >
             {db.settings.webdavUrl && db.settings.webdavUser ? (
-              <RefreshCw
-                size={20}
-                color={sync.error ? palette.danger : palette.accent}
-              />
+              <Animated.View style={{ transform: [{ rotate: spinRotate }] }}>
+                <RefreshCw
+                  size={20}
+                  color={sync.error ? palette.danger : palette.accent}
+                />
+              </Animated.View>
             ) : (
               <Cloud size={21} color={palette.textSecondary} />
             )}
@@ -354,9 +414,10 @@ export default function ListsHomeScreen() {
         style={styles.scroll}
         scrollEnabled={!isDraggingList}
         contentContainerStyle={{ paddingBottom: 24 }}
-        refreshControl={
-          <RefreshControl refreshing={sync.running} onRefresh={handleRefresh} />
-        }
+        onScrollBeginDrag={markScrolling}
+        onScrollEndDrag={clearScrollingSoon}
+        onMomentumScrollBegin={markScrolling}
+        onMomentumScrollEnd={clearScrollingSoon}
       >
         {/* 智能列表 */}
         {SMART_ITEMS.filter((item) =>
@@ -367,7 +428,7 @@ export default function ListsHomeScreen() {
             <Pressable
               key={item.id}
               style={styles.navRow}
-              onPress={() => router.push(`/list/smart:${item.id}`)}
+              onPress={() => openRoute(`/list/smart:${item.id}` as Href)}
             >
               <View style={styles.navLeft}>
                 <SmartIcon id={item.id} color={item.color} />
@@ -388,7 +449,7 @@ export default function ListsHomeScreen() {
         {defaultList ? (
           <Pressable
             style={styles.navRow}
-            onPress={() => router.push(`/list/list:${defaultList.id}`)}
+            onPress={() => openRoute(`/list/list:${defaultList.id}` as Href)}
           >
             <View style={styles.navLeft}>
               <Home
@@ -422,7 +483,8 @@ export default function ListsHomeScreen() {
           groupMap={groupMap}
           collapsed={collapsed}
           listTaskCounts={listTaskCounts}
-          onOpenList={(listId) => router.push(`/list/list:${listId}`)}
+          showAccentDots={db.settings.showListAccentDots !== false}
+          onOpenList={(listId) => openRoute(`/list/list:${listId}` as Href)}
           onToggleGroup={toggleGroupCollapsed}
           onOpenGroupMenu={(group, hasLists) =>
             setManageGroup({ group, hasLists })
