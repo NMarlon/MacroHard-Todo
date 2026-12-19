@@ -1,6 +1,6 @@
 # AI 接入入门指南（面向普通用户）
 
-[English](ai-setup.md) · **简体中文** · [MCP 完整配置与参考 →](mcp-setup.zh-CN.md) · [iOS 侧载安装指南 →](ios-sideload.zh-CN.md)
+[文档中心](README.zh-CN.md) · [English](ai-setup.md) · **简体中文** · [MCP 完整配置与参考 →](mcp-setup.zh-CN.md) · [iOS 侧载安装指南 →](ios-sideload.zh-CN.md)
 
 想让你的 AI 助手（**Claude Code**、**Cursor**、**Claude Desktop**、**Cherry Studio** 或云端 Agent）直接帮你查今天要做的事、拆分任务子步骤、设置提醒或整理「我的一天」？
 

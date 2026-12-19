@@ -1,6 +1,6 @@
 # MCP 完整配置与参考指南
 
-[English](mcp-setup.md) · **简体中文** · [← AI 接入入门（普通用户）](ai-setup.zh-CN.md) · [iOS 侧载安装指南 →](ios-sideload.zh-CN.md)
+[文档中心](README.zh-CN.md) · [English](mcp-setup.md) · **简体中文** · [← AI 接入入门（普通用户）](ai-setup.zh-CN.md) · [iOS 侧载安装指南 →](ios-sideload.zh-CN.md)
 
 本文档为 **`macrohard-todo-mcp`**（独立零运行时依赖 npm 包，包含 MCP 服务器 `macrohard-todo-mcp` / `todo-mcp` 与命令行 `todo`）的完整配置与技术参考。
 

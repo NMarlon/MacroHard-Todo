@@ -1,6 +1,6 @@
 # AI Integration Quickstart Guide
 
-**English** · [简体中文](ai-setup.zh-CN.md) · [MCP Setup & Full Reference →](mcp-setup.md) · [iOS Sideload Guide →](ios-sideload.md)
+[Documentation](README.md) · **English** · [简体中文](ai-setup.zh-CN.md) · [MCP Setup & Full Reference →](mcp-setup.md) · [iOS Sideload Guide →](ios-sideload.md)
 
 Want your AI assistant (**Claude Code**, **Cursor**, **Claude Desktop**, **Cherry Studio**, or a cloud agent) to read your tasks, break down subtasks, set reminders, or organize *My Day* for you?
 

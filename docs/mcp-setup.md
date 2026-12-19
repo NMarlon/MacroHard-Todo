@@ -1,6 +1,6 @@
 # MCP Setup & Full Reference
 
-**English** · [简体中文](mcp-setup.zh-CN.md) · [← AI Integration Quickstart](ai-setup.md) · [iOS Sideload Guide →](ios-sideload.md)
+[Documentation](README.md) · **English** · [简体中文](mcp-setup.zh-CN.md) · [← AI Integration Quickstart](ai-setup.md) · [iOS Sideload Guide →](ios-sideload.md)
 
 Complete configuration and reference guide for **`macrohard-todo-mcp`** — the standalone zero-dependency MCP server (`macrohard-todo-mcp` / `todo-mcp`) and CLI (`todo`) for MacroHard Todo.
 
