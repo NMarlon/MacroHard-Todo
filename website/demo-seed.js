@@ -71,9 +71,9 @@
       },
       {
         id: "list_product",
-        name: isZh ? "🚀 产品迭代" : "🚀 Roadmap",
-        groupId: "grp_work",
-        order: 0,
+        name: isZh ? "🎒 出行计划" : "🎒 Trips",
+        groupId: "grp_life",
+        order: 2,
         theme: { preset: "aurora" },
         createdAt: yesterdayTs,
         updatedAt: yesterdayTs,
@@ -112,12 +112,8 @@
         id: "task_try",
         kind: "todo",
         listId: "list_product",
-        title: isZh
-          ? "👋 欢迎试玩 MacroHard Todo v0.3（点我展开右侧详情）"
-          : "👋 Try MacroHard Todo v0.3 live (click to open details)",
-        notes: isZh
-          ? "### v0.3.0 亮点速览\n- **待办与日程分家**：待办按天管理，日程支持起止时间段与跨天\n- **月/周日历视图**：内置中国农历、法定节假日与调休角标\n- **桌面与 Android 小组件**：PC 多实例悬浮小组件 + Android 4 种可滚动小组件（支持原地勾选与悬浮快添）\n- **全局拼音搜索**：按 `Ctrl+F` 试试输入 `bz` 或 `xzj`，支持全拼/首字母高亮与分组筛选\n- **Markdown 备注**：支持标题、列表、代码块与安全链接\n\n点击右上角 `⋯` 切换 14 套原创矢量壁纸，或在左侧切换 **日历** 与 **明天** 视图。"
-          : "### What's new in v0.3.0\n- **Todos vs Events**: date-only todos alongside timed & multi-day calendar events\n- **Month / Week Calendar**: drag to reschedule with lunar & holiday badges\n- **Desktop & Android Widgets**: multi-instance floating PC widgets + 4 scrollable Android widgets with in-place check\n- **Global Pinyin Search**: press `Ctrl+F` for grouped search with dynamic filter chips and recent searches\n- **Markdown Notes**: headings, lists, inline code, and safe links\n\nClick `…` to try all 14 vector wallpapers, or explore **Calendar** and **Tomorrow** on the left.",
+        title: isZh ? "准备周末旅行" : "Pack for the weekend",
+        notes: isZh ? "**出发前**再看一眼天气预报，记得带伞。" : "**Before leaving**, check the forecast and pack an umbrella.",
         completed: false,
         createdAt: yesterdayTs,
         updatedAt: now - 600_000,
@@ -126,25 +122,25 @@
         reminderAt: reminderToday.getTime(),
         importance: "high",
         myDay: today,
-        tags: isZh ? ["试玩", "开源"] : ["demo", "open-source"],
+        tags: isZh ? ["周末"] : ["weekend"],
         steps: [
           {
             id: "s1",
-            title: isZh ? "点击右侧「⋯」体验 14 套原创矢量壁纸" : "Click '…' to try 14 original SVG wallpapers",
+            title: isZh ? "确认车票" : "Confirm train tickets",
             completed: true,
             order: 0,
             updatedAt: yesterdayTs,
           },
           {
             id: "s2",
-            title: isZh ? "切换到左侧「日历」查看月视图与周时间轴" : "Open Calendar to explore Month & Week timelines",
+            title: isZh ? "给相机充电" : "Charge the camera",
             completed: false,
             order: 1,
             updatedAt: yesterdayTs,
           },
           {
             id: "s3",
-            title: isZh ? "打开左上角头像 → 设置，体验暗色模式与 AI 引导" : "Open Settings to try Dark Mode & AI MCP guide",
+            title: isZh ? "收拾洗漱用品" : "Pack toiletries",
             completed: false,
             order: 2,
             updatedAt: yesterdayTs,
@@ -156,10 +152,8 @@
         id: "event_sync",
         kind: "event",
         listId: "list_reviews",
-        title: isZh ? "产品架构与体验评审会" : "Product & UX Architecture Review",
-        notes: isZh
-          ? "议题：\n1. 桌面悬浮小组件与 Android 桌面小组件联动\n2. 移动端 Fluent 2 抽屉与完成音效反馈"
-          : "Agenda:\n1. Desktop floating widget & Android home widgets\n2. Mobile Fluent 2 sheets & completion chimes",
+        title: isZh ? "项目周会" : "Weekly team meeting",
+        notes: isZh ? "讨论下周的分工。" : "Agree on next week’s assignments.",
         completed: false,
         createdAt: yesterdayTs,
         updatedAt: now - 900_000,
@@ -178,7 +172,7 @@
         id: "event_sprint",
         kind: "event",
         listId: "list_product",
-        title: isZh ? "v0.3.0 发版冲刺周" : "v0.3.0 Release Sprint",
+        title: isZh ? "城市摄影展" : "City photography exhibition",
         completed: false,
         createdAt: yesterdayTs,
         updatedAt: now - 1200_000,
@@ -187,7 +181,7 @@
         dueDate: in3Days,
         isAllDay: true,
         importance: "normal",
-        tags: isZh ? ["里程碑"] : ["milestone"],
+        tags: isZh ? ["摄影"] : ["photography"],
         steps: [],
         order: 2,
       },
@@ -207,14 +201,14 @@
         steps: [
           {
             id: "sr1",
-            title: isZh ? "汇总 WebDAV 实体级 LWW 合并方案" : "Document WebDAV entity-level LWW merge",
+            title: isZh ? "整理昨天的进度" : "Review yesterday’s progress",
             completed: true,
             order: 0,
             updatedAt: yesterdayTs,
           },
           {
             id: "sr2",
-            title: isZh ? "复核双端小组件快照同步" : "Verify desktop & mobile widget snapshots",
+            title: isZh ? "列出今天的计划" : "List today’s priorities",
             completed: false,
             order: 1,
             updatedAt: yesterdayTs,
@@ -225,11 +219,9 @@
       {
         id: "task_mcp",
         kind: "todo",
-        listId: "list_product",
-        title: isZh ? "配置 Claude Code MCP 连接我的待办" : "Connect Claude Code via MCP Bridge",
-        notes: isZh
-          ? "运行 `npx -y macrohard-todo-mcp` 即可通过 WebDAV 协同维护任务。"
-          : "Run `npx -y macrohard-todo-mcp` to manage tasks over WebDAV.",
+        listId: "list_shopping",
+        title: isZh ? "下班路上取快递" : "Pick up a parcel after work",
+        notes: isZh ? "小区门口的快递柜" : "Parcel locker by the gate",
         completed: false,
         createdAt: yesterdayTs,
         updatedAt: now - 1800_000,
@@ -261,7 +253,7 @@
         id: "task_done",
         kind: "todo",
         listId: "list_product",
-        title: isZh ? "从 Microsoft To Do 一键迁移历史清单" : "One-click migrate lists from Microsoft To Do",
+        title: isZh ? "下载离线地图" : "Download offline maps",
         completed: true,
         completedAt: now - 7200_000,
         createdAt: yesterdayTs,

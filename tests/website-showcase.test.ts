@@ -1,0 +1,59 @@
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { expect, it } from "vitest";
+
+it("ships both widget locales and both device views in the Pages screenshot directory", () => {
+  for (const name of ["widget-zh", "widget-en", "sync-pc", "sync-android"]) {
+    const image = readFileSync(`docs/screenshots/${name}.png`);
+    expect(image.toString("ascii", 1, 4)).toBe("PNG");
+    expect(image.readUInt32BE(16)).toBeGreaterThan(700);
+  }
+});
+
+const seed = readFileSync("website/demo-seed.js", "utf8");
+
+it.each([
+  ["zh", "准备周末旅行", "下班路上取快递"],
+  ["en", "Pack for the weekend", "Pick up a parcel after work"],
+])("keeps the %s demo actionable and only resets edits on request", (lang, trip, parcel) => {
+  const db = "macrohard-todo-db";
+  const storage = new Map<string, string>();
+  const load = (search: string) => runInNewContext(seed, {
+    window: { location: { search } },
+    URLSearchParams,
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    },
+  });
+  const query = `?lang=${lang}`;
+  load(query);
+  const { tasks } = JSON.parse(storage.get(db)!);
+  const packing = tasks.find((task: { title: string }) => task.title === trip);
+  expect(packing.steps.length).toBeGreaterThan(1);
+  expect(packing.myDay).toBeTruthy();
+  expect(tasks).toContainEqual(expect.objectContaining({ title: parcel, myDay: packing.myDay }));
+  storage.set(db, '{"tasks":[]}');
+  load(query);
+  expect(JSON.parse(storage.get(db)!).tasks).toEqual([]);
+  load(query + "&reset=1");
+  expect(JSON.parse(storage.get(db)!).tasks).toHaveLength(tasks.length);
+});
+
+it("keeps the site navigation and disclosure controls linked to unique elements", () => {
+  const html = readFileSync("website/index.html", "utf8");
+  const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), m => m[1]);
+  expect(new Set(ids).size).toBe(ids.length);
+  for (const [, id] of html.matchAll(/(?:href="#|aria-controls=")([^"]+)"/g)) {
+    expect(ids).toContain(id);
+  }
+});
+
+it("shows one product view at a time from the hero switcher", () => {
+  const html = readFileSync("website/index.html", "utf8");
+  const switchHtml = html.slice(html.indexOf('class="showcase-switch"'), html.indexOf('class="showcase-links"'));
+  const controls = Array.from(switchHtml.matchAll(/aria-controls="([^"]+)" aria-pressed="(true|false)"/g));
+  expect(controls.map(([, id]) => id)).toEqual(["device-stage", "show-calendar", "show-widget", "show-sync"]);
+  expect(controls.map(([, , pressed]) => pressed)).toEqual(["true", "false", "false", "false"]);
+  for (const [, id] of controls.slice(1)) expect(switchHtml).toContain(`id="${id}" hidden`);
+});
