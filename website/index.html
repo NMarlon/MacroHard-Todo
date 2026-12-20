@@ -6,13 +6,13 @@
     <title>MacroHard Todo — 本地优先的跨平台待办</title>
     <meta
       name="description"
-      content="简单好用的跨平台本地待办，支持 Windows、macOS、Linux、Android 和 iOS。数据留在本地，支持 WebDAV 同步、原创壁纸、MCP 接入 AI，以及导入 Microsoft To Do 旧清单。"
+      content="开源、简洁、安全的本地待办，Microsoft To Do 用户的下一站。支持待办与日程、日历与周历排期、双端小组件、WebDAV 同步、14 套原创壁纸与 AI MCP 接入。"
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="MacroHard Todo — 本地优先的跨平台待办" />
     <meta
       property="og:description"
-      content="本地优先的跨平台待办应用，支持 WebDAV 同步、原创矢量壁纸与 AI Agent MCP 接入。"
+      content="开源、简洁、安全的本地待办，Microsoft To Do 用户的下一站。支持日历排期、双端小组件、WebDAV 同步、原创矢量壁纸与 AI Agent MCP 接入。"
     />
     <meta
       property="og:image"
@@ -32,13 +32,13 @@
         </a>
 
         <nav class="nav-links" aria-label="Primary">
-          <a href="#features" data-i18n="nav.features">功能介绍</a>
-          <a href="#migration" data-i18n="nav.migration">数据迁移</a>
+          <a href="#highlights" data-i18n="nav.highlights">核心亮点</a>
+          <a href="#migration" data-i18n="nav.migration">一键迁移</a>
           <a href="#wallpapers" data-i18n="nav.themes">原创壁纸</a>
           <a href="#ai-bridge" data-i18n="nav.ai">AI 接入</a>
+          <a href="#features" data-i18n="nav.features">功能一览</a>
           <a href="#download" data-i18n="nav.download">下载应用</a>
           <a href="#faq" data-i18n="nav.faq">常见问题</a>
-          <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.zh-CN.md" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.md" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.zh-CN.md" data-i18n="nav.docs">使用文档</a>
         </nav>
 
         <div class="nav-actions">
@@ -72,13 +72,13 @@
       </div>
 
       <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile">
-        <a href="#features" data-i18n="nav.features">功能介绍</a>
-        <a href="#migration" data-i18n="nav.migration">数据迁移</a>
+        <a href="#highlights" data-i18n="nav.highlights">核心亮点</a>
+        <a href="#migration" data-i18n="nav.migration">一键迁移</a>
         <a href="#wallpapers" data-i18n="nav.themes">原创壁纸</a>
         <a href="#ai-bridge" data-i18n="nav.ai">AI 接入</a>
+        <a href="#features" data-i18n="nav.features">功能一览</a>
         <a href="#download" data-i18n="nav.download">下载应用</a>
         <a href="#faq" data-i18n="nav.faq">常见问题</a>
-        <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.zh-CN.md" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.md" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.zh-CN.md" data-i18n="nav.docs">使用文档</a>
         <div class="mobile-menu-foot">
           <a
             class="mobile-menu-github"
@@ -100,29 +100,31 @@
     </header>
 
     <main id="top">
-      <!-- HERO: AIRY DIDA-STYLE GRADIENT + LIVE INTERACTIVE APP -->
+      <!-- HERO: AIRY GRADIENT + LIVE INTERACTIVE APP -->
       <section class="hero">
         <div class="container hero-copy">
-          <h1 data-i18n="hero.title">待办和日程，一起安排。</h1>
-          <p class="hero-sub" data-i18n="hero.subtitle">免费开源，离线可用。数据留在自己手里。</p>
+          <h1 data-i18n="hero.title">MacroHard Todo</h1>
+          <p class="hero-sub" data-i18n="hero.subtitle">
+            开源、简洁、安全的本地待办，Microsoft To Do 用户的下一站。
+          </p>
 
           <div class="hero-cta">
             <a id="primary-download" class="btn-pill-primary" href="#download">
               <span id="primary-download-label" data-i18n="hero.downloadCta">立即下载</span>
             </a>
-            <a class="btn-pill-outline" href="#live-demo-stage">
-              <span data-i18n="hero.try">在线体验 ↓</span>
+            <a
+              class="btn-pill-outline"
+              href="https://github.com/lei-ctyh/MacroHardTodo"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span data-i18n="hero.githubCta">GitHub 点亮 Star</span>
             </a>
           </div>
         </div>
 
+        <!-- LIVE INTERACTIVE MACROHARD TODO WINDOW -->
         <div class="container hero-stage-wrap" id="live-demo-stage">
-          <div id="features" class="showcase-switch">
-            <button type="button" aria-controls="device-stage" aria-pressed="true" data-i18n="scene.today">我的一天</button>
-            <button type="button" aria-controls="show-calendar" aria-pressed="false" data-i18n="scene.calendar">日历</button>
-            <button type="button" aria-controls="show-widget" aria-pressed="false" data-i18n="scene.widget">小组件</button>
-            <button type="button" aria-controls="show-sync" aria-pressed="false" data-i18n="scene.sample">多端同步</button>
-          </div>
           <div class="device-stage is-live" id="device-stage">
             <div class="desktop-frame">
               <div class="window-chrome">
@@ -133,9 +135,25 @@
                 </div>
                 <span class="window-title" id="stage-window-title">MacroHard Todo</span>
                 <div class="live-toolbar" id="live-toolbar">
-                  <span class="live-pill" data-i18n="live.badge">试试勾选待办</span>
-                  <button type="button" class="live-tool-btn" id="live-reset-btn" data-i18n="live.reset">重置</button>
-                  <a class="live-tool-btn" id="live-fullscreen-link" href="./demo/" target="_blank" rel="noopener noreferrer" data-i18n="live.fullscreen">全屏 ↗</a>
+                  <button type="button" class="live-tool-btn" id="live-reset-btn">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M13 8a5 5 0 1 1-1.3-3.4" />
+                      <path d="M13 2.8v2.7h-2.7" />
+                    </svg>
+                    <span data-i18n="live.reset">重置</span>
+                  </button>
+                  <a
+                    class="live-tool-btn"
+                    id="live-fullscreen-link"
+                    href="./demo/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M9.5 2.5h4v4M13.5 2.5 8.8 7.2M6.5 13.5h-4v-4M2.5 13.5l4.7-4.7" />
+                    </svg>
+                    <span data-i18n="live.fullscreen">全屏</span>
+                  </a>
                 </div>
               </div>
               <iframe
@@ -145,47 +163,353 @@
               ></iframe>
             </div>
           </div>
-          <div class="product-view" id="show-calendar" hidden>
-            <p data-i18n="scene.dates">按法定工作日重复，假期跳过，补班照常提醒。</p>
-            <a class="scene-shot" target="_blank" rel="noopener" href="./screenshots/calendar-zh.png">
-              <img loading="lazy" width="940" height="620" alt="应用日历中的日程与日期标记" src="./screenshots/calendar-zh.png">
-              <span data-i18n="scene.zoom">查看完整月历 ↗</span>
-            </a>
-          </div>
-          <div class="product-view" id="show-widget" hidden>
-            <p data-i18n="scene.desc">在 Windows 桌面或 Android 主屏直接勾选待办。</p>
-            <a class="scene-field" href="./screenshots/widget-zh.png" target="_blank" rel="noopener">
-              <img loading="lazy" src="./screenshots/widget-zh.png" width="796" height="752" alt="桌面清单小组件中的日程和待办">
-            </a>
-          </div>
-          <div class="product-view" id="show-sync" hidden>
-            <p><span data-i18n="scene.service">用自己的 WebDAV 同步日程和待办。</span> <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.zh-CN.md" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.md" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.zh-CN.md" data-i18n="scene.setup">配置 WebDAV →</a></p>
-            <div class="device-pair">
-                <a target="_blank" rel="noopener" href="./screenshots/sync-pc.png"><img src="./screenshots/sync-pc.png" loading="lazy" width="770" height="500" alt="桌面端我的一天"></a>
-                <a target="_blank" rel="noopener" href="./screenshots/sync-android.png"><img src="./screenshots/sync-android.png" loading="lazy" width="1080" height="2400" alt="Android 的「我的一天」"></a>
-              </div>
+        </div>
+      </section>
 
+      <!-- SHOWCASE CARD 1: v0.3.0 CORE HIGHLIGHTS (CALENDAR / WIDGETS / SYNC) -->
+      <section id="highlights" class="section section-compact">
+        <div class="container">
+          <div class="dual-head">
+            <h2 class="dual-blue" data-i18n="hl.blue">待办与日程，顺手安排好</h2>
+            <p class="dual-dark" data-i18n="hl.dark">日历、小组件与多端同步</p>
           </div>
-          <div class="showcase-links">
-            <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/storage.zh-CN.md" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/storage.md" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/storage.zh-CN.md" data-i18n="scene.guide">备份与存储 →</a>
-            <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/shortcuts.zh-CN.md" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/shortcuts.md" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/shortcuts.zh-CN.md" data-i18n="scene.keys">桌面快捷键 →</a>
+
+          <div class="showcase-card showcase-card-tabbed">
+            <div class="scene-tabs" role="tablist" aria-label="Product highlights">
+              <button
+                type="button"
+                class="scene-tab active"
+                role="tab"
+                id="tab-calendar"
+                aria-selected="true"
+                aria-controls="panel-calendar"
+                data-scene="calendar"
+                data-i18n="hl.tabCalendar"
+              >日历与排期</button>
+              <button
+                type="button"
+                class="scene-tab"
+                role="tab"
+                id="tab-widgets"
+                aria-selected="false"
+                aria-controls="panel-widgets"
+                data-scene="widgets"
+                data-i18n="hl.tabWidgets"
+              >双端小组件</button>
+              <button
+                type="button"
+                class="scene-tab"
+                role="tab"
+                id="tab-sync"
+                aria-selected="false"
+                aria-controls="panel-sync"
+                data-scene="sync"
+                data-i18n="hl.tabSync"
+              >多端同步与备份</button>
+            </div>
+
+            <!-- PANEL 1: CALENDAR -->
+            <div class="scene-panel active" role="tabpanel" id="panel-calendar" aria-labelledby="tab-calendar">
+              <div class="showcase-grid showcase-grid-wide">
+                <div class="showcase-media">
+                  <div class="cal-stage" id="cal-stage" data-cal-view="month">
+                    <div class="stage-bar stage-bar-center">
+                      <div class="stage-seg" role="group" aria-label="Calendar view mode">
+                        <button type="button" class="stage-seg-btn active" data-cal-mode="month" aria-pressed="true" data-i18n="hl.calModeMonth">月历 · 调休</button>
+                        <button type="button" class="stage-seg-btn" data-cal-mode="week" aria-pressed="false" data-i18n="hl.calModeWeek">周历排期</button>
+                      </div>
+                    </div>
+
+                    <a
+                      class="cal-window media-zoom"
+                      id="hl-calendar-link"
+                      href="./screenshots/calendar-zh.png"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <div class="stage-win-bar" aria-hidden="true">
+                        <span class="stage-win-dots"><i></i><i></i><i></i></span>
+                        <span class="stage-win-zoom">
+                          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9.5 2.5h4v4M13.5 2.5 8.5 7.5M6.5 13.5h-4v-4M2.5 13.5l5-5" />
+                          </svg>
+                        </span>
+                      </div>
+                      <img
+                        id="hl-calendar-img-month"
+                        src="./screenshots/calendar-zh.png"
+                        width="2040"
+                        height="1320"
+                        alt="2026 年 10 月日历视图，包含国庆假期、周六补班角标、跨天日程与待办任务"
+                        decoding="async"
+                      />
+                      <img
+                        id="hl-calendar-img-week"
+                        src="./screenshots/calendar-week-zh.png"
+                        width="2160"
+                        height="1360"
+                        alt="清单旁展开全高周历排期，展示专注时间块与日程时间轴"
+                        decoding="async"
+                        hidden
+                      />
+                    </a>
+                  </div>
+                </div>
+
+                <div class="showcase-text">
+                  <h3 class="card-subhead" data-i18n="hl.calTitle">日程和待办，一页看清</h3>
+                  <ul class="check-list">
+                    <li data-i18n="hl.calP1">月历、周历、列表随时切换，自带农历与调休</li>
+                    <li data-i18n="hl.calP2">按法定工作日重复，放假跳过、补班照常提醒</li>
+                    <li data-i18n="hl.calP3">在列表旁展开周历，把待办直接拖进时间段</li>
+                  </ul>
+                  <a
+                    class="text-link"
+                    href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/shortcuts.zh-CN.md"
+                    data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/shortcuts.md"
+                    data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/shortcuts.zh-CN.md"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-i18n="hl.calLink"
+                  >桌面快捷键指南</a>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANEL 2: WIDGETS -->
+            <div class="scene-panel" role="tabpanel" id="panel-widgets" aria-labelledby="tab-widgets" hidden>
+              <div class="showcase-grid showcase-grid-wide">
+                <div class="showcase-media">
+                  <div class="widget-stage" id="widget-stage" data-wid-mode="month">
+                    <div class="stage-bar stage-bar-center">
+                      <div class="stage-seg stage-seg-dark" role="group" aria-label="Widget style">
+                        <button type="button" class="stage-seg-btn active" data-wid-mode="month" aria-pressed="true" data-i18n="hl.widTabMonth">月历小组件</button>
+                        <button type="button" class="stage-seg-btn" data-wid-mode="list" aria-pressed="false" data-i18n="hl.widTabList">清单小组件</button>
+                      </div>
+                    </div>
+
+                    <a
+                      class="wid-shot-frame media-zoom"
+                      id="hl-widget-link"
+                      href="./screenshots/widget-month-zh.png"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <img
+                        id="hl-widget-img-month"
+                        class="wid-shot-month"
+                        src="./screenshots/widget-month-zh.png"
+                        width="1320"
+                        height="784"
+                        alt="真实桌面月历小组件，左侧月历视图、右侧当日日程与待办"
+                        decoding="async"
+                      />
+                      <img
+                        id="hl-widget-img-list"
+                        class="wid-shot-list"
+                        src="./screenshots/widget-zh.png"
+                        width="820"
+                        height="904"
+                        alt="真实桌面清单小组件，展示今日日程与待办任务"
+                        decoding="async"
+                        hidden
+                      />
+                    </a>
+
+                    <div class="wid-taskbar" aria-hidden="true">
+                      <span class="wid-tb-win"></span>
+                      <span class="wid-tb-app"><img src="./assets/logo.png" alt="" width="14" height="14" /></span>
+                      <span class="wid-tb-dot"></span>
+                      <span class="wid-tb-dot"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="showcase-text">
+                  <h3 class="card-subhead" data-i18n="hl.widTitle">钉在桌面上，随手勾选</h3>
+                  <ul class="check-list">
+                    <li data-i18n="hl.widP1">电脑桌面可同时放多个小组件，置顶或贴桌面</li>
+                    <li data-i18n="hl.widP2">Android 主屏 4 款原生小组件，点一下就勾选</li>
+                    <li data-i18n="hl.widP3">透明度和显示清单各自独立，改动即时同步</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANEL 3: SYNC & BACKUP -->
+            <div class="scene-panel" role="tabpanel" id="panel-sync" aria-labelledby="tab-sync" hidden>
+              <div class="showcase-grid showcase-grid-wide">
+                <div class="showcase-media">
+                  <div class="sync-canvas" id="sync-canvas" data-sync-state="idle">
+                    <div class="sync-devices-row">
+                      <!-- Desktop Node -->
+                      <div class="sync-device-card" id="sync-node-desktop">
+                        <div class="sync-device-head">
+                          <span class="sync-device-name">
+                            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <rect x="2" y="3" width="16" height="11" rx="2" />
+                              <path d="M7 17h6M10 14v3" />
+                            </svg>
+                            <span data-i18n="hl.syncDesktop">桌面端</span>
+                          </span>
+                          <span class="sync-device-status" id="sync-status-desktop" data-i18n="hl.syncReady">已同步</span>
+                        </div>
+
+                        <div class="sync-task-list">
+                          <div class="sync-event-item">
+                            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <rect x="2" y="3" width="12" height="11" rx="2" />
+                              <path d="M5.5 1.8v2.4M10.5 1.8v2.4M2 6.5h12" />
+                            </svg>
+                            <span class="sync-task-text" data-i18n="hl.syncEvent1">项目周会</span>
+                            <span class="sync-item-time">14:00</span>
+                          </div>
+                          <label class="sync-task-item">
+                            <input type="checkbox" data-sync-task="demo" data-sync-source="desktop" />
+                            <span class="sync-circle" aria-hidden="true"></span>
+                            <span class="sync-task-text" data-i18n="hl.syncTask1">准备下周演示 Demo</span>
+                          </label>
+                          <label class="sync-task-item">
+                            <input type="checkbox" data-sync-task="parcel" data-sync-source="desktop" />
+                            <span class="sync-circle" aria-hidden="true"></span>
+                            <span class="sync-task-text" data-i18n="hl.syncTask3">下班路上取快递</span>
+                          </label>
+                          <label class="sync-task-item">
+                            <input type="checkbox" data-sync-task="notes" data-sync-source="desktop" checked />
+                            <span class="sync-circle" aria-hidden="true"></span>
+                            <span class="sync-task-text" data-i18n="hl.syncTask2">整理架构评审纪要</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <!-- Mobile Node -->
+                      <div class="sync-device-card" id="sync-node-mobile">
+                        <div class="sync-device-head">
+                          <span class="sync-device-name">
+                            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <rect x="5" y="2" width="10" height="16" rx="2" />
+                              <path d="M10 14.5h.01" />
+                            </svg>
+                            <span data-i18n="hl.syncMobile">移动端</span>
+                          </span>
+                          <span class="sync-device-status" id="sync-status-mobile" data-i18n="hl.syncReady">已同步</span>
+                        </div>
+
+                        <div class="sync-task-list">
+                          <div class="sync-event-item">
+                            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <rect x="2" y="3" width="12" height="11" rx="2" />
+                              <path d="M5.5 1.8v2.4M10.5 1.8v2.4M2 6.5h12" />
+                            </svg>
+                            <span class="sync-task-text" data-i18n="hl.syncEvent1">项目周会</span>
+                            <span class="sync-item-time">14:00</span>
+                          </div>
+                          <label class="sync-task-item">
+                            <input type="checkbox" data-sync-task="demo" data-sync-source="mobile" />
+                            <span class="sync-circle" aria-hidden="true"></span>
+                            <span class="sync-task-text" data-i18n="hl.syncTask1">准备下周演示 Demo</span>
+                          </label>
+                          <label class="sync-task-item">
+                            <input type="checkbox" data-sync-task="parcel" data-sync-source="mobile" />
+                            <span class="sync-circle" aria-hidden="true"></span>
+                            <span class="sync-task-text" data-i18n="hl.syncTask3">下班路上取快递</span>
+                          </label>
+                          <label class="sync-task-item">
+                            <input type="checkbox" data-sync-task="notes" data-sync-source="mobile" checked />
+                            <span class="sync-circle" aria-hidden="true"></span>
+                            <span class="sync-task-text" data-i18n="hl.syncTask2">整理架构评审纪要</span>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Animated SVG Bridge Lines -->
+                    <div class="sync-bridge-lines" aria-hidden="true">
+                      <svg viewBox="0 0 520 54" fill="none" preserveAspectRatio="none">
+                        <path class="sync-wire" d="M130 2 C130 34, 240 20, 260 52" />
+                        <path class="sync-wire" d="M390 2 C390 34, 280 20, 260 52" />
+                        <path class="sync-pulse-wire sync-pulse-left" d="M130 2 C130 34, 240 20, 260 52" />
+                        <path class="sync-pulse-wire sync-pulse-right" d="M390 2 C390 34, 280 20, 260 52" />
+                      </svg>
+                      <span class="sync-node-dot" id="sync-hub-dot"></span>
+                    </div>
+
+                    <!-- Center Hub: User's Own WebDAV -->
+                    <div class="sync-hub-card" id="sync-hub-card">
+                      <div class="sync-hub-top">
+                        <div class="sync-hub-title">
+                          <span class="sync-hub-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+                            </svg>
+                          </span>
+                          <div class="sync-hub-name">
+                            <span data-i18n="hl.syncHubTitle">你自己的 WebDAV 目录</span>
+                            <code>data.json</code>
+                          </div>
+                        </div>
+                        <button type="button" class="sync-trigger-btn" id="sync-trigger-btn">
+                          <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M16.5 9.5a6.5 6.5 0 0 0-11.7-3.8" />
+                            <path d="M3.5 3.5v3h3" />
+                            <path d="M3.5 10.5a6.5 6.5 0 0 0 11.7 3.8" />
+                            <path d="M16.5 16.5v-3h-3" />
+                          </svg>
+                          <span data-i18n="hl.syncNow">模拟同步</span>
+                        </button>
+                      </div>
+                      <div class="sync-providers">
+                        <span data-i18n="hl.syncProv1">坚果云</span>
+                        <span>Nextcloud</span>
+                        <span data-i18n="hl.syncProv3">群晖 NAS</span>
+                        <span data-i18n="hl.syncProv4">AI Agent (MCP)</span>
+                        <span>JSON / CSV</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="showcase-text">
+                  <h3 class="card-subhead" data-i18n="hl.syncTitle">数据归你，换设备接着用</h3>
+                  <ul class="check-list">
+                    <li data-i18n="hl.syncP1">不用注册，离线照用；同步直连自己的网盘</li>
+                    <li data-i18n="hl.syncP2">电脑、手机和 AI 共用同一目录，改完自动合并</li>
+                    <li data-i18n="hl.syncP3">桌面自动留存 21 天备份，随时导出 JSON / CSV</li>
+                  </ul>
+                  <div class="inline-links">
+                    <a
+                      class="text-link"
+                      href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.zh-CN.md"
+                      data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.md"
+                      data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.zh-CN.md"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-i18n="hl.syncLink"
+                    >配置 WebDAV 同步</a>
+                    <a
+                      class="text-link"
+                      href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/storage.zh-CN.md"
+                      data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/storage.md"
+                      data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/storage.zh-CN.md"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-i18n="hl.storageLink"
+                    >备份与存储说明</a>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Import example and optional walkthrough -->
-      <section id="migration" class="section section-compact">
-        <div class="container transfer-strip">
-          <div class="transfer-path" aria-hidden="true">
-            <svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="2" y="2" width="32" height="32" rx="8"/><path d="m8 12 2 2 4-5m-6 14 2 2 4-5m5-8h8m-8 11h8"/></svg>
-            <span>→</span><img width="44" height="44" src="./assets/logo.png" alt="">
-          </div>
-          <h2 data-i18n="mig.title">导入 Microsoft To Do 清单</h2>
-          <p class="transfer-result" data-i18n="mig.result">导入示例 · 4 个清单 · 35 项任务</p>
-          <details class="outcome-more">
-            <summary data-i18n="mig.try">预览导入流程</summary>
-            <p data-i18n="mig.subtitle">配置 Microsoft Entra 客户端 ID 后，选择要导入的清单。</p>
-            <div class="mig-stage" id="mig-stage" aria-label="Migration Wizard Interactive Demo">
+      <!-- SHOWCASE CARD 2: ONE-CLICK MIGRATION (RESTORED INTERACTIVE WIZARD) -->
+      <section id="migration" class="section">
+        <div class="container">
+          <div class="showcase-card">
+            <div class="showcase-grid">
+              <div class="showcase-media">
+                <div class="mig-stage" id="mig-stage" aria-label="Migration Wizard Interactive Demo">
                   <div class="mig-modal" id="mig-modal">
                     <div class="mig-modal-head">
                       <span class="mig-modal-title" data-i18n="migSim.title">从微软 To Do 迁移</span>
@@ -259,7 +583,7 @@
                         <div class="mig-list-picker" id="mig-list-picker">
                           <label class="mig-check-row">
                             <input type="checkbox" checked data-mig-list="0" data-count="6" />
-                            <span class="mig-check-name" data-i18n="migSim.l0">Tasks</span>
+                            <span class="mig-check-name" data-i18n="migSim.l0">任务</span>
                             <span class="mig-check-count">6</span>
                           </label>
                           <label class="mig-check-row">
@@ -322,22 +646,39 @@
                   <div class="mig-ripple" id="mig-ripple" aria-hidden="true"></div>
                   <div class="mig-cursor" id="mig-cursor" aria-hidden="true"></div>
                 </div>
-            <ul class="check-list">
-                  <li data-i18n="mig.point1">保留子步骤、截止日期、提醒、支持的重复规则和纯文本备注。</li>
-                  <li data-i18n="mig.point2">附件、分组、已标记邮件和「我的一天」历史需另行处理。</li>
-                  <li data-i18n="mig.point3">直接连接微软，无需中转。</li>
+              </div>
+
+              <div class="showcase-text">
+                <h2 data-i18n="mig.title">从微软 To Do 无缝搬家</h2>
+                <p class="showcase-desc" data-i18n="mig.subtitle">
+                  授权一次微软账号，勾选要带走的清单，完整导回本地。
+                </p>
+                <ul class="check-list">
+                  <li data-i18n="mig.point1">保留清单、子步骤、截止日期、提醒和备注</li>
+                  <li data-i18n="mig.point2">导入前自由勾选，重复导入自动去重</li>
+                  <li data-i18n="mig.point3">本机直连微软接口，不经过任何第三方中转</li>
                 </ul>
-          </details>
-          <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/migration.zh-CN.md" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/migration.md" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/migration.zh-CN.md" data-i18n="guide.mig">查看迁移步骤 →</a>
+                <a
+                  class="text-link"
+                  href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/migration.zh-CN.md"
+                  data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/migration.md"
+                  data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/migration.zh-CN.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-i18n="guide.mig"
+                >查看迁移指南</a>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <!-- SHOWCASE CARD 2: WALLPAPERS + CUSTOMIZE + PC & MOBILE UNIFIED PREVIEW -->
+      <!-- SHOWCASE CARD 3: WALLPAPERS + CUSTOMIZE + PC & MOBILE UNIFIED PREVIEW -->
       <section id="wallpapers" class="section">
         <div class="container">
           <div class="dual-head">
-            <h2 class="dual-blue" data-i18n="themes.blue">给清单换个背景</h2>
-            <p class="showcase-desc" data-i18n="themes.dark">14 套原创壁纸，也可以用自己的照片。</p>
+            <h2 class="dual-blue" data-i18n="themes.blue">精美壁纸，也能随心自定义</h2>
+            <p class="dual-dark" data-i18n="themes.dark">电脑与手机，每一页都赏心悦目</p>
           </div>
 
           <div class="showcase-card showcase-card-tabbed">
@@ -400,44 +741,69 @@
               </button>
             </div>
 
-            <div class="wp-devices">
-              <button type="button" data-device="mobile" aria-pressed="true" data-i18n="themes.mobile">手机</button>
-              <button type="button" data-device="pc" aria-pressed="false" data-i18n="themes.pc">电脑</button>
+            <div class="wp-devices" role="group" aria-label="Preview device">
+              <button type="button" data-device="mobile" aria-pressed="true" data-i18n="themes.mobile">手机预览</button>
+              <button type="button" data-device="pc" aria-pressed="false" data-i18n="themes.pc">电脑预览</button>
             </div>
+
             <div class="wp-shot-stage" data-device="mobile">
               <figure class="wp-shot-pc">
                 <img
                   id="wp-shot-pc"
-                  loading="lazy"
                   src="./screenshots/wallpapers/alpine-zh-pc.webp"
                   width="1400"
                   height="1050"
-                  alt="MacroHard Todo desktop app with an original vector wallpaper"
+                  alt="电脑清单 · 雪山壁纸"
                   decoding="async"
                 />
               </figure>
               <figure class="wp-shot-phone">
                 <img
                   id="wp-shot-mob"
-                  loading="lazy"
                   src="./screenshots/wallpapers/alpine-zh-mobile.webp"
                   width="720"
                   height="1520"
-                  alt="MacroHard Todo mobile app with a matching portrait wallpaper"
+                  alt="手机清单 · 雪山壁纸"
                   decoding="async"
                 />
               </figure>
             </div>
 
+            <div class="wp-feature-row">
+              <div class="wp-feature-intro">
+                <h3 class="card-subhead" data-i18n="themes.cardTitle">双端一致，随心换肤</h3>
+              </div>
+              <ul class="check-list wp-feature-list">
+                <li data-i18n="themes.point1">14 套原创壁纸，电脑横屏与手机竖屏专属适配</li>
+                <li data-i18n="themes.point2">14 套纯色主题，也支持用自己的照片当背景</li>
+                <li data-i18n="themes.point3">每个清单独立换肤，电脑和手机保持一致</li>
+              </ul>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- SHOWCASE CARD 3: AI AGENT BRIDGE -->
+      <!-- SHOWCASE CARD 4: AI AGENT BRIDGE -->
       <section id="ai-bridge" class="section">
-        <div class="container ai-conversation">
-          <h2 data-i18n="ai.dark">让 AI 把计划拆成待办</h2>
-          <p class="ai-intro"><span data-i18n="ai.subtitle">通过 WebDAV 接入 Claude Code 或 Cursor。</span> <a
+        <div class="container">
+          <div class="dual-head">
+            <h2 class="dual-blue" data-i18n="ai.blue">AI 助你事半功倍</h2>
+            <p class="dual-dark" data-i18n="ai.dark">让 Claude Code 和 Cursor 帮你管待办</p>
+          </div>
+
+          <div class="showcase-card">
+            <div class="showcase-grid">
+              <div class="showcase-text">
+                <h3 class="card-subhead" data-i18n="ai.title">一行命令，让 AI 帮你记待办</h3>
+                <p class="showcase-desc" data-i18n="ai.subtitle">
+                  用 <code>npx -y macrohard-todo-mcp</code> 连上你的 WebDAV，聊天时让 AI 拆步骤、记待办，电脑和手机自动同步。
+                </p>
+                <ul class="check-list">
+                  <li data-i18n="ai.point1">支持 MCP 协议，也附带独立的 <code>todo</code> 命令行</li>
+                  <li data-i18n="ai.point2">删任务、建清单前都会先问你确认，不怕误操作</li>
+                  <li data-i18n="ai.point3">在应用设置里一键复制配置，贴上就能用</li>
+                </ul>
+                <a
                   class="text-link"
                   href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ai-setup.zh-CN.md"
                   data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ai-setup.md"
@@ -445,31 +811,16 @@
                   target="_blank"
                   rel="noopener noreferrer"
                   data-i18n="ai.docsLink"
-                >
-                  接入指南 →
-                </a></p>
-          <div class="outcome-panel">
-            <p class="kicker" data-i18n="ai.example">对话示例</p>
-            <p class="example-prompt" data-i18n="ai.ask">帮我列个周末露营清单。</p>
-            <div class="example-answer">
-              <strong data-i18n="ai.task">准备周末露营</strong>
-              <label><input type="checkbox"><span data-i18n="ai.tent">检查帐篷和地钉</span></label>
-              <label><input type="checkbox"><span data-i18n="ai.food">买好食材和饮用水</span></label>
-              <label><input type="checkbox"><span data-i18n="ai.power">给充电宝充电</span></label>
-            </div>
-          </div>
-          <details class="outcome-more">
-            <summary data-i18n="ai.config">MCP 与 CLI 配置</summary>
-            <ul class="check-list">
-                  <li data-i18n="ai.point1">支持 MCP 和命令行。</li>
-                  <li data-i18n="ai.point2">删除任务、新建列表或分组前先确认。</li>
-                  <li data-i18n="ai.point3">可在设置中复制脱敏配置。</li>
-                </ul>
-            <div class="code-card">
+                >查看 AI 接入文档</a>
+              </div>
+
+              <div class="showcase-media">
+                <div class="code-card">
                   <div class="code-head">
                     <div class="code-tabs" role="tablist">
                       <button type="button" class="code-tab active" data-code-tab="mcp">MCP (.mcp.json)</button>
                       <button type="button" class="code-tab" data-code-tab="cli">CLI (todo)</button>
+                      <button type="button" class="code-tab" data-code-tab="chat" data-i18n="ai.tabChat">对话示例</button>
                     </div>
                     <button type="button" class="copy-btn" id="copy-code-btn" data-i18n="ai.copy">
                       复制
@@ -489,8 +840,111 @@
     }
   }
 }</code></pre>
+                  <div class="ai-chat-preview" id="ai-chat-preview" hidden>
+                    <div class="ai-msg ai-msg-user">
+                      <span class="ai-msg-role" data-i18n="ai.chatYou">你</span>
+                      <p data-i18n="ai.ask">帮我把这周末的露营准备拆成待办，加到「我的一天」。</p>
+                    </div>
+                    <div class="ai-msg ai-msg-bot">
+                      <span class="ai-msg-role">Claude Code · MCP</span>
+                      <div class="ai-task-card">
+                        <div class="ai-task-head">
+                          <strong data-i18n="ai.task">准备周末露营</strong>
+                          <span class="ai-task-badge" data-i18n="ai.synced">已写入 WebDAV</span>
+                        </div>
+                        <ul class="ai-step-list">
+                          <li data-i18n="ai.tent">检查帐篷和地钉</li>
+                          <li data-i18n="ai.food">采购食材与饮用水</li>
+                          <li data-i18n="ai.power">给充电宝充满电</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-          </details>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3x2 MINIMALIST LINEAR-ICON FEATURE GRID -->
+      <section id="features" class="section section-soft">
+        <div class="container">
+          <div class="dual-head">
+            <h2 class="dual-blue" data-i18n="grid.blue">本地优先，好用不妥协</h2>
+            <p class="dual-dark" data-i18n="grid.dark">日常用到的细节，全都准备好了</p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="f-card">
+              <div class="f-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+                </svg>
+              </div>
+              <h3 data-i18n="f1.title">本地优先</h3>
+              <p data-i18n="f1.desc">不注册账号、断网也能用。数据留在本地，桌面自动留存 21 天每日备份。</p>
+            </article>
+
+            <article class="f-card">
+              <div class="f-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+                </svg>
+              </div>
+              <h3 data-i18n="f2.title">自由同步</h3>
+              <p data-i18n="f2.desc">支持坚果云、Nextcloud、群晖 NAS 等任意 WebDAV，多设备修改自动合并。</p>
+            </article>
+
+            <article class="f-card">
+              <div class="f-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                  <line x1="16" x2="16" y1="2" y2="6" />
+                  <line x1="8" x2="8" y1="2" y2="6" />
+                  <line x1="3" x2="21" y1="10" y2="10" />
+                </svg>
+              </div>
+              <h3 data-i18n="f3.title">日历与调休</h3>
+              <p data-i18n="f3.desc">支持月历、周历与拖拽排期，内置农历和法定节假日调休，补班也不漏提醒。</p>
+            </article>
+
+            <article class="f-card">
+              <div class="f-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="7" height="7" x="3" y="3" rx="1" />
+                  <rect width="7" height="7" x="14" y="3" rx="1" />
+                  <rect width="7" height="7" x="14" y="14" rx="1" />
+                  <rect width="7" height="7" x="3" y="14" rx="1" />
+                </svg>
+              </div>
+              <h3 data-i18n="f4.title">双端小组件</h3>
+              <p data-i18n="f4.desc">电脑悬浮多开、Android 4 款主屏小组件，不进主界面也能看日程、勾待办。</p>
+            </article>
+
+            <article class="f-card">
+              <div class="f-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+              </div>
+              <h3 data-i18n="f5.title">搜索与笔记</h3>
+              <p data-i18n="f5.desc">支持中文全拼与首字母搜索，<code>Ctrl+F</code> 随手呼出，备注支持 Markdown 排版。</p>
+            </article>
+
+            <article class="f-card">
+              <div class="f-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" x2="12" y1="15" y2="3" />
+                </svg>
+              </div>
+              <h3 data-i18n="f6.title">随时带走</h3>
+              <p data-i18n="f6.desc">开放数据格式，随时一键导出完整 JSON 或 CSV，不被任何平台绑定。</p>
+            </article>
+          </div>
         </div>
       </section>
 
@@ -500,7 +954,8 @@
           <div class="dl-shell">
             <div class="dual-head dl-head">
               <span class="dl-version" id="release-badge">v0.3.0</span>
-              <h2 class="dual-blue" data-i18n="dl.title">下载 MacroHard Todo</h2>
+              <h2 class="dual-blue" data-i18n="dl.title">支持所有主流平台</h2>
+              <p class="dual-dark" data-i18n="dl.dark">免费开源，开箱即用</p>
             </div>
 
             <div class="dl-grid">
@@ -512,9 +967,10 @@
                     </span>
                     <span class="dl-name">Windows</span>
                   </div>
+                  <span class="dl-tag">x64</span>
                 </div>
-                <p class="dl-desc" data-i18n="dl.win">x64 · EXE</p>
-                <span class="dl-action" data-i18n="dl.get">下载 ↓</span>
+                <p class="dl-desc" data-i18n="dl.win">NSIS 安装包与绿色压缩包</p>
+                <span class="dl-action" data-i18n="dl.get">立即下载</span>
               </a>
 
               <a class="dl-card" data-platform="macos-arm" href="https://github.com/lei-ctyh/MacroHardTodo/releases/latest" target="_blank" rel="noopener noreferrer">
@@ -523,11 +979,12 @@
                     <span class="dl-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M2 17h20"/><path d="M8 21h8"/></svg>
                     </span>
-                    <span class="dl-name">macOS</span>
+                    <span class="dl-name">macOS Silicon</span>
                   </div>
+                  <span class="dl-tag">M1–M4</span>
                 </div>
-                <p class="dl-desc" data-i18n="dl.macArm">Apple Silicon · DMG</p>
-                <span class="dl-action" data-i18n="dl.get">下载 ↓</span>
+                <p class="dl-desc" data-i18n="dl.macArm">Apple Silicon 原生 .dmg</p>
+                <span class="dl-action" data-i18n="dl.get">立即下载</span>
               </a>
 
               <a class="dl-card" data-platform="macos-x64" href="https://github.com/lei-ctyh/MacroHardTodo/releases/latest" target="_blank" rel="noopener noreferrer">
@@ -536,11 +993,12 @@
                     <span class="dl-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M2 17h20"/><path d="M8 21h8"/></svg>
                     </span>
-                    <span class="dl-name">macOS</span>
+                    <span class="dl-name">macOS Intel</span>
                   </div>
+                  <span class="dl-tag">x64</span>
                 </div>
-                <p class="dl-desc" data-i18n="dl.macIntel">Intel · DMG</p>
-                <span class="dl-action" data-i18n="dl.get">下载 ↓</span>
+                <p class="dl-desc" data-i18n="dl.macIntel">Intel 机型 x64 .dmg</p>
+                <span class="dl-action" data-i18n="dl.get">立即下载</span>
               </a>
 
               <a class="dl-card" data-platform="linux" href="https://github.com/lei-ctyh/MacroHardTodo/releases/latest" target="_blank" rel="noopener noreferrer">
@@ -551,9 +1009,10 @@
                     </span>
                     <span class="dl-name">Linux</span>
                   </div>
+                  <span class="dl-tag">x64</span>
                 </div>
-                <p class="dl-desc" data-i18n="dl.linux">x64 · AppImage</p>
-                <span class="dl-action" data-i18n="dl.get">下载 ↓</span>
+                <p class="dl-desc" data-i18n="dl.linux">通用 AppImage 与 .deb</p>
+                <span class="dl-action" data-i18n="dl.get">立即下载</span>
               </a>
 
               <a class="dl-card" data-platform="android" href="https://github.com/lei-ctyh/MacroHardTodo/releases/latest" target="_blank" rel="noopener noreferrer">
@@ -564,9 +1023,10 @@
                     </span>
                     <span class="dl-name">Android</span>
                   </div>
+                  <span class="dl-tag">APK</span>
                 </div>
-                <p class="dl-desc" data-i18n="dl.android">arm64 · APK</p>
-                <span class="dl-action" data-i18n="dl.get">下载 ↓</span>
+                <p class="dl-desc" data-i18n="dl.android">独立 APK（默认 arm64-v8a，另含分架构包）</p>
+                <span class="dl-action" data-i18n="dl.get">立即下载</span>
               </a>
 
               <a class="dl-card" data-platform="ios" href="https://github.com/lei-ctyh/MacroHardTodo/releases/latest" target="_blank" rel="noopener noreferrer">
@@ -577,47 +1037,104 @@
                     </span>
                     <span class="dl-name">iOS</span>
                   </div>
+                  <span class="dl-tag">IPA</span>
                 </div>
-                <p class="dl-desc" data-i18n="dl.ios">16.4+ · 未签名 IPA</p>
-                <span class="dl-action" data-i18n="dl.get">下载 ↓</span>
+                <p class="dl-desc" data-i18n="dl.ios">iOS 16.4+ 未签名 IPA（AltStore / Sideloadly）</p>
+                <span class="dl-action" data-i18n="dl.get">立即下载</span>
               </a>
             </div>
 
             <div class="guide-links">
-              <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/README.zh-CN.md#下载与安装" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/README.md#installation" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/README.zh-CN.md#下载与安装" data-i18n="guide.install">安装指南</a>
-              <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.md" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md" data-i18n="guide.ios">iOS 侧载教程</a>
-              <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/releases/latest" data-i18n="guide.notes">更新日志</a>
+              <a
+                class="guide-link"
+                href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/README.zh-CN.md#下载与安装"
+                data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/README.md#installation"
+                data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/README.zh-CN.md#下载与安装"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="guide.install"
+              >安装指南</a>
+              <a
+                class="guide-link"
+                href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md"
+                data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.md"
+                data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="guide.ios"
+              >iOS 侧载教程</a>
+              <a
+                class="guide-link"
+                href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.zh-CN.md"
+                data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.md"
+                data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.zh-CN.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="guide.docs"
+              >完整文档中心</a>
+              <a
+                class="guide-link"
+                href="https://github.com/lei-ctyh/MacroHardTodo/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="guide.notes"
+              >更新日志</a>
             </div>
-            <p class="dl-note" data-i18n="dl.note">Windows 和 macOS 可能提示未签名。安装前可用 SHA256SUMS.txt 校验文件。</p>
+
+            <p class="dl-note" data-i18n="dl.note">
+              个人开源项目暂未购买商业签名，首次打开在 Windows SmartScreen 或 macOS 隐私设置里放行即可，可用 <code>SHA256SUMS.txt</code> 核对文件。
+            </p>
           </div>
         </div>
       </section>
 
-      <section class="section" id="faq">
-        <div class="container faq-list">
-          <h2 class="dual-blue" data-i18n="faq.title">常见问题</h2>
-          <details>
-            <summary data-i18n="faq.account">需要付费或注册吗？</summary>
-            <p data-i18n="faq.local">免费开源，无需注册，离线可用。</p>
-          </details>
-          <details>
-            <summary data-i18n="faq.devices">如何同步多台设备？</summary>
-            <p data-i18n="faq.sync">各设备使用同一个 WebDAV 账号和目录。先同步已有待办的设备。</p>
-            <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.zh-CN.md" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.md" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.zh-CN.md" data-i18n="guide.sync">配置 WebDAV →</a>
-          </details>
-          <details>
-            <summary data-i18n="faq.apple">iPhone 怎么安装？</summary>
-            <p data-i18n="faq.sign">在电脑上用 Sideloadly 签名并安装 IPA。免费 Apple ID 通常每 7 天需续签。</p>
-            <a class="guide-link" href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.md" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md" data-i18n="guide.ios">iOS 侧载教程</a>
-          </details>
-          <details>
-            <summary data-i18n="faq.ai">必须接入 AI 吗？</summary>
-            <p data-i18n="faq.optional">不用。只有让 AI 读写待办时才需要配置。</p>
-          </details>
-          <details>
-            <summary data-i18n="faq.backup">怎么备份待办？</summary>
-            <p data-i18n="faq.export">在桌面端导出 JSON，另行备份本地附件。</p>
-          </details>
+      <!-- FAQ SECTION -->
+      <section class="section section-faq" id="faq">
+        <div class="container">
+          <div class="dual-head">
+            <h2 class="dual-blue" data-i18n="faq.title">常见问题</h2>
+          </div>
+
+          <div class="faq-card">
+            <details>
+              <summary data-i18n="faq.account">需要付费或注册账号吗？</summary>
+              <p data-i18n="faq.local">完全免费开源（MIT 许可），无需注册账号，安装后即可离线使用。</p>
+            </details>
+            <details>
+              <summary data-i18n="faq.devices">如何在电脑和手机之间同步？</summary>
+              <p data-i18n="faq.sync">在各设备的设置中填入同一个 WebDAV 账号和目录即可自动合并同步。首次配置时建议先同步已有待办的设备。</p>
+              <a
+                class="guide-link"
+                href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.zh-CN.md"
+                data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.md"
+                data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/webdav.zh-CN.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="guide.sync"
+              >查看 WebDAV 配置教程</a>
+            </details>
+            <details>
+              <summary data-i18n="faq.apple">iPhone 怎么安装？</summary>
+              <p data-i18n="faq.sign">下载未签名 IPA 后，在电脑上用 Sideloadly 或 AltStore 签名安装（需 iOS 16.4+）。使用免费 Apple ID 通常每 7 天需续签一次。</p>
+              <a
+                class="guide-link"
+                href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md"
+                data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.md"
+                data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="guide.ios"
+              >查看 iOS 侧载教程</a>
+            </details>
+            <details>
+              <summary data-i18n="faq.ai">必须接入 AI 才能使用吗？</summary>
+              <p data-i18n="faq.optional">不需要。AI 桥接（MCP / CLI）完全是可选扩展，只有希望让 Claude Code 或 Cursor 读写你的待办时才需要配置。</p>
+            </details>
+            <details>
+              <summary data-i18n="faq.backup">怎么备份和导出我的待办？</summary>
+              <p data-i18n="faq.export">桌面端会自动保留最近 21 天每日快照，也可随时在设置中一键导出完整 JSON 或 CSV（本地附件可按存储指南一并备份）。</p>
+            </details>
+          </div>
         </div>
       </section>
     </main>
@@ -629,13 +1146,28 @@
           <img src="./assets/logo.png" alt="" width="22" height="22" />
           <span>MacroHard Todo</span>
           <span class="footer-sep">·</span>
-          <span data-i18n="footer.mit">MIT 开源许可</span>
+          <span data-i18n="footer.mit">MIT 开源 · 独立开源项目</span>
         </div>
         <div class="footer-links">
           <a href="https://github.com/lei-ctyh/MacroHardTodo" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a href="https://github.com/lei-ctyh/MacroHardTodo/releases" target="_blank" rel="noopener noreferrer" data-i18n="footer.releases">历史版本</a>
           <a href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/CHANGELOG.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.changelog">更新日志</a>
-          <a href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.zh-CN.md" data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.md" data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.zh-CN.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.aiDocs">MCP 文档</a>
+          <a
+            href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.zh-CN.md"
+            data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.md"
+            data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/README.zh-CN.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="footer.docs"
+          >使用文档</a>
+          <a
+            href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.zh-CN.md"
+            data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.md"
+            data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.zh-CN.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="footer.aiDocs"
+          >MCP 文档</a>
           <a href="https://linux.do/" target="_blank" rel="noopener noreferrer">LINUX DO</a>
         </div>
       </div>

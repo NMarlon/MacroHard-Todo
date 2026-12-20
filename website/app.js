@@ -1,62 +1,75 @@
 (() => {
-  const views = [...document.querySelectorAll(".showcase-switch button")];
-  function selectView(selected) {
-    for (const button of views) {
-      const active = button === selected;
-      button.setAttribute("aria-pressed", String(active));
-      document.getElementById(button.getAttribute("aria-controls")).hidden = !active;
-    }
-  }
-  views.forEach(button => button.addEventListener("click", () => selectView(button)));
-  document.querySelector('a[href="#live-demo-stage"]').addEventListener("click", () => selectView(views[0]));
-
   const I18N = {
     en: {
-      "nav.features": "Features",
+      "nav.highlights": "Highlights",
       "nav.migration": "Migration",
-      "nav.docs": "Docs",
-      "nav.faq": "FAQ",
-      "guide.sync": "Set up WebDAV →",
-      "guide.mig": "Migration guide →",
-      "guide.ios": "iOS installation",
-      "guide.notes": "Release notes",
-      "guide.install": "Installation guide",
-      "faq.title": "Frequently asked questions",
-      "faq.account": "Is it free?",
-      "faq.local": "Free and open source. Use it offline without an account.",
-      "faq.devices": "How do I sync devices?",
-      "faq.sync": "Use one WebDAV account and folder. Sync the device with your tasks first.",
-      "faq.apple": "How do I install on iPhone?",
-      "faq.sign": "Sign and install the IPA from your computer with Sideloadly. Free Apple IDs usually require renewal every seven days.",
-      "faq.ai": "Do I need AI?",
-      "faq.optional": "No. Only connect an assistant if you want it to manage tasks.",
-      "faq.backup": "How do I back up tasks?",
-      "faq.export": "Export JSON on desktop and copy local attachments separately.",
       "nav.themes": "Wallpapers",
       "nav.ai": "AI & MCP",
+      "nav.features": "Features",
       "nav.download": "Download",
+      "nav.faq": "FAQ",
       "nav.github": "GitHub",
-      "hero.title": "Your day, in one place.",
-      "hero.subtitle": "Free and open source. Works offline. Your data stays with you.",
+      "hero.title": "MacroHard Todo",
+      "hero.subtitle":
+        "Open-source, clean, and local-first — the natural next home for Microsoft To Do users.",
       "hero.downloadCta": "Download Free",
-      "hero.try": "Try it here ↓",
-      "live.badge": "Try checking off a task",
+      "hero.githubCta": "Star on GitHub",
       "live.reset": "Reset",
-      "live.fullscreen": "Full screen ↗",
-      "mig.title": "Bring your lists from Microsoft To Do",
-      "mig.subtitle": "Set up a Microsoft Entra client ID, then choose which lists to import.",
-      "mig.point1": "Lists, steps, due dates, reminders, supported repeat rules and plain-text notes",
-      "mig.point2": "Handle attachments, list groups, flagged email and My Day history separately.",
-      "mig.result": "Sample import · 4 lists · 35 tasks",
-      "mig.try": "Preview the import steps",
-      "ai.example": "Example conversation",
-      "ai.ask": "Make a checklist for our camping trip.",
-      "ai.task": "Pack for weekend camping",
-      "ai.tent": "Check the tent and stakes",
-      "ai.food": "Buy food and drinking water",
-      "ai.power": "Charge the power bank",
-      "ai.config": "MCP & CLI examples",
-      "mig.point3": "Connects directly from your machine to Microsoft — no third-party relay",
+      "live.fullscreen": "Full screen",
+
+      "hl.blue": "Tasks and events, effortlessly aligned",
+      "hl.dark": "Calendar, widgets, and multi-device sync",
+      "hl.tabCalendar": "Calendar & Planning",
+      "hl.tabWidgets": "Desktop & Phone Widgets",
+      "hl.tabSync": "Sync & Local Backup",
+      "hl.calTitle": "Events and tasks, clear at a glance",
+      "hl.calP1": "Switch between month, week, and agenda views with lunar & holiday markers",
+      "hl.calP2": "Workday repeat skips holidays and follows makeup workdays automatically",
+      "hl.calP3": "Open a week timeline beside your list and drag tasks into time blocks",
+      "hl.calLink": "Desktop shortcuts guide",
+      "hl.calAlt": "Calendar month view showing multi-day events, meetings, and due tasks",
+      "hl.calWeekAlt": "Side-by-side task list and week timeline with focus timeblocks",
+      "hl.calModeMonth": "Month View",
+      "hl.calModeWeek": "Week Planner",
+
+      "hl.widTitle": "Pin your day, check off in place",
+      "hl.widP1": "Open multiple floating desktop widgets — pinned on top or docked",
+      "hl.widP2": "4 scrollable Android home widgets with one-tap check-off",
+      "hl.widP3": "Customize opacity and list per widget, synced live with the app",
+      "hl.widTabMonth": "Month Widget",
+      "hl.widTabList": "List Widget",
+      "hl.widMonthAlt": "Real desktop month widget with calendar grid and selected day agenda",
+      "hl.widListAlt": "Real desktop list widget showing today's events and tasks",
+
+      "hl.syncTitle": "Your data, synced on your terms",
+      "hl.syncP1": "No account needed, works offline; sync straight to your own WebDAV",
+      "hl.syncP2": "Desktop, phone, and AI share one folder and merge edits cleanly",
+      "hl.syncP3": "21 days of automatic desktop backups, plus JSON / CSV export anytime",
+      "hl.syncLink": "Set up WebDAV sync",
+      "hl.storageLink": "Storage & backups",
+      "hl.syncNow": "Simulate sync",
+      "hl.syncDesktop": "Desktop",
+      "hl.syncMobile": "Mobile",
+      "hl.syncReady": "Synced",
+      "hl.syncSyncing": "Syncing...",
+      "hl.syncMerged": "Just merged",
+      "hl.syncEvent1": "Weekly team meeting",
+      "hl.syncTask1": "Prepare next week's demo",
+      "hl.syncTask3": "Pick up parcel after work",
+      "hl.syncTask2": "Summarize review notes",
+      "hl.syncHubTitle": "Your WebDAV Folder",
+      "hl.syncProv1": "Jianguoyun",
+      "hl.syncProv3": "Synology NAS",
+      "hl.syncProv4": "AI Agent (MCP)",
+
+      "mig.title": "Move over from Microsoft To Do",
+      "mig.subtitle":
+        "Sign in once with Microsoft, pick the lists to keep, and bring everything home locally.",
+      "mig.point1": "Keeps lists, subtasks, due dates, reminders, and notes intact",
+      "mig.point2": "Preview and pick lists first — re-imports skip duplicates automatically",
+      "mig.point3": "Connects straight from your device to Microsoft, no middleman",
+      "guide.mig": "Migration guide",
+
       "migSim.title": "Migrate from Microsoft To Do",
       "migSim.step1": "Configure",
       "migSim.step2": "Authorize",
@@ -83,10 +96,16 @@
       "migSim.cancel": "Cancel",
       "migSim.signIn": "Sign in with Microsoft",
       "migSim.doneBtn": "Done",
-      "themes.blue": "Make each list yours",
-      "themes.dark": "Pick a wallpaper or use your own photo.",
+
+      "themes.blue": "Curated wallpapers, or make it your own",
+      "themes.dark": "Desktop and mobile, tailored to every list",
       "themes.mobile": "Phone",
       "themes.pc": "Desktop",
+      "themes.cardTitle": "Consistent across PC & phone",
+      "themes.point1": "14 original wallpapers crafted for both desktop and mobile",
+      "themes.point2": "14 solid color themes, or set any photo of your own",
+      "themes.point3": "Style each list independently and keep it synced across devices",
+
       "wp.dawn": "Dawn",
       "wp.sea": "Sea",
       "wp.forest": "Forest",
@@ -101,41 +120,80 @@
       "wp.sakura": "Sakura",
       "wp.canyon": "Canyon",
       "wp.nebula": "Nebula",
-      "ai.dark": "Turn a request into a checklist with AI",
-      "ai.subtitle": "Connect Claude Code or Cursor via WebDAV.",
-      "ai.point1": "Supports stdio & HTTP MCP modes plus a standalone <code>todo</code> CLI",
-      "ai.point2": "Deleting tasks or creating lists/groups asks for confirmation first",
-      "ai.point3": "Copy a redacted config snippet right from app Settings",
-      "ai.docsLink": "Setup guide →",
+
+      "ai.blue": "Work faster with AI",
+      "ai.dark": "Let Claude Code & Cursor manage your tasks",
+      "ai.title": "One command to let AI manage tasks",
+      "ai.subtitle":
+        "Connect your WebDAV with <code>npx -y macrohard-todo-mcp</code>. Ask your agent to capture or break down tasks while every device stays updated.",
+      "ai.point1": "Works over MCP and ships with a standalone <code>todo</code> CLI",
+      "ai.point2": "Always asks before deleting tasks or creating new lists",
+      "ai.point3": "Copy a ready-to-paste config straight from app Settings",
+      "ai.docsLink": "AI Bridge docs",
+      "ai.tabChat": "Example",
       "ai.copy": "Copy",
       "ai.copied": "Copied",
-      "scene.today": "My Day",
-      "scene.widget": "Widgets",
-      "scene.desc": "Check off tasks on your Windows desktop or Android home screen.",
-      "scene.widgetAlt": "My Day desktop widget showing meetings and tasks",
-      "scene.sample": "Sync",
-      "scene.service": "Sync tasks and events with your own WebDAV storage.",
-      "scene.setup": "Set up WebDAV →",
-      "scene.pc": "My Day on desktop",
-      "scene.phone": "My Day on Android",
-      "scene.calendar": "Calendar",
-      "scene.dates": "See meetings and deadlines on the same calendar.",
-      "scene.alt": "Calendar view with events and date markers",
-      "scene.zoom": "Full calendar ↗",
-      "scene.guide": "Storage & backups →",
-      "scene.keys": "Desktop shortcuts →",
-      "dl.title": "Download MacroHard Todo",
-      "dl.win": "x64 · EXE",
-      "dl.macArm": "Apple Silicon · DMG",
-      "dl.macIntel": "Intel · DMG",
-      "dl.linux": "x64 · AppImage",
-      "dl.android": "arm64 · APK",
-      "dl.ios": "16.4+ · Unsigned IPA",
-      "dl.get": "Download ↓",
-      "dl.note": "Unsigned installers may trigger Windows or macOS warnings. Check SHA256SUMS.txt before installing.",
-      "footer.mit": "MIT License",
+      "ai.chatYou": "You",
+      "ai.ask": "Break down our weekend camping prep into a checklist and add it to My Day.",
+      "ai.task": "Pack for weekend camping",
+      "ai.synced": "Synced via WebDAV",
+      "ai.tent": "Check the tent and stakes",
+      "ai.food": "Buy food and drinking water",
+      "ai.power": "Charge the power bank",
+
+      "grid.blue": "Local-first, without compromises",
+      "grid.dark": "Every detail built for real daily use",
+      "f1.title": "Local-first",
+      "f1.desc": "No account required, works offline. Data stays on your device with 21 days of desktop backups.",
+      "f2.title": "Sync your way",
+      "f2.desc": "Connect Jianguoyun, Nextcloud, Synology NAS, or any WebDAV server with automatic merge.",
+      "f3.title": "Calendar & planning",
+      "f3.desc": "Month and week views, drag-to-schedule blocks, lunar dates, and holiday-aware repeat rules.",
+      "f4.title": "Desktop & phone widgets",
+      "f4.desc": "Floating desktop widgets and 4 native Android home widgets for quick glancing and check-off.",
+      "f5.title": "Search & Markdown",
+      "f5.desc": "Fast global search with Pinyin matching, <code>Ctrl+F</code> shortcut, and clean Markdown notes.",
+      "f6.title": "Always portable",
+      "f6.desc": "Open format with one-click JSON and CSV export — never locked into any platform.",
+
+      "dl.title": "Available on every platform",
+      "dl.dark": "Free, open source, ready out of the box",
+      "dl.win": "NSIS installer & portable ZIP",
+      "dl.macArm": "Native Apple Silicon .dmg",
+      "dl.macIntel": "Intel x64 .dmg",
+      "dl.linux": "Universal AppImage & .deb",
+      "dl.android": "Standalone APK (arm64-v8a default, plus ABI splits)",
+      "dl.ios": "iOS 16.4+ unsigned IPA (AltStore / Sideloadly)",
+      "dl.get": "Download",
+      "dl.note":
+        "As an independent open-source project without commercial code signing, allow once in Windows SmartScreen or macOS Privacy settings. Verify with <code>SHA256SUMS.txt</code>.",
+
+      "guide.install": "Installation guide",
+      "guide.ios": "iOS sideload guide",
+      "guide.docs": "Documentation hub",
+      "guide.notes": "Release notes",
+      "guide.sync": "Set up WebDAV",
+
+      "faq.title": "Frequently asked questions",
+      "faq.account": "Is it free? Do I need an account?",
+      "faq.local": "Completely free and open source under the MIT license. Use it offline with no account required.",
+      "faq.devices": "How do I sync across devices?",
+      "faq.sync":
+        "Configure the same WebDAV account and directory on each device to merge edits automatically. Sync the device that already holds your tasks first.",
+      "faq.apple": "How do I install on iPhone?",
+      "faq.sign":
+        "Sign and install the unsigned IPA from your computer using Sideloadly or AltStore (requires iOS 16.4+). Free Apple IDs usually require renewal every 7 days.",
+      "faq.ai": "Do I have to connect AI to use it?",
+      "faq.optional":
+        "Not at all. The MCP server and CLI are completely optional — only configure them if you want Claude Code or Cursor to manage tasks for you.",
+      "faq.backup": "How do I back up or export my tasks?",
+      "faq.export":
+        "Desktop automatically keeps 21 days of daily snapshots, and you can export full JSON or CSV anytime from Settings (back up local attachments separately).",
+
+      "footer.mit": "MIT License · Independent Open-Source Project",
       "footer.releases": "Releases",
       "footer.changelog": "Changelog",
+      "footer.docs": "Docs",
       "footer.aiDocs": "MCP Docs",
       "os.windows": "Download for Windows",
       "os.macos": "Download for macOS",
@@ -144,51 +202,73 @@
       "os.ios": "Download for iOS",
     },
     zh: {
-      "nav.features": "功能介绍",
-      "nav.migration": "数据迁移",
-      "nav.docs": "使用文档",
-      "nav.faq": "常见问题",
-      "guide.sync": "配置 WebDAV →",
-      "guide.mig": "查看迁移步骤 →",
-      "guide.ios": "iOS 侧载教程",
-      "guide.notes": "更新日志",
-      "guide.install": "安装指南",
-      "faq.title": "常见问题",
-      "faq.account": "需要付费或注册吗？",
-      "faq.local": "免费开源，无需注册，离线可用。",
-      "faq.devices": "如何同步多台设备？",
-      "faq.sync": "各设备使用同一个 WebDAV 账号和目录。先同步已有待办的设备。",
-      "faq.apple": "iPhone 怎么安装？",
-      "faq.sign": "在电脑上用 Sideloadly 签名并安装 IPA。免费 Apple ID 通常每 7 天需续签。",
-      "faq.ai": "必须接入 AI 吗？",
-      "faq.optional": "不用。只有让 AI 读写待办时才需要配置。",
-      "faq.backup": "怎么备份待办？",
-      "faq.export": "在桌面端导出 JSON，另行备份本地附件。",
+      "nav.highlights": "核心亮点",
+      "nav.migration": "一键迁移",
       "nav.themes": "原创壁纸",
       "nav.ai": "AI 接入",
+      "nav.features": "功能一览",
       "nav.download": "下载应用",
+      "nav.faq": "常见问题",
       "nav.github": "GitHub",
-      "hero.title": "待办和日程，一起安排。",
-      "hero.subtitle": "免费开源，离线可用。数据留在自己手里。",
+      "hero.title": "MacroHard Todo",
+      "hero.subtitle": "开源、简洁、安全的本地待办，Microsoft To Do 用户的下一站。",
       "hero.downloadCta": "立即下载",
-      "hero.try": "在线体验 ↓",
-      "live.badge": "试试勾选待办",
+      "hero.githubCta": "GitHub 点亮 Star",
       "live.reset": "重置",
-      "live.fullscreen": "全屏 ↗",
-      "mig.title": "导入 Microsoft To Do 清单",
-      "mig.subtitle": "配置 Microsoft Entra 客户端 ID 后，选择要导入的清单。",
-      "mig.point1": "保留子步骤、截止日期、提醒、支持的重复规则和纯文本备注。",
-      "mig.point2": "附件、分组、已标记邮件和「我的一天」历史需另行处理。",
-      "mig.result": "导入示例 · 4 个清单 · 35 项任务",
-      "mig.try": "预览导入流程",
-      "ai.example": "对话示例",
-      "ai.ask": "帮我列个周末露营清单。",
-      "ai.task": "准备周末露营",
-      "ai.tent": "检查帐篷和地钉",
-      "ai.food": "买好食材和饮用水",
-      "ai.power": "给充电宝充电",
-      "ai.config": "MCP 与 CLI 配置",
-      "mig.point3": "直接连接微软，无需中转。",
+      "live.fullscreen": "全屏",
+
+      "hl.blue": "待办与日程，顺手安排好",
+      "hl.dark": "日历、小组件与多端同步",
+      "hl.tabCalendar": "日历与排期",
+      "hl.tabWidgets": "双端小组件",
+      "hl.tabSync": "多端同步与备份",
+      "hl.calTitle": "日程和待办，一页看清",
+      "hl.calP1": "月历、周历、列表随时切换，自带农历与调休",
+      "hl.calP2": "按法定工作日重复，放假跳过、补班照常提醒",
+      "hl.calP3": "在列表旁展开周历，把待办直接拖进时间段",
+      "hl.calLink": "桌面快捷键指南",
+      "hl.calAlt": "2026 年 10 月日历视图，包含国庆假期、周六补班角标、跨天日程与待办任务",
+      "hl.calWeekAlt": "清单旁展开全高周历排期，展示专注时间块与日程时间轴",
+      "hl.calModeMonth": "月历 · 调休",
+      "hl.calModeWeek": "周历排期",
+
+      "hl.widTitle": "钉在桌面上，随手勾选",
+      "hl.widP1": "电脑桌面可同时放多个小组件，置顶或贴桌面",
+      "hl.widP2": "Android 主屏 4 款原生小组件，点一下就勾选",
+      "hl.widP3": "透明度和显示清单各自独立，改动即时同步",
+      "hl.widTabMonth": "月历小组件",
+      "hl.widTabList": "清单小组件",
+      "hl.widMonthAlt": "真实桌面月历小组件，左侧月历视图、右侧当日日程与待办",
+      "hl.widListAlt": "真实桌面清单小组件，展示今日日程与待办任务",
+
+      "hl.syncTitle": "数据归你，换设备接着用",
+      "hl.syncP1": "不用注册，离线照用；同步直连自己的网盘",
+      "hl.syncP2": "电脑、手机和 AI 共用同一目录，改完自动合并",
+      "hl.syncP3": "桌面自动留存 21 天备份，随时导出 JSON / CSV",
+      "hl.syncLink": "配置 WebDAV 同步",
+      "hl.storageLink": "备份与存储说明",
+      "hl.syncNow": "模拟同步",
+      "hl.syncDesktop": "桌面端",
+      "hl.syncMobile": "移动端",
+      "hl.syncReady": "已同步",
+      "hl.syncSyncing": "同步中...",
+      "hl.syncMerged": "刚刚已合并",
+      "hl.syncEvent1": "项目周会",
+      "hl.syncTask1": "准备下周演示 Demo",
+      "hl.syncTask3": "下班路上取快递",
+      "hl.syncTask2": "整理架构评审纪要",
+      "hl.syncHubTitle": "你自己的 WebDAV 目录",
+      "hl.syncProv1": "坚果云",
+      "hl.syncProv3": "群晖 NAS",
+      "hl.syncProv4": "AI Agent (MCP)",
+
+      "mig.title": "从微软 To Do 无缝搬家",
+      "mig.subtitle": "授权一次微软账号，勾选要带走的清单，完整导回本地。",
+      "mig.point1": "保留清单、子步骤、截止日期、提醒和备注",
+      "mig.point2": "导入前自由勾选，重复导入自动去重",
+      "mig.point3": "本机直连微软接口，不经过任何第三方中转",
+      "guide.mig": "查看迁移指南",
+
       "migSim.title": "从微软 To Do 迁移",
       "migSim.step1": "配置",
       "migSim.step2": "授权",
@@ -215,10 +295,16 @@
       "migSim.cancel": "取消",
       "migSim.signIn": "登录微软账号",
       "migSim.doneBtn": "完成",
-      "themes.blue": "给清单换个背景",
-      "themes.dark": "14 套原创壁纸，也可以用自己的照片。",
-      "themes.mobile": "手机",
-      "themes.pc": "电脑",
+
+      "themes.blue": "精美壁纸，也能随心自定义",
+      "themes.dark": "电脑与手机，每一页都赏心悦目",
+      "themes.mobile": "手机预览",
+      "themes.pc": "电脑预览",
+      "themes.cardTitle": "双端一致，随心换肤",
+      "themes.point1": "14 套原创壁纸，电脑横屏与手机竖屏专属适配",
+      "themes.point2": "14 套纯色主题，也支持用自己的照片当背景",
+      "themes.point3": "每个清单独立换肤，电脑和手机保持一致",
+
       "wp.dawn": "破晓",
       "wp.sea": "海面",
       "wp.forest": "森林",
@@ -233,41 +319,80 @@
       "wp.sakura": "樱暮",
       "wp.canyon": "峡谷",
       "wp.nebula": "星云",
-      "ai.dark": "让 AI 把计划拆成待办",
-      "ai.subtitle": "通过 WebDAV 接入 Claude Code 或 Cursor。",
-      "ai.point1": "支持 MCP 和命令行。",
-      "ai.point2": "删除任务、新建列表或分组前先确认。",
-      "ai.point3": "可在设置中复制脱敏配置。",
-      "ai.docsLink": "接入指南 →",
+
+      "ai.blue": "AI 助你事半功倍",
+      "ai.dark": "让 Claude Code 和 Cursor 帮你管待办",
+      "ai.title": "一行命令，让 AI 帮你记待办",
+      "ai.subtitle":
+        "用 <code>npx -y macrohard-todo-mcp</code> 连上你的 WebDAV，聊天时让 AI 拆步骤、记待办，电脑和手机自动同步。",
+      "ai.point1": "支持 MCP 协议，也附带独立的 <code>todo</code> 命令行",
+      "ai.point2": "删任务、建清单前都会先问你确认，不怕误操作",
+      "ai.point3": "在应用设置里一键复制配置，贴上就能用",
+      "ai.docsLink": "查看 AI 接入文档",
+      "ai.tabChat": "对话示例",
       "ai.copy": "复制",
       "ai.copied": "已复制",
-      "scene.today": "我的一天",
-      "scene.widget": "小组件",
-      "scene.desc": "在 Windows 桌面或 Android 主屏直接勾选待办。",
-      "scene.widgetAlt": "桌面清单小组件中的日程和待办",
-      "scene.sample": "多端同步",
-      "scene.service": "用自己的 WebDAV 同步日程和待办。",
-      "scene.setup": "配置 WebDAV →",
-      "scene.pc": "桌面端的「我的一天」",
-      "scene.phone": "Android 的「我的一天」",
-      "scene.calendar": "日历",
-      "scene.dates": "按法定工作日重复，假期跳过，补班照常提醒。",
-      "scene.alt": "2026 年 10 月日历，1 至 7 日放假，10 日补班",
-      "scene.zoom": "查看完整月历 ↗",
-      "scene.guide": "备份与存储 →",
-      "scene.keys": "桌面快捷键 →",
-      "dl.title": "下载 MacroHard Todo",
-      "dl.win": "x64 · EXE",
-      "dl.macArm": "Apple Silicon · DMG",
-      "dl.macIntel": "Intel · DMG",
-      "dl.linux": "x64 · AppImage",
-      "dl.android": "arm64 · APK",
-      "dl.ios": "16.4+ · 未签名 IPA",
-      "dl.get": "下载 ↓",
-      "dl.note": "Windows 和 macOS 可能提示未签名。安装前可用 SHA256SUMS.txt 校验文件。",
-      "footer.mit": "MIT 开源许可",
+      "ai.chatYou": "你",
+      "ai.ask": "帮我把这周末的露营准备拆成待办，加到「我的一天」。",
+      "ai.task": "准备周末露营",
+      "ai.synced": "已写入 WebDAV",
+      "ai.tent": "检查帐篷和地钉",
+      "ai.food": "采购食材与饮用水",
+      "ai.power": "给充电宝充满电",
+
+      "grid.blue": "本地优先，好用不妥协",
+      "grid.dark": "日常用到的细节，全都准备好了",
+      "f1.title": "本地优先",
+      "f1.desc": "不注册账号、断网也能用。数据留在本地，桌面自动留存 21 天每日备份。",
+      "f2.title": "自由同步",
+      "f2.desc": "支持坚果云、Nextcloud、群晖 NAS 等任意 WebDAV，多设备修改自动合并。",
+      "f3.title": "日历与调休",
+      "f3.desc": "支持月历、周历与拖拽排期，内置农历和法定节假日调休，补班也不漏提醒。",
+      "f4.title": "双端小组件",
+      "f4.desc": "电脑悬浮多开、Android 4 款主屏小组件，不进主界面也能看日程、勾待办。",
+      "f5.title": "搜索与笔记",
+      "f5.desc": "支持中文全拼与首字母搜索，<code>Ctrl+F</code> 随手呼出，备注支持 Markdown 排版。",
+      "f6.title": "随时带走",
+      "f6.desc": "开放数据格式，随时一键导出完整 JSON 或 CSV，不被任何平台绑定。",
+
+      "dl.title": "支持所有主流平台",
+      "dl.dark": "免费开源，开箱即用",
+      "dl.win": "NSIS 安装包与绿色压缩包",
+      "dl.macArm": "Apple Silicon 原生 .dmg",
+      "dl.macIntel": "Intel 机型 x64 .dmg",
+      "dl.linux": "通用 AppImage 与 .deb",
+      "dl.android": "独立 APK（默认 arm64-v8a，另含分架构包）",
+      "dl.ios": "iOS 16.4+ 未签名 IPA（AltStore / Sideloadly）",
+      "dl.get": "立即下载",
+      "dl.note":
+        "个人开源项目暂未购买商业签名，首次打开在 Windows SmartScreen 或 macOS 隐私设置里放行即可，可用 <code>SHA256SUMS.txt</code> 核对文件。",
+
+      "guide.install": "安装指南",
+      "guide.ios": "iOS 侧载教程",
+      "guide.docs": "完整文档中心",
+      "guide.notes": "更新日志",
+      "guide.sync": "查看 WebDAV 配置教程",
+
+      "faq.title": "常见问题",
+      "faq.account": "需要付费或注册账号吗？",
+      "faq.local": "完全免费开源（MIT 许可），无需注册账号，安装后即可离线使用。",
+      "faq.devices": "如何在电脑和手机之间同步？",
+      "faq.sync":
+        "在各设备的设置中填入同一个 WebDAV 账号和目录即可自动合并同步。首次配置时建议先同步已有待办的设备。",
+      "faq.apple": "iPhone 怎么安装？",
+      "faq.sign":
+        "下载未签名 IPA 后，在电脑上用 Sideloadly 或 AltStore 签名安装（需 iOS 16.4+）。使用免费 Apple ID 通常每 7 天需续签一次。",
+      "faq.ai": "必须接入 AI 才能使用吗？",
+      "faq.optional":
+        "不需要。AI 桥接（MCP / CLI）完全是可选扩展，只有希望让 Claude Code 或 Cursor 读写你的待办时才需要配置。",
+      "faq.backup": "怎么备份和导出我的待办？",
+      "faq.export":
+        "桌面端会自动保留最近 21 天每日快照，也可随时在设置中一键导出完整 JSON 或 CSV（本地附件可按存储指南一并备份）。",
+
+      "footer.mit": "MIT 开源 · 独立开源项目",
       "footer.releases": "历史版本",
       "footer.changelog": "更新日志",
+      "footer.docs": "使用文档",
       "footer.aiDocs": "MCP 文档",
       "os.windows": "下载 Windows 版",
       "os.macos": "下载 macOS 版",
@@ -314,6 +439,8 @@ todo add "Call Mom" --remind-in 30m`,
 
   let currentCodeTab = "mcp";
   let currentWp = "alpine";
+  let currentCalMode = "month";
+  let currentWidMode = "month";
   let liveLoadedLang = null;
 
   function detectOS() {
@@ -342,6 +469,50 @@ todo add "Call Mom" --remind-in 30m`,
     }
   }
 
+  function applyHighlightShots(lang, dict) {
+    const calLink = document.getElementById("hl-calendar-link");
+    const calMonthImg = document.getElementById("hl-calendar-img-month");
+    const calWeekImg = document.getElementById("hl-calendar-img-week");
+    const monthSrc = `./screenshots/calendar-${lang}.png`;
+    const weekSrc = `./screenshots/calendar-week-${lang}.png`;
+    const isWeek = currentCalMode === "week";
+
+    if (calMonthImg) {
+      calMonthImg.src = monthSrc;
+      calMonthImg.alt = dict["hl.calAlt"];
+      calMonthImg.hidden = isWeek;
+    }
+    if (calWeekImg) {
+      calWeekImg.src = weekSrc;
+      calWeekImg.alt = dict["hl.calWeekAlt"];
+      calWeekImg.hidden = !isWeek;
+    }
+    if (calLink) {
+      calLink.href = isWeek ? weekSrc : monthSrc;
+    }
+
+    const widLink = document.getElementById("hl-widget-link");
+    const widMonthImg = document.getElementById("hl-widget-img-month");
+    const widListImg = document.getElementById("hl-widget-img-list");
+    const widMonthSrc = `./screenshots/widget-month-${lang}.png`;
+    const widListSrc = `./screenshots/widget-${lang}.png`;
+    const isWidList = currentWidMode === "list";
+
+    if (widMonthImg) {
+      widMonthImg.src = widMonthSrc;
+      widMonthImg.alt = dict["hl.widMonthAlt"];
+      widMonthImg.hidden = isWidList;
+    }
+    if (widListImg) {
+      widListImg.src = widListSrc;
+      widListImg.alt = dict["hl.widListAlt"];
+      widListImg.hidden = !isWidList;
+    }
+    if (widLink) {
+      widLink.href = isWidList ? widListSrc : widMonthSrc;
+    }
+  }
+
   function applyLanguage(lang) {
     currentLang = lang;
     try {
@@ -354,17 +525,8 @@ todo add "Call Mom" --remind-in 30m`,
         : "MacroHard Todo — Local-First To-Do App";
 
     const dict = I18N[lang];
-    const widget = document.querySelector(".scene-field");
-    const widgetImage = widget.querySelector("img");
-    widgetImage.src = widget.href = "./screenshots/widget-" + lang + ".png";
-    widgetImage.alt = dict["scene.widgetAlt"];
-    const [desktop, phone] = document.querySelectorAll(".device-pair img");
-    desktop.alt = dict["scene.pc"];
-    phone.alt = dict["scene.phone"];
-    const calendarShot = document.querySelector(".scene-shot");
-    const calendarImage = calendarShot.querySelector("img");
-    calendarImage.alt = dict["scene.alt"];
-    calendarImage.src = calendarShot.href = "./screenshots/calendar-" + lang + ".png";
+    applyHighlightShots(lang, dict);
+
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       const key = el.getAttribute("data-i18n");
       if (!key || !(key in dict)) return;
@@ -387,6 +549,7 @@ todo add "Call Mom" --remind-in 30m`,
       dlLabel.textContent = dict[`os.${os}`];
     }
 
+    applyHighlightShots(lang, dict);
     applyWallpaperShots();
     requestAnimationFrame(centerActiveWallpaperTab);
 
@@ -439,8 +602,154 @@ todo add "Call Mom" --remind-in 30m`,
     });
   }
 
-  // Real screenshots: PC captured from the web build, mobile captured over adb.
-  // Each wallpaper preset has one pair per language under /screenshots/wallpapers/.
+  // Highlights section tabs (Calendar / Widgets / Sync)
+  const sceneTabs = [...document.querySelectorAll(".scene-tab[aria-controls]")];
+  function selectSceneTab(selected) {
+    sceneTabs.forEach((tab) => {
+      const active = tab === selected;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+      const panelId = tab.getAttribute("aria-controls");
+      const panel = panelId ? document.getElementById(panelId) : null;
+      if (panel) {
+        panel.hidden = !active;
+        panel.classList.toggle("active", active);
+      }
+    });
+  }
+  sceneTabs.forEach((tab, idx) => {
+    tab.addEventListener("click", () => selectSceneTab(tab));
+    tab.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      const nextIdx = (idx + (e.key === "ArrowRight" ? 1 : -1) + sceneTabs.length) % sceneTabs.length;
+      sceneTabs[nextIdx].focus();
+      selectSceneTab(sceneTabs[nextIdx]);
+    });
+  });
+
+  // Panel 1: Calendar Month / Week Timeblocking switcher
+  const calModeBtns = [...document.querySelectorAll("[data-cal-mode]")];
+  const calStage = document.getElementById("cal-stage");
+  calModeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.getAttribute("data-cal-mode") || "month";
+      currentCalMode = mode;
+      if (calStage) calStage.dataset.calView = mode;
+      calModeBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      applyHighlightShots(currentLang, I18N[currentLang]);
+    });
+  });
+
+  // Panel 2: Real DesktopWidget Month / List switcher
+  const widModeBtns = [...document.querySelectorAll("[data-wid-mode]")];
+  const widStage = document.getElementById("widget-stage");
+  widModeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.getAttribute("data-wid-mode") || "month";
+      currentWidMode = mode;
+      if (widStage) widStage.dataset.widMode = mode;
+      widModeBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      applyHighlightShots(currentLang, I18N[currentLang]);
+    });
+  });
+
+  // Interactive WebDAV Sync topology demo
+  const syncCanvas = document.getElementById("sync-canvas");
+  const syncDesktopNode = document.getElementById("sync-node-desktop");
+  const syncMobileNode = document.getElementById("sync-node-mobile");
+  const syncDesktopStatus = document.getElementById("sync-status-desktop");
+  const syncMobileStatus = document.getElementById("sync-status-mobile");
+  const syncTriggerBtn = document.getElementById("sync-trigger-btn");
+  let syncTimer = null;
+  let syncSettleTimer = null;
+
+  function runSyncDemo(taskKey, checked, source) {
+    if (!syncCanvas) return;
+    const dict = I18N[currentLang];
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const target = source === "desktop" ? "mobile" : "desktop";
+    const srcNode = source === "desktop" ? syncDesktopNode : syncMobileNode;
+    const dstNode = target === "desktop" ? syncDesktopNode : syncMobileNode;
+    const srcStatus = source === "desktop" ? syncDesktopStatus : syncMobileStatus;
+    const dstStatus = target === "desktop" ? syncDesktopStatus : syncMobileStatus;
+
+    clearTimeout(syncTimer);
+    clearTimeout(syncSettleTimer);
+
+    syncDesktopNode?.classList.remove("is-active", "is-merged");
+    syncMobileNode?.classList.remove("is-active", "is-merged");
+    syncDesktopStatus?.classList.remove("is-syncing");
+    syncMobileStatus?.classList.remove("is-syncing");
+
+    // Restart CSS SVG pulse cleanly
+    syncCanvas.dataset.syncState = "idle";
+    void syncCanvas.offsetWidth;
+    syncCanvas.dataset.syncState = "syncing";
+
+    srcNode?.classList.add("is-active");
+    if (srcStatus) {
+      srcStatus.textContent = dict["hl.syncSyncing"];
+      srcStatus.classList.add("is-syncing");
+    }
+
+    syncTimer = setTimeout(() => {
+      document
+        .querySelectorAll(`input[data-sync-task="${taskKey}"][data-sync-source="${target}"]`)
+        .forEach((cb) => {
+          cb.checked = checked;
+        });
+
+      syncCanvas.dataset.syncState = "idle";
+      srcNode?.classList.remove("is-active");
+      dstNode?.classList.add("is-merged");
+
+      if (srcStatus) {
+        srcStatus.textContent = dict["hl.syncReady"];
+        srcStatus.classList.remove("is-syncing");
+      }
+      if (dstStatus) {
+        dstStatus.textContent = dict["hl.syncMerged"];
+        dstStatus.classList.remove("is-syncing");
+      }
+
+      syncSettleTimer = setTimeout(() => {
+        dstNode?.classList.remove("is-merged");
+        if (dstStatus) dstStatus.textContent = I18N[currentLang]["hl.syncReady"];
+      }, 2000);
+    }, reduced ? 40 : 540);
+  }
+
+  if (syncCanvas) {
+    syncCanvas.querySelectorAll('input[type="checkbox"][data-sync-task]').forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const key = cb.getAttribute("data-sync-task");
+        const source = cb.getAttribute("data-sync-source") || "desktop";
+        if (key) runSyncDemo(key, cb.checked, source);
+      });
+    });
+
+    if (syncTriggerBtn) {
+      syncTriggerBtn.addEventListener("click", () => {
+        const desktopDemoCb = syncCanvas.querySelector(
+          'input[data-sync-task="demo"][data-sync-source="desktop"]',
+        );
+        if (!desktopDemoCb) return;
+        desktopDemoCb.checked = !desktopDemoCb.checked;
+        runSyncDemo("demo", desktopDemoCb.checked, "desktop");
+      });
+    }
+  }
+
+  // Wallpapers: real PC & mobile screenshots
   function wallpaperShotSrc(preset, device) {
     const lang = currentLang === "en" ? "en" : "zh";
     return `./screenshots/wallpapers/${preset}-${lang}-${device}.webp`;
@@ -456,11 +765,12 @@ todo add "Call Mom" --remind-in 30m`,
     if (mob) mob.alt = currentLang === "zh" ? `手机清单 · ${name}壁纸` : `Phone list with ${name} wallpaper`;
   }
 
-  const devices = document.querySelectorAll(".wp-devices button");
-  devices.forEach((button) => {
+  const wpDeviceBtns = document.querySelectorAll(".wp-devices button");
+  const wpStage = document.querySelector(".wp-shot-stage");
+  wpDeviceBtns.forEach((button) => {
     button.addEventListener("click", () => {
-      document.querySelector(".wp-shot-stage").dataset.device = button.dataset.device;
-      devices.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+      if (wpStage) wpStage.dataset.device = button.dataset.device;
+      wpDeviceBtns.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
     });
   });
 
@@ -493,21 +803,32 @@ todo add "Call Mom" --remind-in 30m`,
     tab.addEventListener("focus", () => preloadWallpaperShot(preset), { passive: true });
   });
 
-  // Code tabs & Copy
-  const codeBlock = document.querySelector("#ai-code-block code");
+  // Code tabs (MCP / CLI / Chat example) & Copy
+  const codePre = document.getElementById("ai-code-block");
+  const codeBlock = codePre?.querySelector("code");
+  const chatPreview = document.getElementById("ai-chat-preview");
+  const copyBtn = document.getElementById("copy-code-btn");
+
   document.querySelectorAll(".code-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       currentCodeTab = tab.getAttribute("data-code-tab") || "mcp";
       document.querySelectorAll(".code-tab").forEach((t) => t.classList.toggle("active", t === tab));
-      if (codeBlock) codeBlock.textContent = CODE_SNIPPETS[currentCodeTab];
+      const isChat = currentCodeTab === "chat";
+      if (codePre) codePre.hidden = isChat;
+      if (chatPreview) chatPreview.hidden = !isChat;
+      if (copyBtn) copyBtn.hidden = isChat;
+      if (!isChat && codeBlock && CODE_SNIPPETS[currentCodeTab]) {
+        codeBlock.textContent = CODE_SNIPPETS[currentCodeTab];
+      }
     });
   });
 
-  const copyBtn = document.getElementById("copy-code-btn");
   if (copyBtn) {
     copyBtn.addEventListener("click", async () => {
+      const snippet = CODE_SNIPPETS[currentCodeTab];
+      if (!snippet) return;
       try {
-        await navigator.clipboard.writeText(CODE_SNIPPETS[currentCodeTab]);
+        await navigator.clipboard.writeText(snippet);
         copyBtn.textContent = I18N[currentLang]["ai.copied"];
         setTimeout(() => {
           copyBtn.textContent = I18N[currentLang]["ai.copy"];
@@ -516,7 +837,7 @@ todo add "Call Mom" --remind-in 30m`,
     });
   }
 
-  // Hydrate latest GitHub Release links dynamically
+  // Hydrate latest GitHub Release links dynamically (gracefully falls back to /releases/latest)
   fetch("https://api.github.com/repos/lei-ctyh/MacroHardTodo/releases/latest")
     .then((r) => (r.ok ? r.json() : null))
     .then((rel) => {
@@ -710,7 +1031,6 @@ todo add "Call Mom" --remind-in 30m`,
     await waitMs(130);
     if (token !== migLoopToken) return false;
 
-    // Bend finger + press button + fire blue ripple
     migCursor.classList.add("is-pressing");
     migCursor.innerHTML = HAND_CLICK_SVG;
     migCursor.style.transform = `translate3d(${pos.x}px, ${pos.y + 2}px, 0) rotate(-7deg) scale(0.95)`;
@@ -749,7 +1069,6 @@ todo add "Call Mom" --remind-in 30m`,
         continue;
       }
 
-      // Step 0: Configure -> click "Sign in with Microsoft"
       resetMigLists();
       setMigStep(0);
       await waitMs(900);
@@ -758,7 +1077,6 @@ todo add "Call Mom" --remind-in 30m`,
       const ok1 = await animateClick(migPrimaryBtn, token, () => setMigStep(1));
       if (!ok1 || token !== migLoopToken || Date.now() < migPausedUntil) continue;
 
-      // Step 1: Authorize -> click "Copy code"
       await waitMs(650);
       if (token !== migLoopToken || Date.now() < migPausedUntil) continue;
       const ok2 = await animateClick(migCopyBtn, token, () => {
@@ -767,12 +1085,10 @@ todo add "Call Mom" --remind-in 30m`,
       });
       if (!ok2 || token !== migLoopToken || Date.now() < migPausedUntil) continue;
 
-      // Wait briefly for simulated browser auth to complete -> Step 2: Select
       await waitMs(1250);
       if (token !== migLoopToken || Date.now() < migPausedUntil) continue;
       setMigStep(2);
 
-      // Step 2: Uncheck "Groceries" row so counter updates live 40 -> 35
       await waitMs(800);
       if (token !== migLoopToken || Date.now() < migPausedUntil) continue;
       const rowToggle = document.getElementById("mig-row-toggle");
@@ -789,13 +1105,11 @@ todo add "Call Mom" --remind-in 30m`,
       );
       if (!ok3 || token !== migLoopToken || Date.now() < migPausedUntil) continue;
 
-      // Click "Import selected (35)" -> Step 3: Done
       await waitMs(650);
       if (token !== migLoopToken || Date.now() < migPausedUntil) continue;
       const ok4 = await animateClick(migPrimaryBtn, token, () => setMigStep(3));
       if (!ok4 || token !== migLoopToken || Date.now() < migPausedUntil) continue;
 
-      // Savor completion stats, then click "Done" to loop cleanly
       await waitMs(2200);
       if (token !== migLoopToken || Date.now() < migPausedUntil) continue;
       await animateClick(migPrimaryBtn, token, () => {
@@ -811,7 +1125,6 @@ todo add "Call Mom" --remind-in 30m`,
     if (migCursor) migCursor.style.opacity = "0";
   }
 
-  // Allow users to click steps, checkboxes, or buttons manually anytime
   if (migStage) {
     document.querySelectorAll(".mig-step").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -867,5 +1180,4 @@ todo add "Call Mom" --remind-in 30m`,
 
   applyLanguage(currentLang);
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) runMigAutoplay();
-
 })();
