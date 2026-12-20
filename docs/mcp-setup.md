@@ -21,7 +21,7 @@ flowchart TB
     end
 
     subgraph Bridge["macrohard-todo-mcp (Node 20+)"]
-        MCP["MCP Server<br/>(16 todo_* tools)"]
+        MCP["MCP Server<br/>(17 todo_* tools)"]
         CLI["todo CLI<br/>(JSON & human output)"]
         Core["Shared LWW Merge +<br/>If-Match Conflict Retry"]
         MCP --> Core
@@ -31,8 +31,8 @@ flowchart TB
     WD[("Your WebDAV Server<br/>MacroHardTodo/data.json")]
 
     subgraph Apps["Your Devices"]
-        Desk["Desktop App<br/>(auto-sync ~5 min)"]
-        Mob["Mobile App<br/>(foreground >60s / bg ~15 min)"]
+        Desk["Desktop App<br/>(active ~15s / background ~60s)"]
+        Mob["Mobile App<br/>(active ~15s / OS-managed background)"]
     end
 
     CC --> MCP
@@ -181,11 +181,12 @@ sequenceDiagram
 
 ---
 
-## 6. MCP Tools Reference (16 Tools)
+## 6. MCP Tools Reference (17 Tools)
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
 | `todo_list_lists` | *(none)* | List all active task lists and IDs |
+| `todo_batch` | `operations`, `confirm?` | Apply multiple task changes in order with one conditional write |
 | `todo_list_groups` | *(none)* | List all active list groups and IDs |
 | `todo_create_list` | `name`, `groupId?` | Create a list (prompts user via elicitation first) |
 | `todo_create_group` | `name` | Create a list group (prompts user via elicitation first) |
@@ -201,6 +202,18 @@ sequenceDiagram
 | `todo_delete_step` | `taskId`, `stepId` | Delete a subtask step |
 | `todo_move_task` | `id`, `listId` | Move a task to another list |
 | `todo_delete_task` | `id`, `confirm: true` | Soft-delete task with tombstone (`confirm: true` required) |
+
+### Batch changes
+
+Prefer `todo_batch` for multiple changes. Read current task IDs first. Pass the following array as `operations`, or as the single JSON argument to `todo batch` (supports `--dry-run` and `--json`).
+
+```json
+[{"op":"create","title":"Review"},{"op":"update","id":"task_a","dueDate":"2026-12-21"},{"op":"complete","id":"task_b"}]
+```
+
+Create and update support title, notes, dueDate, dueTime, importance and tags. Creation also accepts listId, steps (strings) and myDay (boolean). Use completed=false to reopen. For `{"op":"delete","id":"task_c"}`, obtain explicit permission and set top-level `confirm: true` or CLI `--yes`. Invalid input cancels the whole batch. Results contain zero-based indices, operations and IDs. Check `uploaded` for commit status.
+
+Batch writes require plain JSON and a strong ETag. For `https://dav.jianguoyun.com`, the bridge also accepts a single bare version token and sends it unchanged. Use individual commands for weak, missing or unsupported validators. A 412 allows one rebase when targets are unchanged. HTTP 429 retries at most twice, respecting Retry-After. After a timeout, reread tasks before retrying to avoid duplicates.
 
 ### Task Fields & Model Semantics
 
@@ -316,7 +329,7 @@ todo group add "Personal" --confirm
 
 - **Security**: Always use a scoped **WebDAV App Password**; keep secrets in env vars or a secret manager; never enable legacy E2E encryption on the WebDAV file used with the bridge (the bridge expects plain JSON).
 - **Not Supported by Bridge**: uploading attachment files (existing attachments are read-only), renaming/deleting lists or groups, moving lists across groups, themes, changing task `kind` after creation, recurrence/timeblock on events, or modifying app settings.
-- **Sync Cadence**: Desktop syncs ~every 5 min; mobile foreground >60s / background ~15 min.
+- **Sync cadence** depends on activity and server support. Active apps check about every 15 seconds with ETags. Idle apps and servers without validators use slower checks. The mobile OS schedules background work.
 
 ### Error Codes & CLI Exit Codes
 

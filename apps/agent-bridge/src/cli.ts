@@ -20,6 +20,7 @@ import {
   type TaskList,
 } from "@macrohard-todo/core";
 import { mutateRemote, readRemote } from "./agent";
+import { applyBatch, batchSchema } from "./batch";
 import type { ParsedCli, CliFlags } from "./cli-args";
 import {
   optionalDate,
@@ -97,6 +98,7 @@ interface CommandContext {
 }
 
 const COMMANDS = new Set([
+  "batch",
   "lists",
   "groups",
   "tasks",
@@ -165,6 +167,7 @@ Write commands:
   todo step delete <taskId> <stepId>
   todo move <id> --list <id>
   todo delete <id> --yes
+  todo batch '<JSON array of create/update/complete/delete operations>' [--yes] [--dry-run]
   todo list add <name> [--group <id>] --confirm
   todo group add <name> --confirm
 
@@ -1002,6 +1005,20 @@ async function execute(
   };
 
   switch (command) {
+    case "batch": {
+      let operations: unknown;
+      try {
+        if (parsed.args.length !== 1) throw new Error();
+        operations = JSON.parse(parsed.args[0]);
+      } catch {
+        throw new BridgeError("INVALID_INPUT", "Expected a single JSON array argument.");
+      }
+      const input = batchSchema.safeParse({ operations, confirm: ctx.flags.yes });
+      if (!input.success) throw new BridgeError("INVALID_INPUT", input.error.message);
+      return withMutation(ctx, db => applyBatch(db, input.data, config.agentId),
+        rows => ({ message: `Processed ${rows.length} operations.`,
+          human: rows.map(row => `[${row.index}] ${row.op} ${row.id}`).join("\n") }));
+    }
     case "lists":
       return runLists(ctx);
     case "groups":

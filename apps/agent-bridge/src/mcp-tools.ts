@@ -18,6 +18,7 @@ import {
   type SyncTransport,
 } from "@macrohard-todo/core";
 import * as z from "zod";
+import { applyBatch, batchSchema } from "./batch";
 import { mutateRemote, readRemote } from "./agent";
 import type { BridgeConfig } from "./config";
 import { loadConfig } from "./config";
@@ -356,6 +357,13 @@ function makeSpec<S extends z.ZodType>(
  */
 export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
   return [
+    makeSpec(
+      "todo_batch",
+      "Prefer this for multiple task changes. Ordered atomic create/update/complete/delete. Read IDs first. Deletion requires user approval and confirm: true.",
+      batchSchema,
+      async args => withMutation(deps, (db, agent) => applyBatch(db, args, agent),
+        result => `Processed ${result.length} operations.`),
+    ),
     makeSpec(
       "todo_list_lists",
       "List the user's task lists with their ids. Use the ids when creating, moving or filtering tasks.",

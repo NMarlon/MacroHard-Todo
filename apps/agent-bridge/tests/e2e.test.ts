@@ -65,7 +65,9 @@ function createWebdavHarness(initialDocument: unknown): Promise<WebdavHarness> {
     }
     if (req.method === "GET") {
       gets += 1;
-      res.writeHead(200, { ETag: etag, "Content-Type": "application/json" }).end(body);
+      // Model OpenResty's weak validator for negotiated gzip responses.
+      const validator = req.headers["accept-encoding"] === "identity" ? etag : `W/${etag}`;
+      res.writeHead(200, { ETag: validator, "Content-Type": "application/json" }).end(body);
       return;
     }
     if (req.method === "PUT") {
@@ -690,7 +692,7 @@ describe("E2E: AI CLI + MCP task field parity over real WebDAV", () => {
     const mcp = await startMcpServerProcess(mcpPath, env);
     try {
       const toolNames = await mcp.client.listTools();
-      expect(toolNames).toHaveLength(16);
+      expect(toolNames).toHaveLength(17);
       expect(toolNames).toContain("todo_update_step");
 
       const createResult = await mcp.client.callTool({
@@ -806,6 +808,20 @@ describe("E2E: AI CLI + MCP task field parity over real WebDAV", () => {
       expect(remote.settings).not.toHaveProperty("desktopWidgets");
       const storedTodo = remote.tasks.find((task) => task.id === createdTodo.id);
       expect(storedTodo?.steps[0]?.title).toBe("收集并核对数据");
+      const getsBeforeBatch = harness.gets;
+      const batch = await mcp.client.callTool({
+        name: "todo_batch",
+        arguments: {
+          operations: Array.from({ length: 50 }, (_, index) => ({
+            op: "create", title: `Batch ${index}`,
+          })),
+        },
+      });
+      expect(batch.ok, JSON.stringify(batch)).toBe(true);
+      expect(harness.gets - getsBeforeBatch).toBe(1);
+      expect(harness.puts - putsBefore).toBe(1);
+      expect(harness.db().tasks).toHaveLength(remote.tasks.length + 50);
+      expect(harness.db().settings).toEqual(rawSettings);
     } finally {
       await mcp.client.close();
     }

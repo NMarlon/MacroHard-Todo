@@ -84,6 +84,85 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("WebDAV foreground checks", () => {
+  async function setup() {
+    const db = createDB("poll");
+    db.settings.webdavUrl = "https://dav.example/";
+    db.settings.webdavUser = "alice";
+    const harness = createRealtimeSyncAdapter({ initialDb: db });
+    const store = createTodoStore(harness.adapter);
+    await store.getState().init();
+    const download = vi.spyOn(harness.adapter, "webdavDownload");
+    const mkdir = vi.spyOn(harness.adapter, "webdavMkcol");
+    return { ...harness, store, download, mkdir, check: store.getState().checkRemote };
+  }
+
+  it("checks a clean snapshot once without writes and invalidates on edits and account changes", async () => {
+    const { check, download, mkdir, store, getUploadCount } = await setup();
+    await check();
+    const snapshot = store.getState().db;
+    mkdir.mockClear();
+    download.mockClear().mockResolvedValueOnce({ body: "", notModified: true });
+    await check();
+    expect(download.mock.calls).toHaveLength(1);
+    expect(download.mock.calls[0][3]).toBe('"v1"');
+    expect(store.getState().db).toBe(snapshot);
+    expect(mkdir).not.toHaveBeenCalled();
+    expect(getUploadCount()).toBe(1);
+    store.getState().addTask({ listId: DEFAULT_LIST_ID, title: "pending" });
+    await check();
+    expect(download.mock.calls[1][3]).toBeUndefined();
+    expect(getUploadCount()).toBe(2);
+    store.getState().updateSettings({ webdavUser: "bob" });
+    await check();
+    expect(download.mock.calls[2][3]).toBeUndefined();
+  });
+
+  it("pulls another device's edit with one conditional GET and no echo PUT", async () => {
+    const { adapter, store, check, download, getUploadCount } = await setup();
+    await check();
+    const second = createTodoStore(adapter);
+    await second.getState().init();
+    second.getState().addTask({ listId: DEFAULT_LIST_ID, title: "From phone" });
+    await second.getState().syncNow();
+    download.mockClear();
+    await check();
+    expect(download.mock.calls).toHaveLength(1);
+    expect(download.mock.calls[0][3]).toBe('"v1"');
+    expect(store.getState().db.tasks[0].title).toBe("From phone");
+    expect(getUploadCount()).toBe(2);
+  });
+
+  it("slows down when validators are absent but allows manual sync", async () => {
+    const { store, download, check } = await setup();
+    download.mockResolvedValue({ body: JSON.stringify(store.getState().db) });
+    await check();
+    await check();
+    expect(download).toHaveBeenCalledTimes(1);
+    await store.getState().syncNow();
+    expect(download).toHaveBeenCalledTimes(2);
+  });
+
+  it("respects Retry-After and suppresses extra checks during cooldown", async () => {
+    const { check, download } = await setup();
+    download.mockRejectedValueOnce(new Error("HTTP 429 Retry-After: 2"));
+    const pending = check();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(download).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await pending;
+    expect(download).toHaveBeenCalledTimes(2);
+    const later = new Date(Date.now() + 60000).toUTCString();
+    download.mockRejectedValueOnce(new Error("HTTP 429 Retry-After: " + later));
+    await check();
+    await check();
+    expect(download).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(60000);
+    await check();
+    expect(download).toHaveBeenCalledTimes(4);
+  });
+});
+
 describe("packages/core: realtime WebDAV auto-sync on change (#28)", () => {
   it("defaults webdavAutoSyncOnChange to false in normalizeDb and respects explicit boolean", () => {
     expect(normalizeDb({ deviceId: "d1" }).settings.webdavAutoSyncOnChange).toBe(

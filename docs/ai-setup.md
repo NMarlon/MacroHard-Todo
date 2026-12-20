@@ -87,7 +87,7 @@ npm install -g macrohard-todo-mcp
 
 Then paste the environment variables copied from the **CLI / Environment Variables** tab, fill in your App Password, and run `todo tasks --myday`.
 
-> Need HTTP MCP mode, custom timezones, all 16 MCP tool parameters, or error-code troubleshooting? See the [**MCP Setup & Full Reference**](mcp-setup.md).
+> Need HTTP MCP mode, custom timezones, all 17 MCP tool parameters, or error-code troubleshooting? See the [**MCP Setup & Full Reference**](mcp-setup.md).
 
 ---
 
@@ -108,8 +108,8 @@ Once connected, just talk to your AI normally:
 - **Destructive & Structural Actions Ask First**: Deleting a task or creating a new list/group requires your explicit confirmation before anything is written to WebDAV.
 - **Settings Stay Untouched**: The AI bridge can only manage lists, groups, tasks, steps, and reminders — it never modifies your app settings, themes, or local backups.
 - **Expected Sync Timing**:
-  - **Desktop app**: automatically syncs roughly every **5 minutes** (or click the sync icon anytime for an instant refresh).
-  - **Mobile app**: syncs when returning to the foreground (>60s since last sync), or opportunistically in the background (~15 min on Android; system-scheduled on iOS).
+  - **Desktop and mobile** check about every 15 seconds during foreground use and on focus or resume. Checks slow down while idle, when ETags are unavailable or when the server limits requests.
+  - **Background** checks run about every minute on desktop. Mobile scheduling depends on the operating system. Use manual sync to refresh sooner.
   - **Short Reminders**: Because devices need time to sync before scheduling native notifications, leave at least **20–30 minutes** of lead time when asking AI to set a reminder.
 
 ---

@@ -187,7 +187,8 @@ export interface StoreState {
   exportCsv: (path: string) => Promise<void>;
   importCsv: (path: string) => Promise<void>;
 
-  syncNow: () => Promise<void>;
+  syncNow: (mode?: "poll") => Promise<void>;
+  checkRemote: () => Promise<void>;
   replaceDb: (db: DB) => void;
 }
 
@@ -392,6 +393,9 @@ export function createTodoStore(adapter: PlatformAdapter) {
   };
 
   return create<StoreState>((set, get) => {
+    // A validator is valid only for the exact immutable snapshot applied locally.
+    let checked: { db: DB; etag?: string; nextCheck: number } | undefined;
+    let cooldown: { url: string; user: string; until: number } | undefined;
     const persist = async (db: DB) => {
       set({ saving: "saving" });
       try {
@@ -1856,7 +1860,14 @@ export function createTodoStore(adapter: PlatformAdapter) {
         get().replaceDb(db);
       },
 
-      syncNow: async () => {
+      checkRemote: async () => {
+        const { ready, db } = get();
+        if (!ready || !db.settings.webdavUrl || !db.settings.webdavUser) return;
+        if (checked?.db === db && checked.nextCheck > Date.now()) return;
+        await get().syncNow("poll");
+      },
+
+      syncNow: async (mode) => {
         // 防止前台刷新与系统后台任务并发同步：在首次 await 之前同步占位。
         if (get().sync.running) return;
         const db = get().db;
@@ -1871,6 +1882,13 @@ export function createTodoStore(adapter: PlatformAdapter) {
           });
           return;
         }
+        if (cooldown && cooldown.url === s.webdavUrl && cooldown.user === s.webdavUser &&
+            cooldown.until > Date.now()) return;
+        const sameRemote = () => {
+          const current = get().db.settings;
+          return current.webdavUrl === s.webdavUrl && current.webdavUser === s.webdavUser &&
+            current.webdavEncrypt === s.webdavEncrypt;
+        };
         set({ sync: { running: true, message: null, error: null } });
         try {
           const password = (await adapter.secretGet("webdav-password")) ?? "";
@@ -1905,7 +1923,31 @@ export function createTodoStore(adapter: PlatformAdapter) {
                 }
               : db;
 
-          const outcome = await doSyncWith(localForSync, cfg, adapter);
+          const validator = mode === "poll" && checked?.db === db ? checked.etag : undefined;
+          const run = async () => {
+            for (let attempt = 0; ; attempt++) {
+              if (!sameRemote()) return;
+              try {
+                return await doSyncWith(localForSync, cfg, adapter, validator);
+              } catch (err) {
+                const match = /HTTP 429\b(?:\s+Retry-After:\s*(.*))?/i.exec(String(err));
+                if (!match) throw err;
+                const hint = match[1]?.trim() ?? "";
+                const delay = /^\d+$/.test(hint) ? Number(hint) * 1000 : Date.parse(hint) - Date.now();
+                const wait = Number.isFinite(delay) ? Math.max(1000, delay)
+                  : 1000 * 2 ** attempt + Math.random() * 500;
+                cooldown = { url: cfg.url, user: cfg.user, until: Date.now() + wait };
+                if (attempt >= 2 || wait > 5000) throw err;
+                await new Promise(resolve => setTimeout(resolve, wait));
+              }
+            }
+          };
+          const outcome = await run();
+          if (!outcome || !sameRemote() || outcome.notModified) {
+            set({ sync: { running: false, message: outcome?.message ?? null, error: null } });
+            return;
+          }
+          let retryAttachments = false;
 
           // 附件：把本地已有、尚未上传到当前远端的文件推上去（任务附件 + 列表/智能视图主题图 + 头像）
           try {
@@ -1937,11 +1979,20 @@ export function createTodoStore(adapter: PlatformAdapter) {
             }
 
             let knownChanged = false;
+            let ensuredFolder = false;
             for (const relPath of files.keys()) {
               const key = uploadedAttachmentKey(base, cfg.user, relPath);
               if (known.has(key)) continue;
               try {
                 if (!(await adapter.attachmentExists(relPath))) continue;
+                if (!ensuredFolder) {
+                  ensuredFolder = true;
+                  try {
+                    await adapter.webdavMkcol(base + "attachments", cfg.user, cfg.password);
+                  } catch (error) {
+                    log.debug("Attachment directory check failed", { error: formatLogError(error) });
+                  }
+                }
                 const b64 = await adapter.attachmentRead(relPath);
                 await adapter.webdavUploadBinary(
                   base + relPath,
@@ -1952,6 +2003,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
                 known.add(key);
                 knownChanged = true;
               } catch (fileErr) {
+                retryAttachments = true;
                 log.warn("Attachment upload failed (non-fatal)", {
                   relPath,
                   error: formatLogError(fileErr),
@@ -1963,6 +2015,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
             }
           } catch (err) {
             /* 附件同步失败不影响主数据 */
+            retryAttachments = true;
             log.warn("Attachment sync failed (non-fatal)", {
               error: formatLogError(err),
             });
@@ -1970,12 +2023,23 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
           // 若同步期间用户又编辑了本地数据或修改了设置，用最新本地状态与同步结果再做一次 LWW 合并，避免旧快照覆盖进行中的编辑
           const latestLocal = get().db;
+          if (!sameRemote()) {
+            set({ sync: { running: false, message: null, error: null } });
+            return;
+          }
           const mergedLatest = mergeDB(latestLocal, outcome.db).db;
           const next: DB = {
             ...mergedLatest,
             settings: { ...latestLocal.settings, lastSyncAt: Date.now() },
           };
           get().replaceDb(next);
+          // Some servers echo a validator but ignore If-None-Match and send 200.
+          const etag = outcome.etag && outcome.etag !== validator ? outcome.etag : undefined;
+          checked = latestLocal === db && !retryAttachments ? {
+            db: next,
+            etag,
+            nextCheck: etag || outcome.uploaded ? 0 : Date.now() + 60_000,
+          } : undefined;
           set({
             sync: { running: false, message: outcome.message, error: null },
           });

@@ -12,6 +12,8 @@ export interface SyncConfig {
 }
 
 export interface SyncOutcome {
+  etag?: string | null;
+  notModified?: boolean;
   db: DB;
   uploaded: boolean;
   message: string;
@@ -64,12 +66,7 @@ function validateDB(value: unknown): DB {
   return db;
 }
 
-export async function doSyncWith(
-  local: DB,
-  cfg: SyncConfig,
-  transport: SyncTransport,
-): Promise<SyncOutcome> {
-  const url = resolveDataUrl(cfg.url);
+async function createFolders(url: string, cfg: SyncConfig, transport: SyncTransport) {
   const folderUrl = url.replace(/[^/]+$/, "");
   const baseFolderUrl = resolveTestUrl(cfg.url);
 
@@ -80,12 +77,29 @@ export async function doSyncWith(
   for (const dir of dirs) {
     try {
       await transport.webdavMkcol(dir, cfg.user, cfg.password);
-    } catch {
+    } catch (error) {
+      if (/HTTP 429\b/.test(String(error))) throw error;
       /* 目录可能已存在或服务器不支持 MKCOL */
     }
   }
 
-  const download = await transport.webdavDownload(url, cfg.user, cfg.password);
+}
+
+export async function doSyncWith(
+  local: DB,
+  cfg: SyncConfig,
+  transport: SyncTransport,
+  ifNoneMatch?: string,
+): Promise<SyncOutcome> {
+  const url = resolveDataUrl(cfg.url);
+  const download = ifNoneMatch
+    ? await transport.webdavDownload(url, cfg.user, cfg.password, ifNoneMatch)
+    : await transport.webdavDownload(url, cfg.user, cfg.password);
+  if (download?.notModified) {
+    if (!ifNoneMatch) throw new Error(t("sync.errInvalidFormat"));
+    return { db: local, uploaded: false, notModified: true, etag: ifNoneMatch, message: t("sync.upToDate") };
+  }
+  if (!download) await createFolders(url, cfg, transport);
 
   let remote: DB | null = null;
   if (download?.body) {
@@ -99,6 +113,7 @@ export async function doSyncWith(
   if (!needsUpload) {
     return {
       db: merged,
+      etag: download?.etag,
       uploaded: false,
       message: remote ? t("sync.upToDate") : t("sync.uploaded"),
     };
@@ -119,7 +134,8 @@ export async function doSyncWith(
       const latest = validateDB(await decodeRemote(again.body, cfg, transport));
       merged = mergeDB(merged, latest).db;
     }
-    result = await upload(null);
+    if (!again?.body || !again.etag) throw new Error(t("sync.errConflict"));
+    result = await upload(again.etag);
     if (result.precondition) {
       throw new Error(t("sync.errConflict"));
     }
@@ -127,6 +143,7 @@ export async function doSyncWith(
 
   return {
     db: merged,
+    etag: result.etag,
     uploaded: true,
     message: remote ? t("sync.mergedAndUploaded") : t("sync.createdAndUploaded"),
   };

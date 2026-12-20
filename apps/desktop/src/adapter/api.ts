@@ -11,6 +11,7 @@ export interface LoadResult {
 export interface WebdavDownloadResult {
   body: string;
   etag?: string | null;
+  notModified?: boolean;
 }
 
 export interface WebdavUploadResult {
@@ -154,11 +155,12 @@ export const api = {
 
   webdavTest: (url: string, username: string, password: string) =>
     invoke<WebdavTestResult>("webdav_test", { url, username, password }),
-  webdavDownload: (url: string, username: string, password: string) =>
+  webdavDownload: (url: string, username: string, password: string, ifNoneMatch?: string) =>
     invoke<WebdavDownloadResult | null>("webdav_download", {
       url,
       username,
       password,
+      ifNoneMatch,
     }),
   webdavUpload: (
     url: string,

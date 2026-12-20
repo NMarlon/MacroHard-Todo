@@ -21,7 +21,7 @@ flowchart TB
     end
 
     subgraph Bridge["macrohard-todo-mcp（Node 20+）"]
-        MCP["MCP 服务器<br/>（16 个 todo_* 工具）"]
+        MCP["MCP 服务器<br/>（17 个 todo_* 工具）"]
         CLI["todo 命令行<br/>（JSON / 人类可读输出）"]
         Core["共享 LWW 合并 +<br/>If-Match 冲突重试"]
         MCP --> Core
@@ -31,8 +31,8 @@ flowchart TB
     WD[("你的 WebDAV 网盘<br/>MacroHardTodo/data.json")]
 
     subgraph Apps["你的设备"]
-        Desk["桌面端 App<br/>（自动同步约 5 分钟）"]
-        Mob["手机端 App<br/>（前台 >60 秒 / 后台约 15 分钟）"]
+        Desk["桌面端 App<br/>（活跃约 15 秒 / 后台约 60 秒）"]
+        Mob["手机端 App<br/>（活跃约 15 秒 / 后台由系统调度）"]
     end
 
     CC --> MCP
@@ -181,11 +181,12 @@ sequenceDiagram
 
 ---
 
-## 6. MCP 工具清单（共 16 个）
+## 6. MCP 工具清单（共 17 个）
 
 | 工具名 | 参数 | 说明 |
 | --- | --- | --- |
 | `todo_list_lists` | 无 | 获取全部有效列表及 ID |
+| `todo_batch` | `operations`、`confirm?` | 按顺序执行多项任务变更，合并为一次条件写入 |
 | `todo_list_groups` | 无 | 获取全部有效分组及 ID |
 | `todo_create_list` | `name`、`groupId?` | 新建列表（先通过 elicitation 向用户确认） |
 | `todo_create_group` | `name` | 新建分组（先通过 elicitation 向用户确认） |
@@ -201,6 +202,18 @@ sequenceDiagram
 | `todo_delete_step` | `taskId`、`stepId` | 删除子步骤 |
 | `todo_move_task` | `id`、`listId` | 移动任务到目标列表 |
 | `todo_delete_task` | `id`、`confirm: true` | 软删除任务（必须传 `confirm: true`） |
+
+### 批量处理
+
+AI 先查询最新任务 ID，多项修改优先调用 `todo_batch`。将以下数组作为 `operations` 参数，或将数组序列化为单个 JSON 参数交给 `todo batch`，CLI 支持 `--dry-run` 和 `--json`。
+
+```json
+[{"op":"create","title":"复核"},{"op":"update","id":"task_a","dueDate":"2026-12-21"},{"op":"complete","id":"task_b"}]
+```
+
+创建和编辑支持 title、notes、dueDate、dueTime、importance、tags。创建还支持 listId、steps（字符串数组）和 myDay（布尔值）。complete 可用 completed=false 重新打开。包含 `{"op":"delete","id":"task_c"}` 时，先征得用户同意，再传顶层 `confirm: true` 或 CLI `--yes`。任一项无效则整批取消。结果逐项返回从 0 开始的索引、操作和 ID，查看 `uploaded` 确认是否已上传。
+
+批量写入要求明文 JSON 和标准强 ETag。坚果云官方地址 `https://dav.jianguoyun.com` 还支持无引号的单个版本标识，客户端会原样发送。弱标签、缺失或无法识别的标签会阻止批量写入，此时可改用单条命令。412 且目标未变化时最多重新合并一次。429 最多重试两次，遵循 Retry-After。上传超时后先重新查询，避免重复创建。
 
 ### 任务字段与模型语义
 
@@ -316,7 +329,7 @@ todo group add "生活" --confirm
 
 - **安全建议**：务必使用**限定范围的 WebDAV 应用密码**；凭据放在环境变量或密钥管理器中，不要提交到仓库；桥接仅支持明文 JSON 同步（不支持旧版端到端加密文档）。
 - **当前不支持的操作**：上传附件文件（已有附件只读返回）、列表/分组重命名与删除、列表跨分组移动、主题样式修改、创建后修改任务 `kind`、在日程上设置重复/时间块、软件设置修改。
-- **同步延迟**：桌面端约 5 分钟自动同步；移动端前台超过 60 秒或后台约 15 分钟同步。
+- **同步频率**取决于使用状态和服务器支持。支持 ETag 时，前台活跃期间约每 15 秒检查一次。空闲或缺少 ETag 时降频，手机后台由系统调度。
 
 ### 错误码与 CLI 退出码对照表
 

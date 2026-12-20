@@ -37,21 +37,44 @@ pub async fn webdav_test(url: String, username: String, password: String) -> Res
     Ok(json!({ "status": status, "server": server }))
 }
 
+fn check_rate_limit(response: &reqwest::Response) -> Result<(), String> {
+    if response.status().as_u16() == 429 {
+        let delay = response
+            .headers()
+            .get("retry-after")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("");
+        return Err(format!("HTTP 429 Retry-After: {delay}"));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn webdav_download(
     url: String,
     username: String,
     password: String,
+    if_none_match: Option<String>,
 ) -> Result<Option<Value>, String> {
-    let res = client()?
+    let mut request = client()?
         .get(&url)
-        .basic_auth(&username, Some(&password))
+        // Proxy gzip can weaken the ETag needed for If-Match.
+        .header(reqwest::header::ACCEPT_ENCODING, "identity")
+        .basic_auth(&username, Some(&password));
+    if let Some(tag) = &if_none_match {
+        request = request.header("If-None-Match", tag);
+    }
+    let res = request
         .send()
         .await
         .map_err(|e| {
             logging::warn(None, "rust.sync", &format!("webdav_download failed for {url}: {e}"));
             format!("{}: {e}", msg("下载失败", "Download failed"))
         })?;
+    check_rate_limit(&res)?;
+    if res.status().as_u16() == 304 && if_none_match.is_some() {
+        return Ok(Some(json!({ "body": "", "etag": if_none_match, "notModified": true })));
+    }
     if res.status().as_u16() == 404 {
         return Ok(None);
     }
@@ -95,6 +118,7 @@ pub async fn webdav_upload(
             logging::warn(None, "rust.sync", &format!("webdav_upload failed for {url}: {e}"));
             format!("{}: {e}", msg("上传失败", "Upload failed"))
         })?;
+    check_rate_limit(&res)?;
     let status = res.status();
     if status.as_u16() == 412 {
         return Ok(json!({ "status": 412, "precondition": true }));
@@ -138,6 +162,7 @@ pub async fn webdav_mkcol(
         .send()
         .await
         .map_err(|e| format!("{}: {e}", msg("创建目录失败", "Failed to create folder")))?;
+    check_rate_limit(&res)?;
     Ok(json!({ "status": res.status().as_u16() }))
 }
 

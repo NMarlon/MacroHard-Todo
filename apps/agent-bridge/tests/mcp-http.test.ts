@@ -173,7 +173,7 @@ describe("HTTP transport", () => {
     expect(names).toContain("todo_create_list");
     expect(names).toContain("todo_create_group");
     expect(names).toContain("todo_update_step");
-    expect(names).toHaveLength(16);
+    expect(names).toHaveLength(17);
 
     const deleteTool = tools.find((tool) => tool.name === "todo_delete_task");
     expect(deleteTool?.inputSchema).toMatchObject({

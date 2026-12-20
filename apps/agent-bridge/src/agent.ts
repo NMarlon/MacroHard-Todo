@@ -19,6 +19,9 @@ import {
 import type { ChangeSummary, MutationOutcome } from "./mutations";
 import { fetchRemote, type RemoteDocument } from "./remote";
 import { createWebdavTransport } from "./transport";
+import { uploadBatch } from "./batch";
+
+const writes = new Map<string, Promise<void>>();
 
 export interface MutateOptions {
   /** Use a caller-supplied transport (tests, custom agents). */
@@ -115,8 +118,26 @@ export async function mutateRemote<T>(
   mutator: (db: DB) => MutationOutcome<T>,
   options: MutateOptions = {},
 ): Promise<MutateRemoteOutcome<T>> {
+  const key = JSON.stringify([resolveDataUrl(config.webdavUrl), config.webdavUser]);
+  const pending = writes.get(key) ?? Promise.resolve();
+  const result = pending.then(() => writeRemote(config, mutator, options));
+  const tail = result.then(() => undefined, () => undefined);
+  writes.set(key, tail);
+  try {
+    return await result;
+  } finally {
+    if (writes.get(key) === tail) writes.delete(key);
+  }
+}
+
+async function writeRemote<T>(
+  config: BridgeConfig,
+  mutator: (db: DB) => MutationOutcome<T>,
+  options: MutateOptions,
+): Promise<MutateRemoteOutcome<T>> {
   const transport = options.transport ?? createWebdavTransport();
-  const { db, rawSettings } = await fetchRemote(config, transport);
+  const remote = await fetchRemote(config, transport);
+  const { db, rawSettings } = remote;
   const url = resolveDataUrl(config.webdavUrl);
 
   let outcome: MutationOutcome<T>;
@@ -165,7 +186,9 @@ export async function mutateRemote<T>(
       : outcome.db;
 
   try {
-    const sync = await doSyncWith(uploadDb, toSyncConfig(config), transport);
+    const sync = summary.action === "task.batch"
+      ? await uploadBatch(config, transport, remote, outcome)
+      : await doSyncWith(uploadDb, toSyncConfig(config), transport);
     return {
       result,
       summary,

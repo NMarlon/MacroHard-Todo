@@ -58,20 +58,34 @@ export async function mobileWebdavTest(
   };
 }
 
+function checkRateLimit(res: Response): void {
+  if (res.status === 429) {
+    throw new Error(`HTTP 429 Retry-After: ${res.headers.get("retry-after") ?? ""}`);
+  }
+}
+
 export async function mobileWebdavDownload(
   url: string,
   username: string,
   password: string,
+  ifNoneMatch?: string,
 ): Promise<WebdavDownloadResult | null> {
   const res = await fetchWithTimeout(url, {
     method: "GET",
     headers: {
       Authorization: basicAuthHeader(username, password),
+      // 避免反向代理压缩响应后将强 ETag 降为弱标签。
+      "Accept-Encoding": "identity",
+      ...(ifNoneMatch ? { "If-None-Match": ifNoneMatch } : {}),
       // 禁用 iOS NSURLSession HTTP 缓存，防止拉取到旧版 data.json
       "Cache-Control": "no-cache, no-store",
       Pragma: "no-cache",
     },
   });
+  checkRateLimit(res);
+  if (res.status === 304 && ifNoneMatch) {
+    return { body: "", etag: ifNoneMatch, notModified: true };
+  }
   if (res.status === 404) return null;
   if (!res.ok) {
     if (res.status === 401) {
@@ -108,6 +122,7 @@ export async function mobileWebdavUpload(
     headers,
     body,
   });
+  checkRateLimit(res);
   if (res.status === 412) {
     return { status: 412, precondition: true };
   }
@@ -140,6 +155,7 @@ export async function mobileWebdavMkcol(
       Authorization: basicAuthHeader(username, password),
     },
   });
+  checkRateLimit(res);
   return { status: res.status };
 }
 

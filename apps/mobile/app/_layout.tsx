@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
   createLogger,
+  createSyncScheduler,
   formatLogError,
   isVersionSkipped,
   shouldAutoCheckUpdate,
@@ -34,6 +35,7 @@ export default function RootLayout() {
   const webdavUrl = useMobileStore((s) => s.db.settings.webdavUrl);
   const webdavUser = useMobileStore((s) => s.db.settings.webdavUser);
   const handledNotifIdRef = useRef<string | null>(null);
+  const schedulerRef = useRef<ReturnType<typeof createSyncScheduler> | null>(null);
 
   const openTaskFromResponse = useCallback(
     (response: Notifications.NotificationResponse | null | undefined) => {
@@ -117,10 +119,21 @@ export default function RootLayout() {
     return () => sub.remove();
   }, [ready, openTaskFromResponse]);
 
-  // 切回前台时刷新系统语言、通知/角标并自动拉取同步（间隔超过 60 秒）
+  // 原生后台同步交给系统调度，回到前台后立即检查。
   useEffect(() => {
     if (!ready) return;
+    const scheduler = createSyncScheduler(
+      () => useMobileStore.getState().checkRemote(),
+      AppState.currentState === "active" ? "active" : "paused",
+    );
+    schedulerRef.current = scheduler;
+    const network = globalThis as {
+      addEventListener?: (type: "online", handler: () => void) => void;
+      removeEventListener?: (type: "online", handler: () => void) => void;
+    };
+    network.addEventListener?.("online", scheduler.wake);
     const sub = AppState.addEventListener("change", (state) => {
+      scheduler.setMode(state === "active" ? "active" : "paused");
       if (state !== "active") return;
       applyMobileSystemLocale();
       void drainPendingWidgetActions();
@@ -129,17 +142,20 @@ export default function RootLayout() {
       void syncNotificationsAndBadgeNow(useMobileStore.getState().db, {
         promptIfUndetermined: true,
       });
-      const s = st.db.settings;
-      if (!s.webdavUrl || !s.webdavUser || st.sync.running) return;
-      if (Date.now() - (s.lastSyncAt ?? 0) > 60 * 1000) {
-        void st.syncNow();
-      }
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      network.removeEventListener?.("online", scheduler.wake);
+      schedulerRef.current = null;
+      scheduler.dispose();
+    };
   }, [ready]);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: palette.bg }}>
+    <GestureHandlerRootView
+      style={{ flex: 1, backgroundColor: palette.bg }}
+      onTouchStart={() => schedulerRef.current?.activity()}
+    >
       <SafeAreaProvider>
         <StatusBar style={palette.dark ? "light" : "dark"} />
         <Stack

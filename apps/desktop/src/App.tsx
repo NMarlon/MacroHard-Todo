@@ -18,6 +18,7 @@ import {
   computeAppBadgeCount,
   createDesktopWidgetInstance,
   createLogger,
+  createSyncScheduler,
   displayListName,
   formatLogError,
   formatTaskScheduleLabel,
@@ -800,29 +801,30 @@ export default function App() {
     db.settings.showOverdueInMyDay,
   ]);
 
-  // 定时自动同步
+  // 前台条件读取，隐藏或失焦时降频，断网暂停。
   useEffect(() => {
     if (!ready) return;
-    const interval = setInterval(() => {
-      const st = useStore.getState();
-      const s = st.db.settings;
-      if (!s.webdavUrl || !s.webdavUser || st.sync.running) return;
-      if (Date.now() - (s.lastSyncAt ?? 0) > 5 * 60 * 1000) {
-        void st.syncNow();
-      }
-    }, 60 * 1000);
-
-    const initial = setTimeout(() => {
-      const st = useStore.getState();
-      const s = st.db.settings;
-      if (s.webdavUrl && s.webdavUser && !st.sync.running) {
-        void st.syncNow();
-      }
-    }, 6000);
-
+    const mode = () => !navigator.onLine ? "paused" :
+      document.hidden || !document.hasFocus() ? "background" : "active";
+    const scheduler = createSyncScheduler(() => useStore.getState().checkRemote(), mode());
+    const refresh = () => scheduler.setMode(mode());
+    const online = () => {
+      refresh();
+      if (mode() === "background") scheduler.wake();
+    };
+    const controller = new AbortController();
+    const { signal } = controller;
+    document.addEventListener("visibilitychange", refresh, { signal });
+    window.addEventListener("focus", refresh, { signal });
+    window.addEventListener("blur", refresh, { signal });
+    window.addEventListener("offline", refresh, { signal });
+    window.addEventListener("online", online, { signal });
+    for (const event of ["pointerdown", "keydown", "wheel"]) {
+      window.addEventListener(event, scheduler.activity, { signal, passive: true, capture: true });
+    }
     return () => {
-      clearInterval(interval);
-      clearTimeout(initial);
+      controller.abort();
+      scheduler.dispose();
     };
   }, [ready]);
 

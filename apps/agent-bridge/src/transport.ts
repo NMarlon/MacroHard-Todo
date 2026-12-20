@@ -9,6 +9,16 @@ import { BridgeError, ENCRYPTED_REMOTE_MESSAGE, redactUrl, toBridgeError } from 
 /** Minimal shape of the global `fetch`, injectable for tests. */
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
+// MCP calls may construct separate transports for the same server.
+const cooldown = new Map<string, number>();
+
+function retryDelay(header: string | null, attempt: number) {
+  if (header && /^\d+$/.test(header)) return Number(header) * 1000;
+  const date = Date.parse(header ?? "");
+  if (Number.isFinite(date)) return Math.max(0, date - Date.now());
+  return Math.round((1 + Math.random()) * 500 * 2 ** attempt);
+}
+
 export interface WebdavTransportOptions {
   /** Defaults to the global `fetch`. Tests inject a fake. */
   fetchImpl?: FetchLike;
@@ -63,6 +73,32 @@ export class WebdavTransport implements SyncTransport {
     password: string,
     init: { body?: string; headers?: Record<string, string> } = {},
   ): Promise<Response> {
+    const key = JSON.stringify([new URL(url).origin, username]);
+    for (let attempt = 0; ; attempt++) {
+      const until = cooldown.get(key) ?? 0;
+      const wait = until - Date.now();
+      if (attempt > 2 || wait > 10_000) {
+        throw new BridgeError("NETWORK_ERROR",
+          `WebDAV HTTP 429. Retry after ${Math.max(1, Math.ceil(wait / 1000))} seconds.`);
+      }
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+      if ((cooldown.get(key) ?? 0) > until) continue;
+      cooldown.delete(key);
+      const response = await this.send(method, url, username, password, init);
+      if (response.status !== 429) return response;
+      const delay = retryDelay(response.headers.get("retry-after"), attempt);
+      cooldown.set(key, Math.max(Date.now() + delay, cooldown.get(key) ?? 0));
+      await response.body?.cancel();
+    }
+  }
+
+  private async send(
+    method: string,
+    url: string,
+    username: string,
+    password: string,
+    init: { body?: string; headers?: Record<string, string> },
+  ): Promise<Response> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -81,7 +117,8 @@ export class WebdavTransport implements SyncTransport {
       throw toBridgeError(
         error,
         "NETWORK_ERROR",
-        `WebDAV ${method} ${displayUrl} failed`,
+        `WebDAV ${method} ${displayUrl} failed` +
+          (method === "PUT" ? ". Upload result unknown. Refresh tasks before retrying" : ""),
         displayUrl,
       );
     } finally {
@@ -94,7 +131,10 @@ export class WebdavTransport implements SyncTransport {
     username: string,
     password: string,
   ): Promise<WebdavDownloadResult | null> {
-    const response = await this.request("GET", url, username, password);
+    // Request the original representation so gzip proxies preserve strong ETags.
+    const response = await this.request("GET", url, username, password, {
+      headers: { "Accept-Encoding": "identity" },
+    });
     if (response.status === 404) return null;
     if (response.status === 401 || response.status === 403) throw authError(url);
     if (!response.ok) {

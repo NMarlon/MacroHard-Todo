@@ -18,6 +18,7 @@ export interface LoadResult {
 }
 
 export interface WebdavDownloadResult {
+  notModified?: boolean;
   body: string;
   etag?: string | null;
 }
@@ -41,6 +42,7 @@ export interface SyncTransport {
     url: string,
     username: string,
     password: string,
+    ifNoneMatch?: string,
   ): Promise<WebdavDownloadResult | null>;
   webdavUpload(
     url: string,

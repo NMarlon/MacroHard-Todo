@@ -176,6 +176,7 @@ function forbiddenTransport(): { transport: SyncTransport; calls: () => number }
 describe("tool matrix", () => {
   it("registers exactly the documented tools", () => {
     expect(TOOL_NAMES).toEqual([
+      "todo_batch",
       "todo_list_lists",
       "todo_list_groups",
       "todo_create_list",
@@ -728,6 +729,7 @@ describe("missing configuration", () => {
   it("returns CONFIG_MISSING with remediation and never touches the network", async () => {
     const guard = forbiddenTransport();
     const argsByName: Record<string, unknown> = {
+      todo_batch: { operations: [{ op: "create", title: "Hi" }] },
       todo_list_lists: {},
       todo_list_groups: {},
       todo_create_list: { name: "Work" },

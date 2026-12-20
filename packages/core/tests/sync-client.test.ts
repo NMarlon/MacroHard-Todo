@@ -294,7 +294,7 @@ describe("doSyncWith", () => {
     ).rejects.toThrow(t("sync.errInvalidFormat"));
   });
 
-  it("首次上传遇到 412 冲突时重新下载合并并无条件重试一次", async () => {
+  it("首次上传遇到 412 冲突时重新下载合并并携带最新 ETag 重试一次", async () => {
     const base = createDB("dev_a");
     const local: DB = {
       ...base,
@@ -362,7 +362,7 @@ describe("doSyncWith", () => {
       "alice",
       "secret",
       expect.any(String),
-      null,
+      '"v2"',
     );
     expect(outcome.uploaded).toBe(true);
     expect(outcome.db.tasks.map((task) => task.title).sort()).toEqual([

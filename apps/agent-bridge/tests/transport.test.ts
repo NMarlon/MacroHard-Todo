@@ -220,7 +220,7 @@ describe("mutateRemote", () => {
     expect(outcome.summary.action).toBe("task.create");
     expect(server.puts).toHaveLength(2);
     expect(server.puts[0]?.ifMatch).toBe('"v1"');
-    expect(server.puts[1]?.ifMatch).toBeNull();
+    expect(server.puts[1]?.ifMatch).toBe('"v1"');
     expect(server.getGetCount()).toBe(3);
 
     const uploaded = JSON.parse(server.puts[1]?.body ?? "{}") as DB;
