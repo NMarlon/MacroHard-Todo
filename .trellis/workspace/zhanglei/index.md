@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 37
-- **Last Active**: 2026-12-19
+- **Total Sessions**: 38
+- **Last Active**: 2026-12-20
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1139 | Active |
+| `journal-1.md` | ~1162 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 38 | 2026-12-20 | v0.3.0 官网产品展示重构与视觉文案精修 | `2f88b70`, `ca4dfef` | `master` |
 | 37 | 2026-12-19 | 重整中英文 README、官网与使用文档 | `dd5f033`, `67d2261` | `master` |
 | 36 | 2026-12-17 | 优化 Windows 小组件月历、设置与窗口控制 | `2a37244` | `master` |
 | 35 | 2026-12-17 | 任务字段三端能力对齐（PC 基准） | `9c5fea3`, `b59d914` | `master` |

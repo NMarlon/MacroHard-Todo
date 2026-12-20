@@ -1137,3 +1137,26 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Status
 
 [OK] **Completed**
+
+
+## Session 38: v0.3.0 官网产品展示重构与视觉文案精修
+<!-- trellis-session: v=2 fp=30e5807c5d1d8319 -->
+
+**Date**: 2026-12-20
+**Task**: v0.3.0 官网产品展示重构与视觉文案精修
+**Branch**: `master`
+
+### Summary
+
+恢复 v0.3.0 空气感官网视觉底座与 MacroHard Todo 品牌定位，新增统一双语亮点舞台（月历/周历排期双实拍、真实 DesktopWidget 月历/清单双实拍、可交互 WebDAV 多端同步拓扑），按零冗余次级文案原则重写全站文案并升级矢量按钮箭标与下载区对称排版，更新 website-showcase 单测（6/6 通过）并已推送上线。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2f88b70` | feat(website): redesign v0.3.0 landing page showcase and polish copy |
+| `ca4dfef` | style(website): balance download section layout and version badge placement |
+
+### Status
+
+[OK] **Completed**
