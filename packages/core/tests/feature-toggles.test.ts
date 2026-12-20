@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LIST_ID,
   createDB,
@@ -16,6 +16,9 @@ import {
 } from "../src";
 
 describe("optional feature toggles and list accent dot rules", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it("defaults feature toggles to true in normalizeDb and respects explicit booleans", () => {
     const legacy = normalizeDb({ deviceId: "dev_legacy" });
     expect(legacy.settings.eventsEnabled).toBe(true);
@@ -61,6 +64,8 @@ describe("optional feature toggles and list accent dot rules", () => {
 
   it("hides events from views and counts when eventsEnabled is false without removing data", () => {
     const today = "2026-12-19";
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-19T12:00:00"));
     const db = normalizeDb(createDB("dev_1"));
     const todo = createTask("dev_1", {
       listId: DEFAULT_LIST_ID,

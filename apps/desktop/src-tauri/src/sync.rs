@@ -159,9 +159,21 @@ pub async fn webdav_upload_binary(
         .body(bytes)
         .send()
         .await
-        .map_err(|e| format!("{}: {e}", msg("上传附件失败", "Failed to upload attachment")))?;
+        .map_err(|e| {
+            logging::warn(
+                None,
+                "rust.sync",
+                &format!("webdav_upload_binary failed for {url}: {e}"),
+            );
+            format!("{}: {e}", msg("上传附件失败", "Failed to upload attachment"))
+        })?;
     let status = res.status();
     if !status.is_success() {
+        logging::warn(
+            None,
+            "rust.sync",
+            &format!("webdav_upload_binary HTTP {} for {url}", status.as_u16()),
+        );
         return Err(format!(
             "{}: HTTP {}",
             msg("上传附件失败", "Failed to upload attachment"),
@@ -183,11 +195,28 @@ pub async fn webdav_download_binary(
         .basic_auth(&username, Some(&password))
         .send()
         .await
-        .map_err(|e| format!("{}: {e}", msg("下载附件失败", "Failed to download attachment")))?;
+        .map_err(|e| {
+            logging::warn(
+                None,
+                "rust.sync",
+                &format!("webdav_download_binary failed for {url}: {e}"),
+            );
+            format!("{}: {e}", msg("下载附件失败", "Failed to download attachment"))
+        })?;
     if res.status().as_u16() == 404 {
+        logging::warn(
+            None,
+            "rust.sync",
+            &format!("webdav_download_binary HTTP 404 for {url}"),
+        );
         return Ok(None);
     }
     if !res.status().is_success() {
+        logging::warn(
+            None,
+            "rust.sync",
+            &format!("webdav_download_binary HTTP {} for {url}", res.status().as_u16()),
+        );
         return Err(format!(
             "{}: HTTP {}",
             msg("下载附件失败", "Failed to download attachment"),

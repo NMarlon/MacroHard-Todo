@@ -235,7 +235,13 @@ export function SettingsPage() {
   const importCsv = useStore((s) => s.importCsv);
   const syncNow = useStore((s) => s.syncNow);
   const sync = useStore((s) => s.sync);
-  const { avatarUrl, hasCustomAvatar, pickAvatar, clearAvatar } = useAvatar();
+  const {
+    avatarUrl,
+    hasCustomAvatar,
+    pickAvatar,
+    clearAvatar,
+    onAvatarError,
+  } = useAvatar();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
   const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null);
@@ -654,7 +660,11 @@ export function SettingsPage() {
           <span
             className={`settings-avatar ${avatarUrl ? "has-photo" : "has-logo"}`}
           >
-            <img src={avatarUrl ?? assetUrl("logo.png")} alt="" />
+            <img
+              src={avatarUrl ?? assetUrl("logo.png")}
+              alt=""
+              onError={avatarUrl ? onAvatarError : undefined}
+            />
           </span>
           <span className="settings-profile-info">
             <span className="settings-profile-name">{profile.name}</span>
@@ -1647,7 +1657,11 @@ export function SettingsPage() {
               title={t("settings.changeAvatar")}
               aria-label={t("settings.changeAvatar")}
             >
-              <img src={avatarUrl ?? assetUrl("logo.png")} alt="" />
+              <img
+              src={avatarUrl ?? assetUrl("logo.png")}
+              alt=""
+              onError={avatarUrl ? onAvatarError : undefined}
+            />
               <span className="profile-modal-avatar-badge" aria-hidden>
                 <EditIcon size={12} strokeWidth={2} />
               </span>

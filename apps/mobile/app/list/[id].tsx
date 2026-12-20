@@ -480,14 +480,19 @@ export default function TaskListScreen() {
     setSuggestOpen(false);
   }, [view]);
 
+  const loadedCustomImageRef = useRef<string | undefined>(undefined);
+  const lastSyncAt = db.settings.lastSyncAt;
+
   // 直接使用本地 file:// URI 渲染自定义壁纸，避免大图/16:9 宽图转 Base64 Data URI 触发解码失败或 OOM（#32）
   useEffect(() => {
     let active = true;
     const relPath = theme?.image?.relPath;
     if (!relPath) {
+      loadedCustomImageRef.current = undefined;
       setCustomImageUri(undefined);
       return;
     }
+    if (loadedCustomImageRef.current === relPath) return;
     void ensureAttachment(relPath)
       .then((ok) => {
         if (!active) return;
@@ -498,6 +503,7 @@ export default function TaskListScreen() {
           setCustomImageUri(undefined);
           return;
         }
+        loadedCustomImageRef.current = relPath;
         setCustomImageUri(resolveAttachmentUri(relPath));
       })
       .catch((err) => {
@@ -510,7 +516,7 @@ export default function TaskListScreen() {
     return () => {
       active = false;
     };
-  }, [theme?.image?.relPath, ensureAttachment]);
+  }, [theme?.image?.relPath, lastSyncAt, ensureAttachment]);
 
   const wallpaperSource: ImageSourcePropType | undefined = useMemo(() => {
     if (theme?.preset && PRESET_BACKGROUNDS[theme.preset]) {

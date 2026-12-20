@@ -173,6 +173,7 @@ fn guess_mime(name: &str) -> &'static str {
         "jpg" | "jpeg" => "image/jpeg",
         "gif" => "image/gif",
         "webp" => "image/webp",
+        "bmp" => "image/bmp",
         "svg" => "image/svg+xml",
         "pdf" => "application/pdf",
         "txt" | "md" => "text/plain",
@@ -441,6 +442,7 @@ mod tests {
     fn guess_mime_maps_known_extensions_case_insensitively() {
         assert_eq!(guess_mime("photo.PNG"), "image/png");
         assert_eq!(guess_mime("pic.jpeg"), "image/jpeg");
+        assert_eq!(guess_mime("avatar.BMP"), "image/bmp");
         assert_eq!(guess_mime("report.PDF"), "application/pdf");
         assert_eq!(guess_mime("notes.md"), "text/plain");
         assert_eq!(guess_mime("archive.zip"), "application/zip");

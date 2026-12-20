@@ -158,7 +158,7 @@ export function Sidebar({
   const deleteGroup = useStore((s) => s.deleteGroup);
   const toggleGroupCollapsed = useStore((s) => s.toggleGroupCollapsed);
   const reorganizeLists = useStore((s) => s.reorganizeLists);
-  const { avatarUrl, pickAvatar: pickAvatarFile } = useAvatar();
+  const { avatarUrl, pickAvatar: pickAvatarFile, onAvatarError } = useAvatar();
   const profile = profileDisplay(db);
 
   const allLists = useMemo(() => activeLists(db), [db]);
@@ -422,7 +422,11 @@ export function Sidebar({
           title={t("desktop.sidebarToggleShortcut")}
           aria-label={t("desktop.sidebarExpand")}
         >
-          <img src={avatarUrl ?? assetUrl("logo.png")} alt="" />
+          <img
+            src={avatarUrl ?? assetUrl("logo.png")}
+            alt=""
+            onError={avatarUrl ? onAvatarError : undefined}
+          />
         </button>
         <div className="sidebar-divider" />
         <button
@@ -541,7 +545,7 @@ export function Sidebar({
             }}
           >
             {avatarUrl ? (
-              <img src={avatarUrl} alt="" />
+              <img src={avatarUrl} alt="" onError={onAvatarError} />
             ) : (
               <img src={assetUrl("logo.png")} alt="" />
             )}

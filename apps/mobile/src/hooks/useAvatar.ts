@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { resolveProfile } from "@macrohard-todo/core";
+import { createLogger, formatLogError, resolveProfile } from "@macrohard-todo/core";
 import {
   mobileAdapter,
   resolveAttachmentUri,
+  setPendingAttachmentMeta,
 } from "../adapter/mobileAdapter";
 import { useMobileStore } from "../store/useMobileStore";
 import { useI18n } from "./useI18n";
+
+const avatarLog = createLogger("mobile.avatar");
 
 export function useAvatar() {
   const { t } = useI18n();
@@ -15,26 +18,37 @@ export function useAvatar() {
   const updateProfile = useMobileStore((s) => s.updateProfile);
   const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
   const avatar = resolveProfile(db).avatar;
+  const lastSyncAt = db.settings.lastSyncAt;
   const [avatarUri, setAvatarUri] = useState<string | undefined>();
+  const loadedRelPathRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     let alive = true;
+    const relPath = avatar?.relPath;
+    if (!relPath) {
+      loadedRelPathRef.current = undefined;
+      setAvatarUri(undefined);
+      return;
+    }
+    if (loadedRelPathRef.current === relPath) return;
     setAvatarUri(undefined);
-    if (!avatar?.relPath) return;
-    const relPath = avatar.relPath;
     void (async () => {
       try {
         const ok = await ensureAttachment(relPath);
         if (!ok || !alive) return;
+        loadedRelPathRef.current = relPath;
         setAvatarUri(resolveAttachmentUri(relPath));
-      } catch {
-        /* 文件缺失时回退到默认应用图标 */
+      } catch (err) {
+        avatarLog.warn("Failed to load mobile avatar", {
+          relPath,
+          error: formatLogError(err),
+        });
       }
     })();
     return () => {
       alive = false;
     };
-  }, [avatar?.relPath, ensureAttachment]);
+  }, [avatar?.relPath, lastSyncAt, ensureAttachment]);
 
   const pickAvatar = useCallback(async () => {
     try {
@@ -51,6 +65,7 @@ export function useAvatar() {
       });
       if (result.canceled || !result.assets?.[0]?.uri) return;
       const asset = result.assets[0];
+      setPendingAttachmentMeta(asset.uri, asset.fileName, asset.mimeType);
       const info = await mobileAdapter.attachmentAdd(asset.uri);
       updateProfile({
         avatar: {

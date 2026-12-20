@@ -564,20 +564,29 @@ export function MainPane({
     theme?.preset && presetTone(theme.preset) === "light",
   );
 
+  const loadedBgThemeKeyRef = useRef<string | undefined>(undefined);
+  const lastSyncAt = db.settings.lastSyncAt;
+
   useEffect(() => {
     let alive = true;
     if (!theme || !(theme.preset || theme.image)) {
+      loadedBgThemeKeyRef.current = undefined;
       setBgUrl(undefined);
       return;
     }
+    if (loadedBgThemeKeyRef.current === themeKey) return;
     resolveThemeBackground(theme, ensureAttachment).then((url) => {
-      if (alive) setBgUrl(url);
+      if (!alive) return;
+      if (url) {
+        loadedBgThemeKeyRef.current = themeKey;
+      }
+      setBgUrl(url);
     });
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [themeKey, ensureAttachment]);
+  }, [themeKey, lastSyncAt, ensureAttachment]);
 
   useEffect(() => {
     const currentViewKey = viewKey(view);

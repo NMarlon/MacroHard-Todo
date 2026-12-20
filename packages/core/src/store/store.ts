@@ -303,6 +303,44 @@ async function remoteBase(settings: Settings): Promise<string> {
   return resolveDataUrl(settings.webdavUrl ?? "").replace(/data\.json$/, "");
 }
 
+function normalizeRemoteScope(base: string): string {
+  const trimmed = base.trim().replace(/\/+$/, "");
+  try {
+    const u = new URL(trimmed);
+    u.username = "";
+    u.password = "";
+    return u.toString().replace(/\/+$/, "");
+  } catch {
+    return trimmed;
+  }
+}
+
+function uploadedAttachmentKey(
+  base: string,
+  user: string,
+  relPath: string,
+): string {
+  return `${normalizeRemoteScope(base)}|${user.trim()}|${relPath}`;
+}
+
+function parseUploadedAttachments(raw: string | null): Set<string> {
+  if (!raw) return new Set();
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return new Set();
+    // 仅保留带远端作用域的新格式 `<base>|<user>|<relPath>`；
+    // 旧版裸 `relPath` 条目自动丢弃，促使首次升级后按当前 WebDAV 远端补传本地已有头像/附件。
+    return new Set(
+      parsed.filter(
+        (item): item is string =>
+          typeof item === "string" && item.includes("|"),
+      ),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
 export function createTodoStore(adapter: PlatformAdapter) {
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   let initializing = false;
@@ -1260,7 +1298,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
       ensureAttachment: async (relPath) => {
         try {
           if (await adapter.attachmentExists(relPath)) return true;
-        } catch {
+        } catch (err) {
+          log.warn("Failed to check local attachment existence", {
+            relPath,
+            error: formatLogError(err),
+          });
           return false;
         }
         const settings = get().db.settings;
@@ -1273,10 +1315,20 @@ export function createTodoStore(adapter: PlatformAdapter) {
             settings.webdavUser,
             password,
           );
-          if (!b64) return false;
+          if (!b64) {
+            log.warn("Remote attachment missing on WebDAV", {
+              relPath,
+              remoteUrl: base + relPath,
+            });
+            return false;
+          }
           await adapter.attachmentSave(relPath, b64);
           return true;
-        } catch {
+        } catch (err) {
+          log.warn("Failed to fetch remote attachment", {
+            relPath,
+            error: formatLogError(err),
+          });
           return false;
         }
       },
@@ -1600,12 +1652,12 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
           const outcome = await doSyncWith(localForSync, cfg, adapter);
 
-          // 附件：把本地已有、尚未上传的文件推上去（任务附件 + 列表/智能视图主题图 + 头像）
+          // 附件：把本地已有、尚未上传到当前远端的文件推上去（任务附件 + 列表/智能视图主题图 + 头像）
           try {
             const base = await remoteBase(s);
-            const uploadedRaw = (await kvGetSafe(UPLOADED_KEY)) ?? "[]";
-            const uploaded: string[] = JSON.parse(uploadedRaw);
-            const known = new Set(uploaded);
+            const known = parseUploadedAttachments(
+              await kvGetSafe(UPLOADED_KEY),
+            );
             const files = new Map<string, string>();
             for (const t of outcome.db.tasks) {
               for (const a of t.attachments ?? []) {
@@ -1629,19 +1681,31 @@ export function createTodoStore(adapter: PlatformAdapter) {
               }
             }
 
+            let knownChanged = false;
             for (const relPath of files.keys()) {
-              if (known.has(relPath)) continue;
-              if (!(await adapter.attachmentExists(relPath))) continue;
-              const b64 = await adapter.attachmentRead(relPath);
-              await adapter.webdavUploadBinary(
-                base + relPath,
-                cfg.user,
-                cfg.password,
-                b64,
-              );
-              known.add(relPath);
+              const key = uploadedAttachmentKey(base, cfg.user, relPath);
+              if (known.has(key)) continue;
+              try {
+                if (!(await adapter.attachmentExists(relPath))) continue;
+                const b64 = await adapter.attachmentRead(relPath);
+                await adapter.webdavUploadBinary(
+                  base + relPath,
+                  cfg.user,
+                  cfg.password,
+                  b64,
+                );
+                known.add(key);
+                knownChanged = true;
+              } catch (fileErr) {
+                log.warn("Attachment upload failed (non-fatal)", {
+                  relPath,
+                  error: formatLogError(fileErr),
+                });
+              }
             }
-            await kvSetSafe(UPLOADED_KEY, JSON.stringify([...known]));
+            if (knownChanged) {
+              await kvSetSafe(UPLOADED_KEY, JSON.stringify([...known]));
+            }
           } catch (err) {
             /* 附件同步失败不影响主数据 */
             log.warn("Attachment sync failed (non-fatal)", {
