@@ -591,6 +591,8 @@ export const en: MessageDictionary = {
   "sync.passwordPlaceholder.jianguoyun": "App-specific password from security settings",
   "sync.passwordPlaceholder.default": "Password",
   "sync.encrypt": "End-to-end encryption",
+  "sync.autoSyncOnChange": "Auto-sync after changes",
+  "sync.autoSyncOnChangeDesc": "Automatically sync to WebDAV shortly after each edit or completion",
   "sync.passphrase": "Encryption passphrase",
   "sync.passphrasePlaceholder": "Enter passphrase (cannot be recovered if lost)",
   "sync.testConnection": "Test connection",

@@ -1,6 +1,7 @@
 import { matchesQuery } from "./search";
 import { getActiveLocale, t, type Locale } from "../i18n";
 import {
+  DEFAULT_LIST_ID,
   activeGroups,
   activeLists,
   activeTasks,
@@ -471,7 +472,12 @@ function listTaskSections(
 ): TaskSection[] {
   const lists = activeLists(db);
   const byId = new Map(lists.map((list) => [list.id, list]));
-  const order = listSections(lists, activeGroups(db)).flatMap((s) => s.ids);
+  const defaultList = lists.find((list) => list.id === DEFAULT_LIST_ID);
+  const customLists = lists.filter((list) => list.id !== DEFAULT_LIST_ID);
+  const customOrder = sidebarItems(customLists, activeGroups(db)).flatMap(
+    (item) => (item.kind === "list" ? [item.id] : item.listIds),
+  );
+  const order = defaultList ? [defaultList.id, ...customOrder] : customOrder;
   const sort = db.settings.sortBy?.[viewKey(view)] ?? "manual";
 
   const buckets = new Map<string, Task[]>();
@@ -712,6 +718,241 @@ export interface ListSection {
 }
 
 export const UNGROUPED_SECTION_KEY = "ungrouped";
+
+/** 侧栏顶层混排项：支持普通清单与文件夹（分组）自由穿插排序 */
+export type SidebarItem =
+  | { kind: "list"; id: string }
+  | { kind: "group"; id: string; listIds: string[] };
+
+/**
+ * 构建侧栏顶层混排序列：
+ * - 若存在任意顶层项（未分组清单或分组）设置了 `sidebarOrder`，按统一 `sidebarOrder` 混排；
+ * - 未设置 `sidebarOrder` 的旧数据（兼容 v0.3.0）保持「未分组清单在前、分组在后」的既有顺序。
+ */
+export function sidebarItems(
+  lists: TaskList[],
+  groups: TaskGroup[],
+): SidebarItem[] {
+  const known = new Set(groups.map((g) => g.id));
+  const ungrouped: TaskList[] = [];
+  const byGroup = new Map<string, string[]>();
+  for (const group of groups) byGroup.set(group.id, []);
+  for (const list of lists) {
+    if (list.groupId && known.has(list.groupId)) {
+      const bucket = byGroup.get(list.groupId);
+      if (bucket) bucket.push(list.id);
+    } else {
+      ungrouped.push(list);
+    }
+  }
+
+  const hasMixedOrder =
+    ungrouped.some((l) => typeof l.sidebarOrder === "number") ||
+    groups.some((g) => typeof g.sidebarOrder === "number");
+
+  if (!hasMixedOrder) {
+    return [
+      ...ungrouped.map((list): SidebarItem => ({ kind: "list", id: list.id })),
+      ...groups.map(
+        (group): SidebarItem => ({
+          kind: "group",
+          id: group.id,
+          listIds: byGroup.get(group.id) ?? [],
+        }),
+      ),
+    ];
+  }
+
+  type Entry = {
+    item: SidebarItem;
+    sidebarOrder?: number;
+    kindRank: number;
+    order: number;
+    id: string;
+  };
+  const entries: Entry[] = [
+    ...ungrouped.map((list) => ({
+      item: { kind: "list", id: list.id } as SidebarItem,
+      sidebarOrder:
+        typeof list.sidebarOrder === "number" ? list.sidebarOrder : undefined,
+      kindRank: 0,
+      order: list.order,
+      id: list.id,
+    })),
+    ...groups.map((group) => ({
+      item: {
+        kind: "group",
+        id: group.id,
+        listIds: byGroup.get(group.id) ?? [],
+      } as SidebarItem,
+      sidebarOrder:
+        typeof group.sidebarOrder === "number" ? group.sidebarOrder : undefined,
+      kindRank: 1,
+      order: group.order,
+      id: group.id,
+    })),
+  ];
+
+  entries.sort((a, b) => {
+    const aHas = a.sidebarOrder !== undefined;
+    const bHas = b.sidebarOrder !== undefined;
+    if (aHas && bHas && a.sidebarOrder !== b.sidebarOrder) {
+      return a.sidebarOrder! - b.sidebarOrder!;
+    }
+    if (aHas !== bHas) return aHas ? -1 : 1;
+    if (a.kindRank !== b.kindRank) return a.kindRank - b.kindRank;
+    if (a.order !== b.order) return a.order - b.order;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+
+  return entries.map((entry) => entry.item);
+}
+
+/**
+ * 计算侧栏混排拖拽后的新序列：
+ * - `activeKey` 为 `group:<id>` 时，可与任意其他分组或普通清单自由互换位置；
+ * - `activeKey` 为列表 id 时：
+ *   - `overKey` 为 `group:ungrouped` → 移出分组并置为顶层普通清单；
+ *   - `overKey` 为 `group:<groupId>` → 追加到目标分组末尾；
+ *   - `overKey` 为顶层普通清单 id → 置为顶层并插入该位置；
+ *   - `overKey` 为某分组内子清单 id → 移入该分组并插入该位置。
+ */
+export function moveSidebarItem(
+  items: SidebarItem[],
+  activeKey: string,
+  overKey: string,
+  options?: { ungroupPosition?: "start" | "after-source-group" | "end" },
+): SidebarItem[] | null {
+  if (!activeKey || !overKey || activeKey === overKey) return null;
+  const next: SidebarItem[] = items.map((item) =>
+    item.kind === "group" ? { ...item, listIds: [...item.listIds] } : { ...item },
+  );
+
+  // 1. 拖动分组（文件夹）：允许落到任意顶层普通清单或分组（含其子清单映射到的父分组）
+  if (activeKey.startsWith("group:")) {
+    const activeGroupId = activeKey.slice("group:".length);
+    const fromIdx = next.findIndex(
+      (item) => item.kind === "group" && item.id === activeGroupId,
+    );
+    if (fromIdx < 0) return null;
+
+    let toIdx = -1;
+    if (overKey === `group:${UNGROUPED_SECTION_KEY}`) {
+      return null;
+    } else if (overKey.startsWith("group:")) {
+      const targetGroupId = overKey.slice("group:".length);
+      toIdx = next.findIndex(
+        (item) => item.kind === "group" && item.id === targetGroupId,
+      );
+    } else {
+      toIdx = next.findIndex(
+        (item) =>
+          (item.kind === "list" && item.id === overKey) ||
+          (item.kind === "group" && item.listIds.includes(overKey)),
+      );
+    }
+    if (toIdx < 0 || toIdx === fromIdx) return null;
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    return next;
+  }
+
+  // 2. 拖动列表（未分组或分组内子清单）
+  const activeId = activeKey;
+  const srcTopIdx = next.findIndex(
+    (item) => item.kind === "list" && item.id === activeId,
+  );
+  const srcGroupIdx =
+    srcTopIdx >= 0
+      ? -1
+      : next.findIndex(
+          (item) => item.kind === "group" && item.listIds.includes(activeId),
+        );
+  if (srcTopIdx < 0 && srcGroupIdx < 0) return null;
+
+  const removeActive = () => {
+    if (srcTopIdx >= 0) {
+      next.splice(srcTopIdx, 1);
+    } else {
+      const group = next[srcGroupIdx];
+      if (group.kind === "group") {
+        group.listIds = group.listIds.filter((id) => id !== activeId);
+      }
+    }
+  };
+
+  if (overKey === `group:${UNGROUPED_SECTION_KEY}`) {
+    const pos = options?.ungroupPosition ?? "start";
+    if (srcTopIdx >= 0) {
+      if (pos === "start" && srcTopIdx === 0) return null;
+      if (pos === "end" && srcTopIdx === next.length - 1) return null;
+    }
+    removeActive();
+    const listItem: SidebarItem = { kind: "list", id: activeId };
+    if (pos === "after-source-group" && srcGroupIdx >= 0) {
+      next.splice(srcGroupIdx + 1, 0, listItem);
+    } else if (pos === "end") {
+      next.push(listItem);
+    } else {
+      next.unshift(listItem);
+    }
+    return next;
+  }
+
+  if (overKey.startsWith("group:")) {
+    const targetGroupId = overKey.slice("group:".length);
+    const targetGroup = next.find(
+      (item): item is Extract<SidebarItem, { kind: "group" }> =>
+        item.kind === "group" && item.id === targetGroupId,
+    );
+    if (!targetGroup) return null;
+    if (
+      srcGroupIdx >= 0 &&
+      next[srcGroupIdx] === targetGroup &&
+      targetGroup.listIds[targetGroup.listIds.length - 1] === activeId
+    ) {
+      return null;
+    }
+    removeActive();
+    targetGroup.listIds.push(activeId);
+    return next;
+  }
+
+  const overTopIdx = next.findIndex(
+    (item) => item.kind === "list" && item.id === overKey,
+  );
+  if (overTopIdx >= 0) {
+    if (srcTopIdx >= 0) {
+      if (srcTopIdx === overTopIdx) return null;
+      const [moved] = next.splice(srcTopIdx, 1);
+      next.splice(overTopIdx, 0, moved);
+      return next;
+    }
+    removeActive();
+    next.splice(overTopIdx, 0, { kind: "list", id: activeId });
+    return next;
+  }
+
+  const targetGroup = next.find(
+    (item): item is Extract<SidebarItem, { kind: "group" }> =>
+      item.kind === "group" && item.listIds.includes(overKey),
+  );
+  if (!targetGroup) return null;
+
+  if (srcGroupIdx >= 0 && next[srcGroupIdx] === targetGroup) {
+    const fromIdx = targetGroup.listIds.indexOf(activeId);
+    const toIdx = targetGroup.listIds.indexOf(overKey);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return null;
+    const [moved] = targetGroup.listIds.splice(fromIdx, 1);
+    targetGroup.listIds.splice(toIdx, 0, moved);
+    return next;
+  }
+
+  removeActive();
+  const toIdx = targetGroup.listIds.indexOf(overKey);
+  targetGroup.listIds.splice(toIdx < 0 ? targetGroup.listIds.length : toIdx, 0, activeId);
+  return next;
+}
 
 export function listSections(
   lists: TaskList[],

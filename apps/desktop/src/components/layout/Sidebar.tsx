@@ -32,9 +32,8 @@ import {
 import {
   isSmartViewVisible,
   listCounts,
-  listSections,
-  moveGroupId,
-  moveList,
+  moveSidebarItem,
+  sidebarItems,
   smartCounts,
   UNGROUPED_SECTION_KEY,
 } from "@macrohard-todo/core";
@@ -154,10 +153,9 @@ export function Sidebar({
   const deleteList = useStore((s) => s.deleteList);
   const addGroup = useStore((s) => s.addGroup);
   const renameGroup = useStore((s) => s.renameGroup);
-  const reorderGroups = useStore((s) => s.reorderGroups);
   const deleteGroup = useStore((s) => s.deleteGroup);
   const toggleGroupCollapsed = useStore((s) => s.toggleGroupCollapsed);
-  const reorganizeLists = useStore((s) => s.reorganizeLists);
+  const reorganizeSidebar = useStore((s) => s.reorganizeSidebar);
   const { avatarUrl, pickAvatar: pickAvatarFile, onAvatarError } = useAvatar();
   const profile = profileDisplay(db);
 
@@ -186,24 +184,26 @@ export function Sidebar({
   const counts = useMemo(() => smartCounts(db), [db]);
   const perList = useMemo(() => listCounts(db), [db]);
 
-  const sections = useMemo(() => {
-    const listMap = new Map(lists.map((list) => [list.id, list]));
-    const toLists = (ids: string[]): TaskList[] => {
-      const out: TaskList[] = [];
-      for (const id of ids) {
-        const list = listMap.get(id);
-        if (list) out.push(list);
-      }
-      return out;
-    };
-    const built = listSections(lists, groups);
-    const byGroup = new Map<string, TaskList[]>();
-    for (const section of built) {
-      if (section.groupId) byGroup.set(section.groupId, toLists(section.ids));
-    }
-    const ungrouped = built.find((section) => section.key === UNGROUPED_KEY);
-    return { ungrouped: toLists(ungrouped?.ids ?? []), byGroup };
-  }, [lists, groups]);
+  const listMap = useMemo(
+    () => new Map(lists.map((list) => [list.id, list])),
+    [lists],
+  );
+  const groupMap = useMemo(
+    () => new Map(groups.map((group) => [group.id, group])),
+    [groups],
+  );
+  const topItems = useMemo(
+    () => sidebarItems(lists, groups),
+    [lists, groups],
+  );
+  const topSortableIds = useMemo(
+    () =>
+      topItems.map((item) =>
+        item.kind === "group" ? `group:${item.id}` : item.id,
+      ),
+    [topItems],
+  );
+  const firstTopIsGroup = topItems[0]?.kind === "group";
 
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
@@ -277,9 +277,12 @@ export function Sidebar({
 
   const onDragOver = (event: DragOverEvent) => {
     const overId = event.over ? String(event.over.id) : null;
-    const key = overId ? groupKeyFor(overId) : null;
-    // 拖动分组时，悬停在自己的区块上不显示落点高亮
-    setDragOverGroup(draggingGroup && key === draggingGroup ? null : key);
+    if (!overId || draggingGroup) {
+      setDragOverGroup(null);
+      return;
+    }
+    const key = groupKeyFor(overId);
+    setDragOverGroup(key);
   };
 
   const onDragCancel = () => {
@@ -299,26 +302,10 @@ export function Sidebar({
     const activeId = String(active.id);
     const overId = String(over.id);
 
-    if (activeId.startsWith("group:")) {
-      const activeGroupId = activeId.slice("group:".length);
-      const overGroupId = groupKeyFor(overId);
-      // 分组只能落在另一个分组上；列表会映射为其所属分组
-      if (!overGroupId || overGroupId === UNGROUPED_KEY) return;
-      const next = moveGroupId(
-        groups.map((group) => group.id),
-        activeGroupId,
-        overGroupId,
-      );
-      if (next) reorderGroups(next);
-      return;
-    }
-
-    const moved = moveList(listSections(lists, groups), activeId, overId);
-    if (!moved) return;
-    const entries = moved.flatMap((section) =>
-      section.ids.map((id) => ({ id, groupId: section.groupId })),
-    );
-    reorganizeLists(entries);
+    const moved = moveSidebarItem(topItems, activeId, overId, {
+      ungroupPosition: "start",
+    });
+    if (moved) reorganizeSidebar(moved);
   };
 
   const createGroup = () => {
@@ -359,16 +346,13 @@ export function Sidebar({
     if (groupId && collapsedGroups.includes(groupId)) {
       toggleGroupCollapsed(groupId);
     }
-    const moved = moveList(
-      listSections(lists, groups),
+    const moved = moveSidebarItem(
+      topItems,
       listId,
       `group:${groupId ?? UNGROUPED_SECTION_KEY}`,
+      { ungroupPosition: "after-source-group" },
     );
-    if (!moved) return;
-    const entries = moved.flatMap((section) =>
-      section.ids.map((id) => ({ id, groupId: section.groupId })),
-    );
-    reorganizeLists(entries);
+    if (moved) reorganizeSidebar(moved);
   };
 
   const listRow = (list: TaskList) => (
@@ -780,32 +764,33 @@ export function Sidebar({
           onDragEnd={onDragEnd}
           onDragCancel={onDragCancel}
         >
-          <div className="group-section ungrouped">
-            <SectionDropZone
-              id={`group:${UNGROUPED_KEY}`}
-              // 只有拖动「已分组」的列表时才需要「拖出分组」落点；
-              // 拖动分组或未分组列表时不显示，避免无效提示。
-              visible={dragging && !draggingGroup && draggingNested}
-              active={
-                !draggingGroup &&
-                draggingNested &&
-                dragOverGroup === UNGROUPED_KEY
-              }
-            />
-            <SortableContext
-              items={sections.ungrouped.map((l) => l.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              {sections.ungrouped.map(listRow)}
-            </SortableContext>
-          </div>
+          <SectionDropZone
+            id={`group:${UNGROUPED_KEY}`}
+            // 拖动分组内子列表（拖出到顶层）或顶层首位为分组时拖动普通列表（置顶到分组前）显示落点
+            visible={
+              dragging && !draggingGroup && (draggingNested || firstTopIsGroup)
+            }
+            active={
+              !draggingGroup &&
+              (draggingNested || firstTopIsGroup) &&
+              dragOverGroup === UNGROUPED_KEY
+            }
+          />
 
           <SortableContext
-            items={groups.map((group) => `group:${group.id}`)}
+            items={topSortableIds}
             strategy={verticalListSortingStrategy}
           >
-            {groups.map((group) => {
-              const groupLists = sections.byGroup.get(group.id) ?? [];
+            {topItems.map((item) => {
+              if (item.kind === "list") {
+                const list = listMap.get(item.id);
+                return list ? listRow(list) : null;
+              }
+              const group = groupMap.get(item.id);
+              if (!group) return null;
+              const groupLists = item.listIds
+                .map((id) => listMap.get(id))
+                .filter((l): l is TaskList => Boolean(l));
               return (
                 <GroupRow
                   key={group.id}

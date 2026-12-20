@@ -589,6 +589,8 @@ export const zhCN = {
   "sync.passwordPlaceholder.jianguoyun": "在安全选项中生成的应用密码",
   "sync.passwordPlaceholder.default": "密码",
   "sync.encrypt": "端到端加密",
+  "sync.autoSyncOnChange": "操作后自动同步",
+  "sync.autoSyncOnChangeDesc": "开启后，每次新增、编辑或完成待办将自动同步到 WebDAV",
   "sync.passphrase": "加密口令",
   "sync.passphrasePlaceholder": "输入加密口令（丢失无法恢复）",
   "sync.testConnection": "测试连接",

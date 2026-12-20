@@ -70,6 +70,9 @@ export function SyncDialog() {
   const [user, setUser] = useState(db.settings.webdavUser ?? "");
   const [password, setPassword] = useState("");
   const [encrypt, setEncrypt] = useState(Boolean(db.settings.webdavEncrypt));
+  const [autoSyncOnChange, setAutoSyncOnChange] = useState(
+    Boolean(db.settings.webdavAutoSyncOnChange),
+  );
   const [passphrase, setPassphrase] = useState("");
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<
@@ -166,6 +169,7 @@ export function SyncDialog() {
         webdavUrl: url.trim(),
         webdavUser: user.trim(),
         webdavEncrypt: encrypt,
+        webdavAutoSyncOnChange: autoSyncOnChange,
       });
       await api.secretSet("webdav-password", password);
       if (encrypt) await api.secretSet("sync-passphrase", passphrase);
@@ -304,6 +308,23 @@ export function SyncDialog() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
+      </div>
+
+      <div className="dialog-toggle-row">
+        <div className="dialog-toggle-text">
+          <span className="dialog-toggle-label">
+            {t("sync.autoSyncOnChange")}
+          </span>
+          <span className="dialog-toggle-desc">
+            {t("sync.autoSyncOnChangeDesc")}
+          </span>
+        </div>
+        <ToggleSwitch
+          checked={autoSyncOnChange}
+          showText={false}
+          ariaLabel={t("sync.autoSyncOnChange")}
+          onChange={setAutoSyncOnChange}
+        />
       </div>
 
       {/* 端到端加密暂时隐藏（原生模块就绪前不开放）；

@@ -62,6 +62,8 @@ import { doSyncWith, resolveDataUrl, type SyncConfig } from "../sync/syncClient"
 import {
   defaultCollapsedSections,
   eligibleMyDayRolloverTasks,
+  sidebarItems,
+  type SidebarItem,
   type View,
 } from "../domain/views";
 import { dateToISO, todayISO, yesterdayISO } from "../domain/dates";
@@ -69,6 +71,8 @@ import { dateToISO, todayISO, yesterdayISO } from "../domain/dates";
 const LS_KEY = "macrohard-todo-db";
 const DEVICE_KEY = "mht-device-id";
 const UPLOADED_KEY = "mht-uploaded-attachments";
+/** 开启「操作后自动同步」后的防抖延迟（ms），合并连续编辑请求并避免 WebDAV 限流 */
+export const REALTIME_SYNC_DEBOUNCE_MS = 1500;
 
 export type DialogKind = "sync" | "migration" | "agent" | null;
 
@@ -128,6 +132,7 @@ export interface StoreState {
   setShared: (key: string, value: unknown) => void;
   deleteList: (id: string) => void;
   reorganizeLists: (entries: { id: string; groupId?: string }[]) => void;
+  reorganizeSidebar: (items: SidebarItem[]) => void;
 
   addGroup: (name?: string) => string;
   renameGroup: (id: string, name: string) => void;
@@ -260,6 +265,10 @@ export function normalizeDb(raw: Partial<DB>): DB {
       typeof raw.settings?.showListAccentDots === "boolean"
         ? raw.settings.showListAccentDots
         : DEFAULT_SETTINGS.showListAccentDots,
+    webdavAutoSyncOnChange:
+      typeof raw.settings?.webdavAutoSyncOnChange === "boolean"
+        ? raw.settings.webdavAutoSyncOnChange
+        : DEFAULT_SETTINGS.webdavAutoSyncOnChange,
     smartListVisibility: {
       ...DEFAULT_SETTINGS.smartListVisibility,
       ...(raw.settings?.smartListVisibility ?? {}),
@@ -341,8 +350,27 @@ function parseUploadedAttachments(raw: string | null): Set<string> {
   }
 }
 
+function nextMixedSidebarOrder(db: DB): number | undefined {
+  const groups = activeGroups(db);
+  const knownGroups = new Set(groups.map((g) => g.id));
+  const topLists = activeLists(db).filter(
+    (l) => l.id !== DEFAULT_LIST_ID && (!l.groupId || !knownGroups.has(l.groupId)),
+  );
+  const orders: number[] = [];
+  for (const list of topLists) {
+    if (typeof list.sidebarOrder === "number") orders.push(list.sidebarOrder);
+  }
+  for (const group of groups) {
+    if (typeof group.sidebarOrder === "number") orders.push(group.sidebarOrder);
+  }
+  if (orders.length === 0) return undefined;
+  return Math.max(-1, ...orders) + 1;
+}
+
 export function createTodoStore(adapter: PlatformAdapter) {
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  let realtimeSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingRealtimeSync = false;
   let initializing = false;
 
   const kvGetSafe = async (key: string): Promise<string | null> => {
@@ -397,10 +425,56 @@ export function createTodoStore(adapter: PlatformAdapter) {
       saveTimer = setTimeout(() => void persist(db), 300);
     };
 
+    const cancelRealtimeSync = () => {
+      if (realtimeSyncTimer) {
+        clearTimeout(realtimeSyncTimer);
+        realtimeSyncTimer = null;
+      }
+      pendingRealtimeSync = false;
+    };
+
+    const scheduleRealtimeSync = () => {
+      if (!get().ready) return;
+      const s = get().db.settings;
+      if (!s.webdavAutoSyncOnChange || !s.webdavUrl || !s.webdavUser) return;
+      if (get().sync.running) {
+        pendingRealtimeSync = true;
+        return;
+      }
+      if (realtimeSyncTimer) clearTimeout(realtimeSyncTimer);
+      realtimeSyncTimer = setTimeout(() => {
+        realtimeSyncTimer = null;
+        const latest = get();
+        const cfg = latest.db.settings;
+        if (
+          !latest.ready ||
+          !cfg.webdavAutoSyncOnChange ||
+          !cfg.webdavUrl ||
+          !cfg.webdavUser
+        ) {
+          return;
+        }
+        if (latest.sync.running) {
+          pendingRealtimeSync = true;
+          return;
+        }
+        void latest.syncNow();
+      }, REALTIME_SYNC_DEBOUNCE_MS);
+    };
+
     const commit = (fn: (db: DB) => DB, immediate = false) => {
-      const next = fn(get().db);
+      const prev = get().db;
+      const next = fn(prev);
       set({ db: next });
       schedule(next, immediate);
+      const syncedDataChanged =
+        next.lists !== prev.lists ||
+        next.groups !== prev.groups ||
+        next.tasks !== prev.tasks ||
+        next.shared !== prev.shared;
+      if (syncedDataChanged) {
+        scheduleRealtimeSync();
+      }
     };
 
     const touch = (deviceId: string) => ({
@@ -648,6 +722,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
         if (!trimmed) return null;
         const db = get().db;
         const order = Math.max(-1, ...activeLists(db).map((l) => l.order)) + 1;
+        const sidebarOrder = groupId ? undefined : nextMixedSidebarOrder(db);
         const now = nowMs();
         const id = uid("list");
         commit((d) => ({
@@ -658,6 +733,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
               id,
               name: trimmed,
               order,
+              ...(sidebarOrder !== undefined ? { sidebarOrder } : {}),
               groupId,
               createdAt: now,
               updatedAt: now,
@@ -761,11 +837,87 @@ export function createTodoStore(adapter: PlatformAdapter) {
         }));
       },
 
+      reorganizeSidebar: (items) => {
+        const listUpdates = new Map<
+          string,
+          { order: number; groupId?: string; sidebarOrder?: number }
+        >();
+        const groupUpdates = new Map<
+          string,
+          { order: number; sidebarOrder: number }
+        >();
+        let nextListOrder = 0;
+        let nextGroupOrder = 0;
+        items.forEach((item, topIndex) => {
+          if (item.kind === "list") {
+            listUpdates.set(item.id, {
+              order: nextListOrder++,
+              groupId: undefined,
+              sidebarOrder: topIndex,
+            });
+          } else {
+            groupUpdates.set(item.id, {
+              order: nextGroupOrder++,
+              sidebarOrder: topIndex,
+            });
+            for (const listId of item.listIds) {
+              listUpdates.set(listId, {
+                order: nextListOrder++,
+                groupId: item.id,
+                sidebarOrder: undefined,
+              });
+            }
+          }
+        });
+
+        commit((db) => ({
+          ...db,
+          lists: db.lists.map((l) => {
+            const patch = listUpdates.get(l.id);
+            if (!patch) return l;
+            if (
+              l.order === patch.order &&
+              l.groupId === patch.groupId &&
+              l.sidebarOrder === patch.sidebarOrder
+            ) {
+              return l;
+            }
+            return {
+              ...l,
+              order: patch.order,
+              groupId: patch.groupId,
+              sidebarOrder: patch.sidebarOrder,
+              ...touch(db.deviceId),
+            };
+          }),
+          groups: db.groups.map((g) => {
+            const patch = groupUpdates.get(g.id);
+            if (!patch) return g;
+            if (
+              g.order === patch.order &&
+              g.sidebarOrder === patch.sidebarOrder
+            ) {
+              return g;
+            }
+            return {
+              ...g,
+              order: patch.order,
+              sidebarOrder: patch.sidebarOrder,
+              ...touch(db.deviceId),
+            };
+          }),
+        }));
+      },
+
       addGroup: (name) => {
         const db = get().db;
         const trimmed = name?.trim() || t("group.untitled");
         const order = Math.max(-1, ...activeGroups(db).map((g) => g.order)) + 1;
-        const group = createGroup(db.deviceId, trimmed, order);
+        const sidebarOrder = nextMixedSidebarOrder(db);
+        const group = {
+          ...createGroup(db.deviceId, trimmed, order),
+          ...(sidebarOrder !== undefined ? { sidebarOrder } : {}),
+        };
         commit((d) => ({
           ...d,
           groups: [...d.groups, group],
@@ -804,6 +956,101 @@ export function createTodoStore(adapter: PlatformAdapter) {
       deleteGroup: (id) => {
         const now = nowMs();
         commit((d) => {
+          const hasMixed = nextMixedSidebarOrder(d) !== undefined;
+          if (hasMixed) {
+            const customLists = activeLists(d).filter(
+              (l) => l.id !== DEFAULT_LIST_ID,
+            );
+            const currentItems = sidebarItems(customLists, activeGroups(d));
+            const nextItems: SidebarItem[] = [];
+            for (const item of currentItems) {
+              if (item.kind === "group" && item.id === id) {
+                for (const childId of item.listIds) {
+                  nextItems.push({ kind: "list", id: childId });
+                }
+              } else {
+                nextItems.push(item);
+              }
+            }
+            const listUpdates = new Map<
+              string,
+              { order: number; groupId?: string; sidebarOrder?: number }
+            >();
+            const groupUpdates = new Map<
+              string,
+              { order: number; sidebarOrder: number }
+            >();
+            let nextListOrder = 0;
+            let nextGroupOrder = 0;
+            nextItems.forEach((item, topIndex) => {
+              if (item.kind === "list") {
+                listUpdates.set(item.id, {
+                  order: nextListOrder++,
+                  groupId: undefined,
+                  sidebarOrder: topIndex,
+                });
+              } else {
+                groupUpdates.set(item.id, {
+                  order: nextGroupOrder++,
+                  sidebarOrder: topIndex,
+                });
+                for (const childId of item.listIds) {
+                  listUpdates.set(childId, {
+                    order: nextListOrder++,
+                    groupId: item.id,
+                    sidebarOrder: undefined,
+                  });
+                }
+              }
+            });
+            return {
+              ...d,
+              groups: d.groups.map((g) => {
+                if (g.id === id) {
+                  return { ...g, deletedAt: now, ...touch(d.deviceId) };
+                }
+                const patch = groupUpdates.get(g.id);
+                if (
+                  !patch ||
+                  (g.order === patch.order &&
+                    g.sidebarOrder === patch.sidebarOrder)
+                ) {
+                  return g;
+                }
+                return {
+                  ...g,
+                  order: patch.order,
+                  sidebarOrder: patch.sidebarOrder,
+                  ...touch(d.deviceId),
+                };
+              }),
+              lists: d.lists.map((l) => {
+                const patch = listUpdates.get(l.id);
+                if (
+                  !patch ||
+                  (l.order === patch.order &&
+                    l.groupId === patch.groupId &&
+                    l.sidebarOrder === patch.sidebarOrder)
+                ) {
+                  return l;
+                }
+                return {
+                  ...l,
+                  order: patch.order,
+                  groupId: patch.groupId,
+                  sidebarOrder: patch.sidebarOrder,
+                  ...touch(d.deviceId),
+                };
+              }),
+              settings: {
+                ...d.settings,
+                collapsedGroups: (d.settings.collapsedGroups ?? []).filter(
+                  (gid) => gid !== id,
+                ),
+              },
+            };
+          }
+
           const moving = d.lists
             .filter((l) => l.groupId === id && !l.deletedAt)
             .sort((a, b) => a.order - b.order);
@@ -1357,6 +1604,14 @@ export function createTodoStore(adapter: PlatformAdapter) {
           (db) => ({ ...db, settings: { ...db.settings, ...nextPatch } }),
           !options?.debounceSave,
         );
+        const latestSettings = get().db.settings;
+        if (
+          !latestSettings.webdavAutoSyncOnChange ||
+          !latestSettings.webdavUrl ||
+          !latestSettings.webdavUser
+        ) {
+          cancelRealtimeSync();
+        }
         if (
           patch.myDayRollover !== undefined ||
           patch.showDueTodayInMyDay !== undefined ||
@@ -1713,9 +1968,12 @@ export function createTodoStore(adapter: PlatformAdapter) {
             });
           }
 
+          // 若同步期间用户又编辑了本地数据或修改了设置，用最新本地状态与同步结果再做一次 LWW 合并，避免旧快照覆盖进行中的编辑
+          const latestLocal = get().db;
+          const mergedLatest = mergeDB(latestLocal, outcome.db).db;
           const next: DB = {
-            ...outcome.db,
-            settings: { ...outcome.db.settings, lastSyncAt: Date.now() },
+            ...mergedLatest,
+            settings: { ...latestLocal.settings, lastSyncAt: Date.now() },
           };
           get().replaceDb(next);
           set({
@@ -1726,6 +1984,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
           set({
             sync: { running: false, message: null, error: String(err) },
           });
+        } finally {
+          if (pendingRealtimeSync) {
+            pendingRealtimeSync = false;
+            scheduleRealtimeSync();
+          }
         }
       },
 

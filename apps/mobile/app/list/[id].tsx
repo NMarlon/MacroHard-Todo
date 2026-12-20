@@ -53,8 +53,8 @@ import {
   isoToDate,
   isEventTask,
   listById,
-  listSections,
-  moveList,
+  moveSidebarItem,
+  sidebarItems,
   parseGradientStops,
   presetTone,
   sectionsForView,
@@ -236,7 +236,7 @@ export default function TaskListScreen() {
   const setShared = useMobileStore((s) => s.setShared);
   const renameList = useMobileStore((s) => s.renameList);
   const deleteList = useMobileStore((s) => s.deleteList);
-  const reorganizeLists = useMobileStore((s) => s.reorganizeLists);
+  const reorganizeSidebar = useMobileStore((s) => s.reorganizeSidebar);
   const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
   const pendingRolloverTaskIds = useMobileStore((s) => s.pendingRolloverTaskIds);
   const acceptMyDayRollover = useMobileStore((s) => s.acceptMyDayRollover);
@@ -1716,15 +1716,13 @@ export default function TaskListScreen() {
           const customLists = activeLists(db).filter(
             (l) => l.id !== DEFAULT_LIST_ID,
           );
-          const currentSections = listSections(customLists, groups);
+          const currentItems = sidebarItems(customLists, groups);
           const overId = `group:${groupId ?? UNGROUPED_SECTION_KEY}`;
-          const next = moveList(currentSections, view.id, overId);
+          const next = moveSidebarItem(currentItems, view.id, overId, {
+            ungroupPosition: "after-source-group",
+          });
           if (!next) return;
-          reorganizeLists(
-            next.flatMap((s) =>
-              s.ids.map((itemId) => ({ id: itemId, groupId: s.groupId })),
-            ),
-          );
+          reorganizeSidebar(next);
         }}
         onDeleteList={() => {
           if (view.type === "list") {

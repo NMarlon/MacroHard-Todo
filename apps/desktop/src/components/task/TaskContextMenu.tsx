@@ -13,7 +13,7 @@ import {
 } from "@macrohard-todo/core";
 import { addDaysISO, todayISO } from "@macrohard-todo/core";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
-import { listSections } from "@macrohard-todo/core";
+import { sidebarItems } from "@macrohard-todo/core";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import {
@@ -70,10 +70,11 @@ export function TaskContextMenu({
     const defaultList = all.find((l) => l.id === DEFAULT_LIST_ID);
     const custom = all.filter((l) => l.id !== DEFAULT_LIST_ID);
     const byId = new Map(custom.map((l) => [l.id, l]));
-    const sections = listSections(custom, activeGroups(db));
+    const items = sidebarItems(custom, activeGroups(db));
     const orderedCustom: TaskList[] = [];
-    for (const section of sections) {
-      for (const id of section.ids) {
+    for (const item of items) {
+      const ids = item.kind === "list" ? [item.id] : item.listIds;
+      for (const id of ids) {
         const list = byId.get(id);
         if (list) orderedCustom.push(list);
       }

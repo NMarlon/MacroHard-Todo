@@ -1271,6 +1271,22 @@ export function SettingsPage() {
                   </div>
                 </div>
 
+                {hasWebdav ? (
+                  <SettingRow
+                    icon={<RefreshIcon size={16} strokeWidth={1.5} />}
+                    label={t("sync.autoSyncOnChange")}
+                    description={t("sync.autoSyncOnChangeDesc")}
+                  >
+                    <ToggleSwitch
+                      checked={Boolean(settings.webdavAutoSyncOnChange)}
+                      ariaLabel={t("sync.autoSyncOnChange")}
+                      onChange={(next) =>
+                        updateSettings({ webdavAutoSyncOnChange: next })
+                      }
+                    />
+                  </SettingRow>
+                ) : null}
+
                 <button
                   type="button"
                   className="settings-row clickable"

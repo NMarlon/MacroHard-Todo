@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_LIST_ID,
   UNGROUPED_SECTION_KEY,
+  activeGroups,
+  activeLists,
   createDB,
+  createTask,
   createTodoStore,
   listSections,
   mergeDB,
   moveGroupId,
   moveList,
+  moveSidebarItem,
+  sectionsForView,
+  sidebarItems,
 } from "@macrohard-todo/core";
 import type {
   DB,
@@ -231,5 +238,187 @@ describe("group order sync", () => {
     const { db } = mergeDB(local, remote);
     expect(db.groups.map((g) => g.id)).toEqual(["g2", "g1"]);
     expect(db.groups.map((g) => g.order)).toEqual([0, 1]);
+  });
+});
+
+describe("sidebarItems & moveSidebarItem (#33 mixed folder/list ordering)", () => {
+  it("keeps legacy v0.3.0 ordering (ungrouped lists first, groups after) when sidebarOrder is unset", () => {
+    const items = sidebarItems(
+      [list("l1", 0), list("l2", 1), list("l3", 2, "g1")],
+      [group("g1", 0), group("g2", 1)],
+    );
+    expect(items).toEqual([
+      { kind: "list", id: "l1" },
+      { kind: "list", id: "l2" },
+      { kind: "group", id: "g1", listIds: ["l3"] },
+      { kind: "group", id: "g2", listIds: [] },
+    ]);
+  });
+
+  it("interleaves folders and ungrouped lists by sidebarOrder and appends legacy items smoothly", () => {
+    const items = sidebarItems(
+      [
+        { ...list("l1", 0), sidebarOrder: 1 },
+        { ...list("l2", 1), sidebarOrder: 3 },
+        list("l_legacy", 2),
+        list("l_child", 3, "g1"),
+      ],
+      [
+        { ...group("g1", 0), sidebarOrder: 0 },
+        { ...group("g2", 1), sidebarOrder: 2 },
+        group("g_legacy", 2),
+      ],
+    );
+    expect(items).toEqual([
+      { kind: "group", id: "g1", listIds: ["l_child"] },
+      { kind: "list", id: "l1" },
+      { kind: "group", id: "g2", listIds: [] },
+      { kind: "list", id: "l2" },
+      { kind: "list", id: "l_legacy" },
+      { kind: "group", id: "g_legacy", listIds: [] },
+    ]);
+  });
+
+  it("supports dragging folders above/between lists and lists into/out of folders", () => {
+    const initial = sidebarItems(
+      [list("l1", 0), list("l2", 1), list("c1", 2, "g1")],
+      [group("g1", 0), group("g2", 1)],
+    );
+
+    // 拖动文件夹 g1 到普通清单 l1 前面
+    const movedFolderUp = moveSidebarItem(initial, "group:g1", "l1")!;
+    expect(movedFolderUp.map((i) => `${i.kind}:${i.id}`)).toEqual([
+      "group:g1",
+      "list:l1",
+      "list:l2",
+      "group:g2",
+    ]);
+
+    // 拖动普通清单 l2 到分组 g2（移入分组）
+    const intoGroup = moveSidebarItem(movedFolderUp, "l2", "group:g2")!;
+    expect(intoGroup).toEqual([
+      { kind: "group", id: "g1", listIds: ["c1"] },
+      { kind: "list", id: "l1" },
+      { kind: "group", id: "g2", listIds: ["l2"] },
+    ]);
+
+    // 拖动分组内子清单 c1 移出分组并紧跟原分组后
+    const outOfGroup = moveSidebarItem(
+      intoGroup,
+      "c1",
+      `group:${UNGROUPED_SECTION_KEY}`,
+      { ungroupPosition: "after-source-group" },
+    )!;
+    expect(outOfGroup).toEqual([
+      { kind: "group", id: "g1", listIds: [] },
+      { kind: "list", id: "c1" },
+      { kind: "list", id: "l1" },
+      { kind: "group", id: "g2", listIds: ["l2"] },
+    ]);
+
+    // 拖动分组 g2 落到另一个分组的子清单上 -> 映射到该分组位置
+    const folderOntoChild = moveSidebarItem(intoGroup, "group:g2", "c1")!;
+    expect(folderOntoChild.map((i) => `${i.kind}:${i.id}`)).toEqual([
+      "group:g2",
+      "group:g1",
+      "list:l1",
+    ]);
+
+    // 拖动普通清单 l1 到顶部 ungrouped 落点 -> 置顶到首个文件夹前
+    const listToTop = moveSidebarItem(
+      movedFolderUp,
+      "l1",
+      `group:${UNGROUPED_SECTION_KEY}`,
+      { ungroupPosition: "start" },
+    )!;
+    expect(listToTop.map((i) => `${i.kind}:${i.id}`)).toEqual([
+      "list:l1",
+      "group:g1",
+      "list:l2",
+      "group:g2",
+    ]);
+  });
+
+  it("persists mixed order via reorganizeSidebar, syncs via mergeDB, appends new items, and expands deleted group in place", async () => {
+    const db = createDB("dev_mix");
+    db.lists.push(list("l1", 0), list("l2", 1), list("c1", 2, "g1"));
+    db.groups = [group("g1", 0), group("g2", 1)];
+    const store = createTodoStore(createMemoryAdapter(db));
+    await store.getState().init();
+
+    // 混排：[g1([c1]), l1, g2([]), l2]
+    store.getState().reorganizeSidebar([
+      { kind: "group", id: "g1", listIds: ["c1"] },
+      { kind: "list", id: "l1" },
+      { kind: "group", id: "g2", listIds: [] },
+      { kind: "list", id: "l2" },
+    ]);
+
+    const afterMix = store.getState().db;
+    const customLists = activeLists(afterMix).filter(
+      (l) => l.id !== DEFAULT_LIST_ID,
+    );
+    expect(
+      sidebarItems(customLists, activeGroups(afterMix)).map(
+        (i) => `${i.kind}:${i.id}`,
+      ),
+    ).toEqual(["group:g1", "list:l1", "group:g2", "list:l2"]);
+
+    // 「全部」视图分组顺序也同步遵循混排顺序
+    const tC1 = createTask("dev_mix", { listId: "c1", title: "In G1" });
+    const tL1 = createTask("dev_mix", { listId: "l1", title: "In L1" });
+    const allSections = sectionsForView(
+      { ...afterMix, tasks: [tL1, tC1] },
+      { type: "smart", id: "all" },
+      [tL1, tC1],
+    );
+    expect(allSections.map((s) => s.key)).toEqual(["list:c1", "list:l1"]);
+
+    // 通过 mergeDB 跨设备同步后保留 sidebarOrder
+    const otherDevice = createDB("dev_other");
+    const merged = mergeDB(otherDevice, afterMix).db;
+    const mergedCustom = activeLists(merged).filter(
+      (l) => l.id !== DEFAULT_LIST_ID,
+    );
+    expect(
+      sidebarItems(mergedCustom, activeGroups(merged)).map(
+        (i) => `${i.kind}:${i.id}`,
+      ),
+    ).toEqual(["group:g1", "list:l1", "group:g2", "list:l2"]);
+
+    // 混排模式下新增清单和分组会追加到末尾
+    const addedListId = store.getState().addList("新清单")!;
+    const addedGroupId = store.getState().addGroup("新文件夹");
+    const afterAdd = store.getState().db;
+    expect(
+      sidebarItems(
+        activeLists(afterAdd).filter((l) => l.id !== DEFAULT_LIST_ID),
+        activeGroups(afterAdd),
+      ).map((i) => `${i.kind}:${i.id}`),
+    ).toEqual([
+      "group:g1",
+      "list:l1",
+      "group:g2",
+      "list:l2",
+      `list:${addedListId}`,
+      `group:${addedGroupId}`,
+    ]);
+
+    // 删除非空分组 g1 时，其子清单 c1 在原位置展开，不跳到末尾
+    store.getState().deleteGroup("g1");
+    const afterDelete = store.getState().db;
+    expect(
+      sidebarItems(
+        activeLists(afterDelete).filter((l) => l.id !== DEFAULT_LIST_ID),
+        activeGroups(afterDelete),
+      ).map((i) => `${i.kind}:${i.id}`),
+    ).toEqual([
+      "list:c1",
+      "list:l1",
+      "group:g2",
+      "list:l2",
+      `list:${addedListId}`,
+      `group:${addedGroupId}`,
+    ]);
   });
 });

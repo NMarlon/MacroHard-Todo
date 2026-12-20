@@ -100,6 +100,9 @@ export default function SyncScreen() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [encrypt, setEncrypt] = useState(Boolean(settings.webdavEncrypt));
+  const [autoSyncOnChange, setAutoSyncOnChange] = useState(
+    Boolean(settings.webdavAutoSyncOnChange),
+  );
   const [passphrase, setPassphrase] = useState("");
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -198,6 +201,7 @@ export default function SyncScreen() {
         webdavUrl: url.trim(),
         webdavUser: user.trim(),
         webdavEncrypt: encrypt,
+        webdavAutoSyncOnChange: autoSyncOnChange,
       });
       await mobileAdapter.secretSet("webdav-password", password);
       if (encrypt) {
@@ -224,6 +228,7 @@ export default function SyncScreen() {
               webdavUrl: undefined,
               webdavUser: undefined,
               webdavEncrypt: false,
+              webdavAutoSyncOnChange: false,
               lastSyncAt: undefined,
             });
             const syncLog = createLogger("mobile.sync");
@@ -242,6 +247,7 @@ export default function SyncScreen() {
             setPassword("");
             setPassphrase("");
             setEncrypt(false);
+            setAutoSyncOnChange(false);
             setTestResult(null);
           })();
         },
@@ -398,6 +404,22 @@ export default function SyncScreen() {
               )}
             </Pressable>
           </View>
+
+          <View
+            style={[styles.divider, { backgroundColor: palette.border }]}
+          />
+
+          <SwitchRow
+            inset
+            last={!settings.webdavEncrypt}
+            label={t("sync.autoSyncOnChange")}
+            description={t("sync.autoSyncOnChangeDesc")}
+            value={autoSyncOnChange}
+            onValueChange={(next) => {
+              setAutoSyncOnChange(next);
+              updateSettings({ webdavAutoSyncOnChange: next });
+            }}
+          />
 
           {/* 端到端加密暂时隐藏（原生模块就绪前不开放）；
               仅当历史设置已开启时展示，便于用户关闭。 */}

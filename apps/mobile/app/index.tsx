@@ -41,12 +41,11 @@ import {
   isSmartViewVisible,
   listAccentColor,
   listCounts,
-  listSections,
-  moveGroupId,
   profileDisplay,
+  sidebarItems,
   smartCounts,
-  type ListSection,
   type MessageKey,
+  type SidebarItem,
   type SmartViewId,
   type TaskGroup,
   type ToggleableSmartViewId,
@@ -107,8 +106,7 @@ export default function ListsHomeScreen() {
   const addGroup = useMobileStore((s) => s.addGroup);
   const renameGroup = useMobileStore((s) => s.renameGroup);
   const deleteGroup = useMobileStore((s) => s.deleteGroup);
-  const reorganizeLists = useMobileStore((s) => s.reorganizeLists);
-  const reorderGroups = useMobileStore((s) => s.reorderGroups);
+  const reorganizeSidebar = useMobileStore((s) => s.reorganizeSidebar);
   const toggleGroupCollapsed = useMobileStore((s) => s.toggleGroupCollapsed);
   const { avatarUri } = useAvatar();
 
@@ -212,8 +210,8 @@ export default function ListsHomeScreen() {
     () => new Map(groups.map((g) => [g.id, g])),
     [groups],
   );
-  const sections = useMemo(
-    () => listSections(customLists, groups),
+  const topItems = useMemo(
+    () => sidebarItems(customLists, groups),
     [customLists, groups],
   );
   const collapsed = useMemo(
@@ -253,23 +251,14 @@ export default function ListsHomeScreen() {
     setEditingGroup(null);
   };
 
-  const handleReorder = (nextSections: ListSection[], expandGroupId?: string) => {
-    const entries = nextSections.flatMap((section) =>
-      section.ids.map((listId) => ({ id: listId, groupId: section.groupId })),
-    );
-    reorganizeLists(entries);
+  const handleReorganize = (
+    nextItems: SidebarItem[],
+    expandGroupId?: string,
+  ) => {
+    reorganizeSidebar(nextItems);
     if (expandGroupId && collapsed.has(expandGroupId)) {
       toggleGroupCollapsed(expandGroupId);
     }
-  };
-
-  const handleReorderGroups = (activeId: string, overId: string) => {
-    const next = moveGroupId(
-      groups.map((group) => group.id),
-      activeId,
-      overId,
-    );
-    if (next) reorderGroups(next);
   };
 
   const confirmDeleteGroup = (group: TaskGroup, hasLists: boolean) => {
@@ -478,7 +467,7 @@ export default function ListsHomeScreen() {
 
         {/* 自定义列表与分组（长按列表拖动排序或移入/移出分组） */}
         <DraggableListSection
-          sections={sections}
+          items={topItems}
           listMap={listMap}
           groupMap={groupMap}
           collapsed={collapsed}
@@ -490,8 +479,7 @@ export default function ListsHomeScreen() {
             setManageGroup({ group, hasLists })
           }
           onDragStateChange={setIsDraggingList}
-          onReorder={handleReorder}
-          onReorderGroups={handleReorderGroups}
+          onReorganize={handleReorganize}
         />
       </ScrollView>
 

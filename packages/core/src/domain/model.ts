@@ -156,6 +156,8 @@ export interface TaskList {
   name: string;
   theme?: ListTheme;
   order: number;
+  /** 侧栏顶层混排序号（与 TaskGroup 共享排序空间；仅未分组清单生效，缺省兼容 v0.3.0） */
+  sidebarOrder?: number;
   /** 所属分组；undefined 表示未分组 */
   groupId?: string;
   createdAt: number;
@@ -170,6 +172,8 @@ export interface TaskGroup {
   id: string;
   name: string;
   order: number;
+  /** 侧栏顶层混排序号（与未分组 TaskList 共享排序空间；缺省兼容 v0.3.0） */
+  sidebarOrder?: number;
   createdAt: number;
   updatedAt: number;
   updatedBy?: string;
@@ -877,6 +881,8 @@ export interface Settings {
   webdavUrl?: string;
   webdavUser?: string;
   webdavEncrypt?: boolean;
+  /** 每次数据变更后自动防抖同步到 WebDAV（默认 false；仅本地保存） */
+  webdavAutoSyncOnChange?: boolean;
   graphClientId?: string;
   /** 每个视图各自的排序选择，key 为 `list:<id>` 或 `smart:<id>`；仅本地保存 */
   sortBy?: Record<string, SortKey>;
@@ -1047,6 +1053,7 @@ export const DEFAULT_SETTINGS: Settings = {
   startMinimized: false,
   globalShortcutEnabled: true,
   webdavEncrypt: false,
+  webdavAutoSyncOnChange: false,
   sortBy: {},
   collapsedGroups: [],
   sidebarWidth: 240,

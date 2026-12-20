@@ -16,10 +16,9 @@ import {
   MoreHorizontal,
 } from "lucide-react-native";
 import {
-  UNGROUPED_SECTION_KEY,
   listAccentColor,
   splitLeadingEmoji,
-  type ListSection,
+  type SidebarItem,
   type TaskGroup,
   type TaskList,
 } from "@macrohard-todo/core";
@@ -35,31 +34,38 @@ const DROP_NONE = 0;
 const DROP_REORDER = 1;
 const DROP_INTO_GROUP = 2;
 
-type GroupBlockMap = Record<string, { start: number; end: number }>;
+type TopBlockMap = Record<string, { start: number; end: number }>;
+
+type RowMeta = {
+  isGroup: number;
+  groupId: string;
+  blockKey: string;
+  blockStart: number;
+};
 
 /**
- * 分组拖拽时整块让位的位移：
+ * 顶层分组拖拽时整块让位的位移（支持与普通清单自由混排）：
  * - 被拖分组整体隐藏（交给浮层展示）
- * - 向下拖动时，被拖块与目标块之间的行整体上移一个块高，目标块后空出落点
+ * - 向下拖动时，被拖块与目标块（分组或普通清单）之间的行整体上移一个块高，目标块后空出落点
  * - 向上拖动时，目标块与被拖块之间的行整体下移一个块高，目标块前空出落点
  */
 function groupBlockShift(
   index: number,
   active: number,
   target: number,
-  rowMeta: { isGroup: number; groupId: string }[],
-  blockMap: GroupBlockMap,
+  rowMeta: RowMeta[],
+  blockMap: TopBlockMap,
 ): { y: number; hidden: boolean } {
   "worklet";
   if (active < 0 || target < 0) return { y: 0, hidden: false };
-  const activeId = rowMeta[active]?.groupId ?? "";
-  const targetId = rowMeta[target]?.groupId ?? "";
-  const activeBlock = blockMap[activeId];
-  const targetBlock = blockMap[targetId];
+  const activeKey = rowMeta[active]?.blockKey ?? "";
+  const targetKey = rowMeta[target]?.blockKey ?? "";
+  const activeBlock = blockMap[activeKey];
+  const targetBlock = blockMap[targetKey];
   if (!activeBlock || !targetBlock) return { y: 0, hidden: false };
 
-  const myId = rowMeta[index]?.groupId ?? "";
-  if (myId === activeId) return { y: 0, hidden: true };
+  const myKey = rowMeta[index]?.blockKey ?? "";
+  if (myKey === activeKey) return { y: 0, hidden: true };
 
   const height = (activeBlock.end - activeBlock.start + 1) * ROW_HEIGHT;
   if (active < target) {
@@ -97,7 +103,7 @@ interface DraggingInfo {
 }
 
 interface DraggableListSectionProps {
-  sections: ListSection[];
+  items: SidebarItem[];
   listMap: Map<string, TaskList>;
   groupMap: Map<string, TaskGroup>;
   collapsed: Set<string>;
@@ -107,12 +113,11 @@ interface DraggableListSectionProps {
   onToggleGroup: (groupId: string) => void;
   onOpenGroupMenu: (group: TaskGroup, hasLists: boolean) => void;
   onDragStateChange: (dragging: boolean) => void;
-  onReorder: (nextSections: ListSection[], expandGroupId?: string) => void;
-  onReorderGroups: (activeId: string, overId: string) => void;
+  onReorganize: (nextItems: SidebarItem[], expandGroupId?: string) => void;
 }
 
 export function DraggableListSection({
-  sections,
+  items,
   listMap,
   groupMap,
   collapsed,
@@ -122,8 +127,7 @@ export function DraggableListSection({
   onToggleGroup,
   onOpenGroupMenu,
   onDragStateChange,
-  onReorder,
-  onReorderGroups,
+  onReorganize,
 }: DraggableListSectionProps) {
   const palette = usePalette();
   const [dragging, setDragging] = useState<DraggingInfo | null>(null);
@@ -135,17 +139,15 @@ export function DraggableListSection({
 
   const flatRows = useMemo<FlatRow[]>(() => {
     const out: FlatRow[] = [];
-    for (const section of sections) {
-      if (section.key === UNGROUPED_SECTION_KEY) {
-        for (const listId of section.ids) {
-          const list = listMap.get(listId);
-          if (list) {
-            out.push({ kind: "list", key: `list:${list.id}`, list });
-          }
+    for (const item of items) {
+      if (item.kind === "list") {
+        const list = listMap.get(item.id);
+        if (list) {
+          out.push({ kind: "list", key: `list:${list.id}`, list });
         }
         continue;
       }
-      const group = section.groupId ? groupMap.get(section.groupId) : undefined;
+      const group = groupMap.get(item.id);
       if (!group) continue;
       const isCollapsed = collapsed.has(group.id);
       out.push({
@@ -153,10 +155,10 @@ export function DraggableListSection({
         key: `group:${group.id}`,
         group,
         isCollapsed,
-        childCount: section.ids.length,
+        childCount: item.listIds.length,
       });
       if (!isCollapsed) {
-        for (const listId of section.ids) {
+        for (const listId of item.listIds) {
           const list = listMap.get(listId);
           if (list) {
             out.push({
@@ -170,33 +172,46 @@ export function DraggableListSection({
       }
     }
     return out;
-  }, [sections, listMap, groupMap, collapsed]);
+  }, [items, listMap, groupMap, collapsed]);
 
-  // 传给 UI 线程 worklet：记录每一行对应的分组 id（列表为其所属 groupId，分组标题为自身 id）
-  const rowMeta = useMemo(
-    () =>
-      flatRows.map((r) =>
-        r.kind === "group"
-          ? { isGroup: 1, groupId: r.group.id }
-          : { isGroup: 0, groupId: r.groupId ?? "" },
-      ),
-    [flatRows],
-  );
-
-  // 每个分组在扁平行中的块范围（标题 + 展开的子列表），用于整块让位
-  const groupBlockMap = useMemo<GroupBlockMap>(() => {
-    const map: GroupBlockMap = {};
-    let currentId: string | null = null;
-    let start = -1;
+  // 每个顶层项（普通清单为单行块，分组为标题 + 展开子列表整块）在扁平行中的块范围
+  const { rowMeta, topBlockMap } = useMemo(() => {
+    const blockMap: TopBlockMap = {};
+    const meta: RowMeta[] = [];
     flatRows.forEach((row, i) => {
       if (row.kind === "group") {
-        if (currentId) map[currentId] = { start, end: i - 1 };
-        currentId = row.group.id;
-        start = i;
+        const blockKey = `group:${row.group.id}`;
+        blockMap[blockKey] = { start: i, end: i };
+        meta.push({
+          isGroup: 1,
+          groupId: row.group.id,
+          blockKey,
+          blockStart: i,
+        });
+      } else if (row.groupId) {
+        const blockKey = `group:${row.groupId}`;
+        const existing = blockMap[blockKey];
+        if (existing) {
+          existing.end = i;
+        }
+        meta.push({
+          isGroup: 0,
+          groupId: row.groupId,
+          blockKey,
+          blockStart: existing?.start ?? i,
+        });
+      } else {
+        const blockKey = `list:${row.list.id}`;
+        blockMap[blockKey] = { start: i, end: i };
+        meta.push({
+          isGroup: 0,
+          groupId: "",
+          blockKey,
+          blockStart: i,
+        });
       }
     });
-    if (currentId) map[currentId] = { start, end: flatRows.length - 1 };
-    return map;
+    return { rowMeta: meta, topBlockMap: blockMap };
   }, [flatRows]);
 
   const activeIdx = useSharedValue(-1);
@@ -265,26 +280,39 @@ export function DraggableListSection({
       }
 
       const activeId = activeRow.list.id;
-      const nextSections = sections.map((s) => ({ ...s, ids: [...s.ids] }));
-      const sourceSection = nextSections.find((s) => s.ids.includes(activeId));
-      if (!sourceSection) {
-        setDragging(null);
-        return;
-      }
+      const cloneItems = (): SidebarItem[] =>
+        items.map((item) =>
+          item.kind === "group"
+            ? { ...item, listIds: [...item.listIds] }
+            : { ...item },
+        );
 
-      let changed = false;
+      let nextItems: SidebarItem[] | null = null;
       let expandGroupId: string | undefined;
 
       if (kind === DROP_INTO_GROUP && groupIdx >= 0) {
         const groupRow = flatRows[groupIdx];
-        if (groupRow && groupRow.kind === "group") {
-          const targetSection = nextSections.find(
-            (s) => s.groupId === groupRow.group.id,
+        if (
+          groupRow &&
+          groupRow.kind === "group" &&
+          groupRow.group.id !== activeRow.groupId
+        ) {
+          const draft = cloneItems();
+          for (let i = draft.length - 1; i >= 0; i--) {
+            const it = draft[i];
+            if (it.kind === "list" && it.id === activeId) {
+              draft.splice(i, 1);
+            } else if (it.kind === "group") {
+              it.listIds = it.listIds.filter((id) => id !== activeId);
+            }
+          }
+          const targetGroup = draft.find(
+            (it): it is Extract<SidebarItem, { kind: "group" }> =>
+              it.kind === "group" && it.id === groupRow.group.id,
           );
-          if (targetSection && targetSection !== sourceSection) {
-            sourceSection.ids = sourceSection.ids.filter((id) => id !== activeId);
-            targetSection.ids.push(activeId);
-            changed = true;
+          if (targetGroup) {
+            targetGroup.listIds.push(activeId);
+            nextItems = draft;
             if (groupRow.isCollapsed) {
               expandGroupId = groupRow.group.id;
             }
@@ -295,65 +323,87 @@ export function DraggableListSection({
         targetHover >= 0 &&
         targetHover !== from
       ) {
-        // 按挤出空位后的新序列确定归属区块与插入索引
+        const originalGroupLists = new Map<string, string[]>();
+        for (const item of items) {
+          if (item.kind === "group") {
+            originalGroupLists.set(item.id, [...item.listIds]);
+          }
+        }
+
         const reordered = [...flatRows];
         const [moved] = reordered.splice(from, 1);
         reordered.splice(targetHover, 0, moved);
 
-        let targetKey = UNGROUPED_SECTION_KEY;
-        let targetCollapsed = false;
-        for (let i = targetHover - 1; i >= 0; i--) {
-          const r = reordered[i];
-          if (r.kind === "group") {
-            targetKey = r.group.id;
-            targetCollapsed = r.isCollapsed;
-            break;
-          }
+        const prev = targetHover > 0 ? reordered[targetHover - 1] : undefined;
+        const nextRow =
+          targetHover + 1 < reordered.length
+            ? reordered[targetHover + 1]
+            : undefined;
+        let movedGroupId: string | undefined;
+        if (
+          prev?.kind === "group" &&
+          !prev.isCollapsed &&
+          nextRow?.kind === "list" &&
+          nextRow.groupId === prev.group.id
+        ) {
+          movedGroupId = prev.group.id;
+        } else if (
+          prev?.kind === "list" &&
+          prev.groupId &&
+          ((nextRow?.kind === "list" && nextRow.groupId === prev.groupId) ||
+            activeRow.groupId === prev.groupId)
+        ) {
+          movedGroupId = prev.groupId;
         }
 
-        const targetSection = nextSections.find((s) => s.key === targetKey);
-        if (targetSection) {
-          let insertIdx = 0;
-          if (targetCollapsed) {
-            insertIdx = targetSection.ids.length;
-          } else {
-            for (let i = 0; i < targetHover; i++) {
-              const r = reordered[i];
-              if (
-                r.kind === "list" &&
-                r.list.id !== activeId &&
-                (r.groupId ?? UNGROUPED_SECTION_KEY) === targetKey
-              ) {
-                insertIdx++;
-              }
+        const rebuilt: SidebarItem[] = [];
+        let currentGroup: Extract<SidebarItem, { kind: "group" }> | null = null;
+        reordered.forEach((row, idx) => {
+          if (row.kind === "group") {
+            if (row.isCollapsed) {
+              rebuilt.push({
+                kind: "group",
+                id: row.group.id,
+                listIds: (originalGroupLists.get(row.group.id) ?? []).filter(
+                  (id) => id !== activeId,
+                ),
+              });
+              currentGroup = null;
+            } else {
+              const groupItem: Extract<SidebarItem, { kind: "group" }> = {
+                kind: "group",
+                id: row.group.id,
+                listIds: [],
+              };
+              rebuilt.push(groupItem);
+              currentGroup = groupItem;
             }
+            return;
           }
 
-          const oldIdx = sourceSection.ids.indexOf(activeId);
-          if (sourceSection !== targetSection || oldIdx !== insertIdx) {
-            sourceSection.ids.splice(oldIdx, 1);
-            targetSection.ids.splice(
-              Math.min(insertIdx, targetSection.ids.length),
-              0,
-              activeId,
-            );
-            changed = true;
-            if (targetCollapsed && targetSection.groupId) {
-              expandGroupId = targetSection.groupId;
-            }
+          const gid = idx === targetHover ? movedGroupId : row.groupId;
+          if (gid && currentGroup && currentGroup.id === gid) {
+            currentGroup.listIds.push(row.list.id);
+          } else {
+            currentGroup = null;
+            rebuilt.push({ kind: "list", id: row.list.id });
           }
+        });
+
+        if (JSON.stringify(rebuilt) !== JSON.stringify(items)) {
+          nextItems = rebuilt;
         }
       }
 
-      if (changed) {
-        onReorder(nextSections, expandGroupId);
+      if (nextItems) {
+        onReorganize(nextItems, expandGroupId);
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
           () => {},
         );
       }
       setDragging(null);
     },
-    [flatRows, sections, onDragStateChange, onReorder],
+    [flatRows, items, onDragStateChange, onReorganize],
   );
 
   const handleGroupDragStart = useCallback(
@@ -375,21 +425,35 @@ export function DraggableListSection({
       onDragStateChange(false);
       setGroupDragging(false);
       setGroupDragInfo(null);
-      const activeRow = flatRows[from];
-      const overRow = over >= 0 ? flatRows[over] : undefined;
+      const fromMeta = rowMeta[from];
+      const overMeta = over >= 0 ? rowMeta[over] : undefined;
       if (
-        activeRow?.kind !== "group" ||
-        overRow?.kind !== "group" ||
-        activeRow.group.id === overRow.group.id
+        !fromMeta ||
+        !overMeta ||
+        fromMeta.isGroup !== 1 ||
+        fromMeta.blockKey === overMeta.blockKey
       ) {
         return;
       }
-      onReorderGroups(activeRow.group.id, overRow.group.id);
+      const keyOf = (item: SidebarItem) =>
+        item.kind === "group" ? `group:${item.id}` : `list:${item.id}`;
+      const fromTop = items.findIndex((it) => keyOf(it) === fromMeta.blockKey);
+      const overTop = items.findIndex((it) => keyOf(it) === overMeta.blockKey);
+      if (fromTop < 0 || overTop < 0 || fromTop === overTop) return;
+
+      const nextItems = items.map((item) =>
+        item.kind === "group"
+          ? { ...item, listIds: [...item.listIds] }
+          : { ...item },
+      );
+      const [moved] = nextItems.splice(fromTop, 1);
+      nextItems.splice(overTop, 0, moved);
+      onReorganize(nextItems);
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
         () => {},
       );
     },
-    [flatRows, onDragStateChange, onReorderGroups],
+    [items, rowMeta, onDragStateChange, onReorganize],
   );
 
   const handleGroupDragCancel = useCallback(() => {
@@ -437,10 +501,10 @@ export function DraggableListSection({
     if (active < 0 || target < 0) {
       return { opacity: 0 };
     }
-    const activeId = rowMeta[active]?.groupId ?? "";
-    const targetId = rowMeta[target]?.groupId ?? "";
-    const activeBlock = groupBlockMap[activeId];
-    const targetBlock = groupBlockMap[targetId];
+    const activeKey = rowMeta[active]?.blockKey ?? "";
+    const targetKey = rowMeta[target]?.blockKey ?? "";
+    const activeBlock = topBlockMap[activeKey];
+    const targetBlock = topBlockMap[targetKey];
     if (!activeBlock || !targetBlock) {
       return { opacity: 0 };
     }
@@ -520,7 +584,7 @@ export function DraggableListSection({
             groupActiveIdx={groupActiveIdx}
             groupOverIdx={groupOverIdx}
             groupDragY={groupDragY}
-            groupBlockMap={groupBlockMap}
+            groupBlockMap={topBlockMap}
             subtleAccentBorder={subtleAccentBorder}
             palette={palette}
             onToggle={() => onToggleGroup(row.group.id)}
@@ -543,7 +607,7 @@ export function DraggableListSection({
             rowMeta={rowMeta}
             groupActiveIdx={groupActiveIdx}
             groupOverIdx={groupOverIdx}
-            groupBlockMap={groupBlockMap}
+            groupBlockMap={topBlockMap}
             activeIdx={activeIdx}
             hoverIdx={hoverIdx}
             dragY={dragY}
@@ -667,10 +731,10 @@ interface DraggableListRowProps {
   count: number;
   showAccentDot: boolean;
   isBeingDragged: boolean;
-  rowMeta: { isGroup: number; groupId: string }[];
+  rowMeta: RowMeta[];
   groupActiveIdx: SharedValue<number>;
   groupOverIdx: SharedValue<number>;
-  groupBlockMap: GroupBlockMap;
+  groupBlockMap: TopBlockMap;
   activeIdx: SharedValue<number>;
   hoverIdx: SharedValue<number>;
   dragY: SharedValue<number>;
@@ -936,7 +1000,7 @@ function DraggableListRow({
 interface GroupHeaderRowProps {
   index: number;
   rowCount: number;
-  rowMeta: { isGroup: number; groupId: string }[];
+  rowMeta: RowMeta[];
   group: TaskGroup;
   isCollapsed: boolean;
   activeIdx: SharedValue<number>;
@@ -946,7 +1010,7 @@ interface GroupHeaderRowProps {
   groupActiveIdx: SharedValue<number>;
   groupOverIdx: SharedValue<number>;
   groupDragY: SharedValue<number>;
-  groupBlockMap: GroupBlockMap;
+  groupBlockMap: TopBlockMap;
   subtleAccentBorder: string;
   palette: Palette;
   onToggle: () => void;
@@ -1012,13 +1076,7 @@ function GroupHeaderRow({
             rowCount - 1,
             Math.max(0, Math.floor(centerY / ROW_HEIGHT)),
           );
-          let target = -1;
-          for (let i = overRow; i >= 0; i--) {
-            if (rowMeta[i]?.isGroup === 1) {
-              target = i;
-              break;
-            }
-          }
+          let target = rowMeta[overRow]?.blockStart ?? -1;
           if (target === index) target = -1;
           if (groupOverIdx.value !== target) {
             groupOverIdx.value = target;
