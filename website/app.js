@@ -162,11 +162,11 @@
       "dl.macArm": "Native Apple Silicon .dmg",
       "dl.macIntel": "Intel x64 .dmg",
       "dl.linux": "Universal AppImage & .deb",
-      "dl.android": "Standalone APK (arm64-v8a default, plus ABI splits)",
-      "dl.ios": "iOS 16.4+ unsigned IPA (AltStore / Sideloadly)",
+      "dl.android": "Standalone APK (arm64 & ABI splits)",
+      "dl.ios": "iOS 16.4+ unsigned IPA",
       "dl.get": "Download",
       "dl.note":
-        "As an independent open-source project without commercial code signing, allow once in Windows SmartScreen or macOS Privacy settings. Verify with <code>SHA256SUMS.txt</code>.",
+        "Unsigned builds — allow once on Windows or macOS, and verify with <code>SHA256SUMS.txt</code>.",
 
       "guide.install": "Installation guide",
       "guide.ios": "iOS sideload guide",
@@ -361,11 +361,11 @@
       "dl.macArm": "Apple Silicon 原生 .dmg",
       "dl.macIntel": "Intel 机型 x64 .dmg",
       "dl.linux": "通用 AppImage 与 .deb",
-      "dl.android": "独立 APK（默认 arm64-v8a，另含分架构包）",
-      "dl.ios": "iOS 16.4+ 未签名 IPA（AltStore / Sideloadly）",
+      "dl.android": "独立 APK（含多架构分包）",
+      "dl.ios": "iOS 16.4+ 未签名 IPA",
       "dl.get": "立即下载",
       "dl.note":
-        "个人开源项目暂未购买商业签名，首次打开在 Windows SmartScreen 或 macOS 隐私设置里放行即可，可用 <code>SHA256SUMS.txt</code> 核对文件。",
+        "未购买商业签名，Windows / macOS 首次打开放行即可，可用 <code>SHA256SUMS.txt</code> 校验。",
 
       "guide.install": "安装指南",
       "guide.ios": "iOS 侧载教程",
