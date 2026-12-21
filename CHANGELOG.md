@@ -5,6 +5,18 @@ All notable changes to **MacroHard Todo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-21
+
+### Added
+- 桌面端和移动端支持在侧栏混排文件夹与未分组清单（#33）。新增可选功能开关。
+- WebDAV 可选择在编辑结束约 1.5 秒后自动同步（#28），默认关闭。前台活跃时约每 15 秒检查远端变更，空闲时降频。
+- MCP 新增 `todo_batch`，CLI 新增 `todo batch`，可一次提交多条待办的新增、编辑、完成和删除。删除仍需确认。
+
+### Fixed
+- 同步期间保留本地新编辑，遇到写入冲突时使用最新版本标识重试。支持坚果云的无引号版本标识，减少反向代理压缩造成的条件写入失败，遇到限流时退避。
+- 切换同步服务器或账号后重新检查附件上传状态，修复部分设备头像缺失的问题。
+- 修复 Windows 10 桌面小组件拖动和缩放、Android 输入与标题布局、自定义壁纸显示等问题，改善清单打开速度和滚动体验。
+
 ## [0.3.0] - 2026-12-18
 
 日历视图与待办/日程语义分家、双端多实例桌面小组件、全局分组与中文拼音搜索、明天规划与我的一天顺延、中国法定工作日重复、Markdown 备注、应用内安全更新、统一图标体系与移动端全面对齐及 Fluent 2 体验精修。
