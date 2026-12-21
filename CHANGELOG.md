@@ -5,6 +5,18 @@ All notable changes to **MacroHard Todo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-21
+
+### Added
+- 双端「设置 → 关于」新增隐藏测试版更新通道：连续点击版本号 5 次可解锁「接收测试版更新 (Pre-release)」开关，默认隐藏不影响正式版用户。
+
+### Changed
+- 精简重构更新提示弹窗：移除冗余说明小字与技术文件名，正文采用 14px 标准字号与完整列表圆点，中文界面自动本地化更新分节标题，包大小合并至主操作按钮。
+
+### Fixed
+- 修复 `v0.4.1` 桌面小组件首次加载因 Hook 顺序异常导致白屏不显示的问题。
+- 修复桌面小组件吸附到屏幕边缘后拖拽中反复被拉回、难以拽走的问题，改为拖动全程无阻力跟手、仅松手时触发边缘吸附。
+
 ## [0.4.1] - 2026-12-21
 
 ### Changed
