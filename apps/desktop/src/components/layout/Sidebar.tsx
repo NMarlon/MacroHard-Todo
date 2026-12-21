@@ -112,6 +112,8 @@ const SMART_ITEMS: readonly {
 ];
 
 const UNGROUPED_KEY = UNGROUPED_SECTION_KEY;
+const UNGROUPED_START_ID = `group:${UNGROUPED_KEY}`;
+const UNGROUPED_END_ID = `group:${UNGROUPED_KEY}_end`;
 
 export function Sidebar({
   collapsed = false,
@@ -148,6 +150,7 @@ export function Sidebar({
   const openDialog = useStore((s) => s.openDialog);
   const confirmDelete = useStore((s) => s.confirmDelete);
   const sync = useStore((s) => s.sync);
+  const syncNow = useStore((s) => s.syncNow);
   const addList = useStore((s) => s.addList);
   const renameList = useStore((s) => s.renameList);
   const deleteList = useStore((s) => s.deleteList);
@@ -204,6 +207,7 @@ export function Sidebar({
     [topItems],
   );
   const firstTopIsGroup = topItems[0]?.kind === "group";
+  const lastTopIsGroup = topItems[topItems.length - 1]?.kind === "group";
 
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
@@ -213,6 +217,7 @@ export function Sidebar({
   /** 正在拖动的列表是否已属于某个分组（只有它需要「拖出分组」落点） */
   const [draggingNested, setDraggingNested] = useState(false);
   const [dragOverGroup, setDragOverGroup] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const addRowRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
@@ -279,10 +284,16 @@ export function Sidebar({
     const overId = event.over ? String(event.over.id) : null;
     if (!overId || draggingGroup) {
       setDragOverGroup(null);
+      setDragOverId(null);
+      return;
+    }
+    setDragOverId(overId);
+    if (overId === UNGROUPED_START_ID || overId === UNGROUPED_END_ID) {
+      setDragOverGroup(null);
       return;
     }
     const key = groupKeyFor(overId);
-    setDragOverGroup(key);
+    setDragOverGroup(key === UNGROUPED_KEY ? null : key);
   };
 
   const onDragCancel = () => {
@@ -290,6 +301,7 @@ export function Sidebar({
     setDraggingGroup(null);
     setDraggingNested(false);
     setDragOverGroup(null);
+    setDragOverId(null);
   };
 
   const onDragEnd = (event: DragEndEvent) => {
@@ -297,14 +309,20 @@ export function Sidebar({
     setDraggingGroup(null);
     setDraggingNested(false);
     setDragOverGroup(null);
+    setDragOverId(null);
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const activeId = String(active.id);
     const overId = String(over.id);
 
-    const moved = moveSidebarItem(topItems, activeId, overId, {
-      ungroupPosition: "start",
-    });
+    const moved =
+      overId === UNGROUPED_END_ID
+        ? moveSidebarItem(topItems, activeId, UNGROUPED_START_ID, {
+            ungroupPosition: "end",
+          })
+        : moveSidebarItem(topItems, activeId, overId, {
+            ungroupPosition: "start",
+          });
     if (moved) reorganizeSidebar(moved);
   };
 
@@ -586,6 +604,18 @@ export function Sidebar({
             <button
               role="menuitem"
               onClick={() => {
+                const configured = Boolean(
+                  db.settings.webdavUrl && db.settings.webdavUser,
+                );
+                if (!configured || sync.error) {
+                  setAccountOpen(false);
+                  openDialog("sync");
+                } else if (!sync.running) {
+                  void syncNow();
+                }
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault();
                 setAccountOpen(false);
                 openDialog("sync");
               }}
@@ -765,15 +795,15 @@ export function Sidebar({
           onDragCancel={onDragCancel}
         >
           <SectionDropZone
-            id={`group:${UNGROUPED_KEY}`}
-            // 拖动分组内子列表（拖出到顶层）或顶层首位为分组时拖动普通列表（置顶到分组前）显示落点
+            id={UNGROUPED_START_ID}
+            // 仅在顶层首位为分组或拖动嵌套列表需置顶时提供顶部边缘落点，仅悬停其自身时高亮
             visible={
               dragging && !draggingGroup && (draggingNested || firstTopIsGroup)
             }
             active={
               !draggingGroup &&
               (draggingNested || firstTopIsGroup) &&
-              dragOverGroup === UNGROUPED_KEY
+              dragOverId === UNGROUPED_START_ID
             }
           />
 
@@ -827,6 +857,19 @@ export function Sidebar({
               );
             })}
           </SortableContext>
+
+          <SectionDropZone
+            id={UNGROUPED_END_ID}
+            // 底部落点：支持从分组直接往下拖出到最下方，或在底部分组下方置底普通清单
+            visible={
+              dragging && !draggingGroup && (draggingNested || lastTopIsGroup)
+            }
+            active={
+              !draggingGroup &&
+              (draggingNested || lastTopIsGroup) &&
+              dragOverId === UNGROUPED_END_ID
+            }
+          />
 
           {adding ? (
             <div ref={addRowRef} className="nav-item" style={{ background: "var(--hover)" }}>

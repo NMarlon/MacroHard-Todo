@@ -91,6 +91,7 @@ export const api = {
     y: number;
     width: number;
     height: number;
+    snap?: boolean;
   }) => invoke<void>("set_widget_window_bounds", bounds),
   resizeWidget: (direction: Parameters<TauriWindow["startResizeDragging"]>[0]) =>
     getCurrentWindow().startResizeDragging(direction),

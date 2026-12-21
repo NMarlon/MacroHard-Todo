@@ -337,6 +337,29 @@ describe("sidebarItems & moveSidebarItem (#33 mixed folder/list ordering)", () =
       "list:l2",
       "group:g2",
     ]);
+
+    // 拖动底部分组 g2 内子清单 l2 到底部落点 -> 直接移出并置于最底部
+    const outToBottom = moveSidebarItem(
+      intoGroup,
+      "l2",
+      `group:${UNGROUPED_SECTION_KEY}`,
+      { ungroupPosition: "end" },
+    )!;
+    expect(outToBottom).toEqual([
+      { kind: "group", id: "g1", listIds: ["c1"] },
+      { kind: "list", id: "l1" },
+      { kind: "group", id: "g2", listIds: [] },
+      { kind: "list", id: "l2" },
+    ]);
+
+    // 拖动分组内子清单 l2 直接落到顶层清单 l1 -> 移出分组并插在 l1 位置
+    const outOntoTopList = moveSidebarItem(intoGroup, "l2", "l1")!;
+    expect(outOntoTopList).toEqual([
+      { kind: "group", id: "g1", listIds: ["c1"] },
+      { kind: "list", id: "l2" },
+      { kind: "list", id: "l1" },
+      { kind: "group", id: "g2", listIds: [] },
+    ]);
   });
 
   it("persists mixed order via reorganizeSidebar, syncs via mergeDB, appends new items, and expands deleted group in place", async () => {

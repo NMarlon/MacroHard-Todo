@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
   createLogger,
   formatLogError,
@@ -75,6 +75,182 @@ export function computeResizedWidgetBounds(
     width: Math.round(width),
     height: Math.round(height),
   };
+}
+
+const INTERACTIVE_DRAG_BLOCK_SELECTOR =
+  'button, a, input, textarea, select, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="menu"], [data-no-widget-drag]';
+
+/** 判断标题栏指针按下是否应启动小组件拖动（排除按钮、下拉菜单等交互控件）。 */
+export function shouldStartWidgetDrag(
+  target: EventTarget | null,
+  locked: boolean,
+  clickThrough: boolean,
+): boolean {
+  if (locked || clickThrough) return false;
+  if (target && typeof (target as Element).closest === "function") {
+    if ((target as Element).closest(INTERACTIVE_DRAG_BLOCK_SELECTOR)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** 计算标题栏拖动后的逻辑窗口边界，保持宽高不变。 */
+export function computeDraggedWidgetBounds(
+  start: WidgetRect,
+  dx: number,
+  dy: number,
+): WidgetRect {
+  return {
+    x: Math.round(start.x + dx),
+    y: Math.round(start.y + dy),
+    width: Math.round(start.width),
+    height: Math.round(start.height),
+  };
+}
+
+/**
+ * 绕过 Win10 无边框/贴桌面工具窗下原生 `WM_NCLBUTTONDOWN(HTCAPTION)` 间歇失效问题，
+ * 使用 PointerEvent 捕获 + 原子 `setWidgetWindowBounds` 实现全标题栏稳定拖动，松手后边缘吸附。
+ */
+export function useWidgetHeaderDrag(
+  instance: Pick<DesktopWidgetInstance, "locked" | "clickThrough">,
+) {
+  const activeCleanupRef = useRef<(() => void) | null>(null);
+  const { locked, clickThrough } = instance;
+
+  useEffect(() => {
+    return () => {
+      activeCleanupRef.current?.();
+    };
+  }, []);
+
+  return useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      if (event.button !== 0) return;
+      if (!shouldStartWidgetDrag(event.target, locked, clickThrough)) return;
+      event.preventDefault();
+      activeCleanupRef.current?.();
+
+      const target = event.currentTarget;
+      const pointerId = event.pointerId;
+      const startScreenX = event.screenX;
+      const startScreenY = event.screenY;
+      let latestScreenX = startScreenX;
+      let latestScreenY = startScreenY;
+      let startBounds: WidgetRect | null = null;
+      let rafId: number | null = null;
+      let disposed = false;
+      let moved = false;
+      let lastApplied: WidgetRect | null = null;
+
+      try {
+        target.setPointerCapture(pointerId);
+      } catch {
+        /* synthetic / unsupported environments */
+      }
+
+      const applyBounds = (snap: boolean) => {
+        if (!startBounds) return;
+        const dx = latestScreenX - startScreenX;
+        const dy = latestScreenY - startScreenY;
+        if (!moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+        moved = true;
+        const next = computeDraggedWidgetBounds(startBounds, dx, dy);
+        if (
+          !snap &&
+          lastApplied &&
+          lastApplied.x === next.x &&
+          lastApplied.y === next.y
+        ) {
+          return;
+        }
+        lastApplied = next;
+        void api.setWidgetWindowBounds({ ...next, snap }).catch((error) => {
+          log.warn("Failed to set widget bounds during drag", {
+            snap,
+            error: formatLogError(error),
+          });
+        });
+      };
+
+      const flush = () => {
+        rafId = null;
+        if (disposed) return;
+        applyBounds(false);
+      };
+
+      const scheduleFlush = () => {
+        if (disposed || !startBounds || rafId !== null) return;
+        rafId = requestAnimationFrame(flush);
+      };
+
+      const handleMove = (moveEvent: PointerEvent) => {
+        if (moveEvent.pointerId !== pointerId) return;
+        latestScreenX = moveEvent.screenX;
+        latestScreenY = moveEvent.screenY;
+        scheduleFlush();
+      };
+
+      const cleanup = () => {
+        if (disposed) return;
+        disposed = true;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        window.removeEventListener("pointermove", handleMove);
+        window.removeEventListener("pointerup", handleEnd);
+        window.removeEventListener("pointercancel", handleEnd);
+        try {
+          if (target.hasPointerCapture(pointerId)) {
+            target.releasePointerCapture(pointerId);
+          }
+        } catch {
+          /* ignore */
+        }
+        if (activeCleanupRef.current === cleanup) {
+          activeCleanupRef.current = null;
+        }
+      };
+
+      const handleEnd = (endEvent: PointerEvent) => {
+        if (endEvent.pointerId !== pointerId) return;
+        latestScreenX = endEvent.screenX;
+        latestScreenY = endEvent.screenY;
+        if (startBounds) applyBounds(true);
+        cleanup();
+      };
+
+      activeCleanupRef.current = cleanup;
+      window.addEventListener("pointermove", handleMove);
+      window.addEventListener("pointerup", handleEnd);
+      window.addEventListener("pointercancel", handleEnd);
+
+      void api
+        .getWidgetWindowBounds()
+        .then((bounds) => {
+          if (disposed) return;
+          startBounds = {
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            height: bounds.height,
+          };
+          if (latestScreenX !== startScreenX || latestScreenY !== startScreenY) {
+            applyBounds(false);
+          }
+        })
+        .catch((error) => {
+          if (disposed) return;
+          cleanup();
+          log.warn("Failed to read widget bounds for drag", {
+            error: formatLogError(error),
+          });
+        });
+    },
+    [locked, clickThrough],
+  );
 }
 
 export function WidgetWindowButtons({

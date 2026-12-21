@@ -859,13 +859,11 @@ export function SettingsPage() {
               <SettingGroup title={t("settings.section.features")}>
                 <SettingToggleRow
                   label={t("settings.feature.calendar")}
-                  description={t("settings.feature.calendarDesc")}
                   checked={settings.smartListVisibility?.calendar !== false}
                   onChange={(checked) => toggleSmartList("calendar", checked)}
                 />
                 <SettingToggleRow
                   label={t("settings.feature.events")}
-                  description={t("settings.feature.eventsDesc")}
                   checked={settings.eventsEnabled !== false}
                   onChange={(checked) =>
                     updateSettings({ eventsEnabled: checked })
@@ -873,7 +871,6 @@ export function SettingsPage() {
                 />
                 <SettingToggleRow
                   label={t("settings.feature.timeblocks")}
-                  description={t("settings.feature.timeblocksDesc")}
                   checked={settings.timeblocksEnabled !== false}
                   onChange={(checked) =>
                     updateSettings({ timeblocksEnabled: checked })
@@ -881,7 +878,6 @@ export function SettingsPage() {
                 />
                 <SettingToggleRow
                   label={t("settings.feature.listAccentDots")}
-                  description={t("settings.feature.listAccentDotsDesc")}
                   checked={settings.showListAccentDots !== false}
                   onChange={(checked) =>
                     updateSettings({ showListAccentDots: checked })

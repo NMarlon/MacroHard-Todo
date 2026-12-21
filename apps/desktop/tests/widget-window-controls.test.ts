@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
   WidgetResizeHandles,
   WidgetWindowButtons,
+  computeDraggedWidgetBounds,
   computeResizedWidgetBounds,
+  shouldStartWidgetDrag,
 } from "../src/components/widget/WidgetWindowControls";
 
 describe("desktop widget window controls", () => {
@@ -61,6 +63,30 @@ describe("desktop widget window controls", () => {
       y: 200,
       width: 800,
       height: 1000,
+    });
+  });
+
+  it("allows pointer dragging on non-interactive header areas and blocks controls/locked states", () => {
+    const mockTarget = (matchesSelector: boolean) =>
+      ({
+        closest: () => (matchesSelector ? ({} as Element) : null),
+      }) as unknown as EventTarget;
+
+    // Unlocked header blank space (including list widget header title area) starts drag
+    expect(shouldStartWidgetDrag(mockTarget(false), false, false)).toBe(true);
+    // Buttons / view-picker triggers / menu items inside header never start drag
+    expect(shouldStartWidgetDrag(mockTarget(true), false, false)).toBe(false);
+    // Locked or click-through widget never starts drag
+    expect(shouldStartWidgetDrag(mockTarget(false), true, false)).toBe(false);
+    expect(shouldStartWidgetDrag(mockTarget(false), false, true)).toBe(false);
+
+    expect(
+      computeDraggedWidgetBounds({ x: 100, y: 200, width: 320, height: 400 }, -45.4, 30.6),
+    ).toEqual({
+      x: 55,
+      y: 231,
+      width: 320,
+      height: 400,
     });
   });
 });

@@ -548,7 +548,6 @@ export default function SettingsScreen() {
         <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
           <SwitchRow
             label={t("settings.feature.calendar")}
-            description={t("settings.feature.calendarDesc")}
             value={settings.smartListVisibility?.calendar !== false}
             onValueChange={(v) =>
               updateSettings({
@@ -561,19 +560,16 @@ export default function SettingsScreen() {
           />
           <SwitchRow
             label={t("settings.feature.events")}
-            description={t("settings.feature.eventsDesc")}
             value={settings.eventsEnabled !== false}
             onValueChange={(v) => updateSettings({ eventsEnabled: v })}
           />
           <SwitchRow
             label={t("settings.feature.timeblocks")}
-            description={t("settings.feature.timeblocksDesc")}
             value={settings.timeblocksEnabled !== false}
             onValueChange={(v) => updateSettings({ timeblocksEnabled: v })}
           />
           <SwitchRow
             label={t("settings.feature.listAccentDots")}
-            description={t("settings.feature.listAccentDotsDesc")}
             value={settings.showListAccentDots !== false}
             onValueChange={(v) => updateSettings({ showListAccentDots: v })}
             last

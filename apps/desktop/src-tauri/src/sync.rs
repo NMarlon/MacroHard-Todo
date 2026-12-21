@@ -121,6 +121,11 @@ pub async fn webdav_upload(
     check_rate_limit(&res)?;
     let status = res.status();
     if status.as_u16() == 412 {
+        logging::warn(
+            None,
+            "rust.sync",
+            &format!("webdav_upload HTTP 412 Precondition Failed for {url}"),
+        );
         return Ok(json!({ "status": 412, "precondition": true }));
     }
     if !status.is_success() {

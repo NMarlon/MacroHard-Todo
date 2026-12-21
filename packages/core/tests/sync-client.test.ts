@@ -372,6 +372,89 @@ describe("doSyncWith", () => {
     ]);
   });
 
+  it("弱 ETag（如 Cloudflare/反代 gzip 降级）不发送 If-Match，避免必然 412", async () => {
+    const base = createDB("dev_a");
+    const local: DB = {
+      ...base,
+      tasks: [
+        createTask("dev_a", {
+          id: "t_weak",
+          listId: DEFAULT_LIST_ID,
+          title: "弱标签写入",
+          order: 0,
+        }),
+      ],
+    };
+    const webdavUpload = vi.fn(async () => ({
+      status: 204,
+      precondition: false,
+      etag: 'W/"v2"',
+    }));
+    const transport = makeTransport({
+      webdavDownload: vi.fn(async () => ({
+        body: JSON.stringify(createDB("dev_b")),
+        etag: 'W/"v1"',
+      })),
+      webdavUpload,
+    });
+
+    const outcome = await doSyncWith(local, makeCfg(), transport);
+    expect(outcome.uploaded).toBe(true);
+    expect(webdavUpload).toHaveBeenCalledTimes(1);
+    expect(webdavUpload).toHaveBeenCalledWith(
+      expect.any(String),
+      "alice",
+      "secret",
+      expect.any(String),
+      undefined,
+    );
+  });
+
+  it("412 重试重拉时若反代降级为弱 ETag，合并后跳过 If-Match 完成上传", async () => {
+    const base = createDB("dev_a");
+    const local: DB = {
+      ...base,
+      tasks: [
+        createTask("dev_a", {
+          id: "t_weak_retry",
+          listId: DEFAULT_LIST_ID,
+          title: "重试弱标签兜底",
+          order: 0,
+        }),
+      ],
+    };
+    const webdavUpload = vi
+      .fn<SyncTransport["webdavUpload"]>()
+      .mockResolvedValueOnce({ status: 412, precondition: true })
+      .mockResolvedValueOnce({ status: 201, precondition: false, etag: 'W/"v2"' });
+    const transport = makeTransport({
+      webdavDownload: vi
+        .fn<SyncTransport["webdavDownload"]>()
+        .mockResolvedValueOnce({ body: JSON.stringify(createDB("dev_b")), etag: '"v1"' })
+        .mockResolvedValueOnce({ body: JSON.stringify(createDB("dev_c")), etag: 'W/"v2"' }),
+      webdavUpload,
+    });
+
+    const outcome = await doSyncWith(local, makeCfg(), transport);
+    expect(outcome.uploaded).toBe(true);
+    expect(webdavUpload).toHaveBeenNthCalledWith(
+      1,
+      expect.any(String),
+      "alice",
+      "secret",
+      expect.any(String),
+      '"v1"',
+    );
+    expect(webdavUpload).toHaveBeenNthCalledWith(
+      2,
+      expect.any(String),
+      "alice",
+      "secret",
+      expect.any(String),
+      undefined,
+    );
+  });
+
   it("重试上传仍然 412 冲突时抛出冲突错误", async () => {
     setActiveLocale("en");
     const local = createDB("dev_a");
@@ -379,10 +462,16 @@ describe("doSyncWith", () => {
       createTask("dev_a", { listId: DEFAULT_LIST_ID, title: "A", order: 0 }),
     );
     const transport = makeTransport({
-      webdavDownload: vi.fn(async () => ({
-        body: JSON.stringify(createDB("dev_b")),
-        etag: '"v1"',
-      })),
+      webdavDownload: vi
+        .fn<SyncTransport["webdavDownload"]>()
+        .mockResolvedValueOnce({
+          body: JSON.stringify(createDB("dev_b")),
+          etag: '"v1"',
+        })
+        .mockResolvedValueOnce({
+          body: JSON.stringify(createDB("dev_c")),
+          etag: '"v2"',
+        }),
       webdavUpload: vi.fn(async () => ({ status: 412, precondition: true })),
     });
 

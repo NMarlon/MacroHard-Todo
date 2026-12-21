@@ -690,11 +690,26 @@ fn set_widget_window_bounds(
     y: f64,
     width: f64,
     height: f64,
+    snap: Option<bool>,
 ) -> Result<(), String> {
     if !x.is_finite() || !y.is_finite() {
         return Err("invalid widget position".to_string());
     }
     let (w, h) = sanitize_widget_size(Some(width), Some(height));
+    let (fx, fy) = if snap.unwrap_or(false) {
+        if let Ok(Some(monitor)) = window.current_monitor() {
+            let areas = monitor_work_areas(&[monitor]);
+            if let Some(area) = areas.first() {
+                snap_widget_position(x, y, w, h, area, 12.0)
+            } else {
+                (x, y)
+            }
+        } else {
+            (x, y)
+        }
+    } else {
+        (x, y)
+    };
     #[cfg(windows)]
     {
         let scale = window.scale_factor().map_err(|e| e.to_string())?;
@@ -705,8 +720,8 @@ fn set_widget_window_bounds(
         };
         widget_frame::set_window_bounds_atomic(
             &window,
-            (x * safe_scale).round() as i32,
-            (y * safe_scale).round() as i32,
+            (fx * safe_scale).round() as i32,
+            (fy * safe_scale).round() as i32,
             (w * safe_scale).round() as i32,
             (h * safe_scale).round() as i32,
             &WIDGET_SNAP_GUARD,
@@ -716,7 +731,7 @@ fn set_widget_window_bounds(
     {
         WIDGET_SNAP_GUARD.store(true, Ordering::Relaxed);
         let result = window
-            .set_position(tauri::LogicalPosition::new(x, y))
+            .set_position(tauri::LogicalPosition::new(fx, fy))
             .and_then(|_| window.set_size(LogicalSize::new(w, h)))
             .map_err(|e| e.to_string());
         WIDGET_SNAP_GUARD.store(false, Ordering::Relaxed);

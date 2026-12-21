@@ -1099,12 +1099,13 @@ select {
 }
 
 .group-drop-zone.can-drop {
-  height: 22px;
-  border: 1px dashed var(--border-strong);
+  height: 18px;
+  border: 1px dashed transparent;
   margin: 2px 2px 4px;
 }
 
 .group-drop-zone.over {
+  height: 28px;
   border-color: var(--accent);
   background: var(--accent-soft);
 }
@@ -9274,8 +9275,13 @@ html[data-window="widget"] #root {
 .w6-shell .w6-resize [data-resize="SouthEast"]:hover::after {
   opacity: 1;
 }
+.w6-shell:not(.locked) [data-widget-drag-region],
 .w6-shell:not(.locked) [data-tauri-drag-region] {
   cursor: move;
+}
+.w6-shell:not(.locked) [data-widget-drag-region] button,
+.w6-shell:not(.locked) [data-widget-drag-region] [role="menuitemradio"] {
+  cursor: pointer;
 }
 .w6-header {
   display: flex;

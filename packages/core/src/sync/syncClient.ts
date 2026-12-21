@@ -1,7 +1,20 @@
 import type { SyncTransport } from "../store/adapter";
 import { t } from "../i18n";
+import { createLogger } from "../logging/logger";
 import { fingerprint, mergeDB } from "./merge";
 import type { DB } from "../domain/model";
+
+const log = createLogger("core.sync");
+
+/**
+ * RFC 9110 §13.1.1: `If-Match` uses strong comparison, so weak ETags (`W/"..."`)
+ * always fail with HTTP 412. Return null when the validator cannot be used for `If-Match`.
+ */
+export function strongIfMatchTag(etag?: string | null): string | undefined {
+  const trimmed = etag?.trim();
+  if (!trimmed || trimmed === '""' || /^W\//i.test(trimmed)) return undefined;
+  return trimmed;
+}
 
 export interface SyncConfig {
   url: string;
@@ -127,7 +140,14 @@ export async function doSyncWith(
     return transport.webdavUpload(url, cfg.user, cfg.password, body, ifMatch);
   };
 
-  let result = await upload(download?.etag);
+  const initialIfMatch = strongIfMatchTag(download?.etag);
+  if (download?.etag && !initialIfMatch) {
+    log.warn("Weak or empty ETag from WebDAV; skipping If-Match (check reverse-proxy gzip)", {
+      etag: download.etag,
+    });
+  }
+
+  let result = await upload(initialIfMatch);
   if (result.precondition) {
     const again = await transport.webdavDownload(url, cfg.user, cfg.password);
     if (again?.body) {
@@ -135,7 +155,13 @@ export async function doSyncWith(
       merged = mergeDB(merged, latest).db;
     }
     if (!again?.body || !again.etag) throw new Error(t("sync.errConflict"));
-    result = await upload(again.etag);
+    const retryIfMatch = strongIfMatchTag(again.etag);
+    if (!retryIfMatch) {
+      log.warn("WebDAV returned weak ETag on 412 retry; skipping If-Match after merge", {
+        etag: again.etag,
+      });
+    }
+    result = await upload(retryIfMatch);
     if (result.precondition) {
       throw new Error(t("sync.errConflict"));
     }

@@ -41,7 +41,11 @@ import {
   type WidgetCalendarSnapshot,
 } from "@macrohard-todo/core";
 import { api } from "../../adapter/api";
-import { WidgetResizeHandles, WidgetWindowButtons } from "./WidgetWindowControls";
+import {
+  WidgetResizeHandles,
+  WidgetWindowButtons,
+  useWidgetHeaderDrag,
+} from "./WidgetWindowControls";
 import { WidgetListViewPicker } from "./WidgetListViewPicker";
 import {
   CalendarCheckIcon,
@@ -1394,6 +1398,8 @@ export function DesktopWidget() {
       ? t("widget.emptyCompleted", undefined, locale)
       : t("widget.emptyAgenda", undefined, locale);
 
+  const onHeaderPointerDown = useWidgetHeaderDrag(instance);
+
   const dialogTitle = (() => {
     if (!detail) return "";
     if (detail.kind === "day") return formatDayTitle(detail.date, locale);
@@ -1416,12 +1422,11 @@ export function DesktopWidget() {
     >
       <header
         className="w6-header"
-        data-tauri-drag-region={instance.locked ? undefined : ""}
+        data-widget-drag-region={instance.locked ? undefined : ""}
+        style={{ touchAction: "none" }}
+        onPointerDown={onHeaderPointerDown}
       >
-        <div
-          className="w6-header-title"
-          data-tauri-drag-region={type !== "list" && !instance.locked ? "" : undefined}
-        >
+        <div className="w6-header-title">
           {type !== "list" ? (
             <>
               <button
@@ -1472,7 +1477,6 @@ export function DesktopWidget() {
             <b
               className="w6-title"
               title={fullHeaderTitle}
-              data-tauri-drag-region={instance.locked ? undefined : ""}
             >
               {headerTitle}
             </b>
