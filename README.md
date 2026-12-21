@@ -1,7 +1,7 @@
 <div align="center">
   <img src="packages/assets/logo.png" alt="MacroHard Todo" width="84" height="84" />
   <h1>MacroHard Todo</h1>
-  <p>An open-source alternative to Microsoft To Do. Keep your lists offline and sync them through a WebDAV server you choose.</p>
+  <p>An open-source Microsoft To Do alternative. Keep your lists locally, sync through your own WebDAV server, and use desktop widgets, a built-in calendar, and MCP for AI tools.</p>
   <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
   <p>
     <a href="https://lei-ctyh.github.io/MacroHardTodo/">Website</a> ·
@@ -11,11 +11,11 @@
   </p>
   <p>
     <a href="https://github.com/lei-ctyh/MacroHardTodo/releases"><img src="https://img.shields.io/github/v/release/lei-ctyh/MacroHardTodo?style=flat-square&color=2564cf" alt="Release" /></a>
+    <a href="https://www.npmjs.com/package/macrohard-todo-mcp"><img src="https://img.shields.io/npm/v/macrohard-todo-mcp?style=flat-square&label=npm%20MCP&color=7c3aed" alt="npm macrohard-todo-mcp" /></a>
     <a href="https://github.com/lei-ctyh/MacroHardTodo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/lei-ctyh/MacroHardTodo/ci.yml?branch=master&style=flat-square&label=CI" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square" alt="Tauri v2" />
     <img src="https://img.shields.io/badge/Expo-SDK_58-000020?style=flat-square" alt="Expo SDK 58" />
-    <img src="https://img.shields.io/badge/AI_Bridge-CLI_%26_MCP-7c3aed?style=flat-square" alt="AI Bridge CLI & MCP" />
     <a href="https://linux.do/"><img src="https://img.shields.io/badge/Community-LINUX_DO-1c1c1e?style=flat-square" alt="LINUX DO" /></a>
   </p>
 </div>
@@ -24,39 +24,71 @@
 
 ## Overview
 
-MacroHard Todo brings My Day, Planned and grouped lists to Windows, macOS, Linux, Android and iOS. Start with a local list without signing up. You can connect other devices later.
+MacroHard Todo brings My Day, Planned, and grouped lists to Windows, macOS, Linux, Android, and iOS. Start locally right away and connect other devices whenever you want.
 
-- **Plan your day.** Pick tasks for My Day, set due dates and reminders, and break larger tasks into steps.
-- **Work from a widget.** Keep a list on your desktop or check off tasks from the Android home screen.
-- **Choose where your data goes.** Keep attachments and tasks on your device, or sync through a WebDAV provider such as Nextcloud.
-- **Personalize each list.** Pick a built-in wallpaper or use a photo of your own.
+- **Daily planning.** Plan Today and Tomorrow, roll over unfinished tasks, mix folders and lists in the sidebar, and write notes in Markdown.
+- **Calendar & scheduling.** Open a weekly timeline beside any list and drag tasks into focus blocks. Supports events, Chinese lunar dates, and statutory workday recurrence.
+- **Desktop & Android widgets.** Keep day, week, month, or list widgets on your desktop, or check off and quick-add tasks from Android home-screen widgets.
+- **Local storage & WebDAV sync.** Saves data on your device with 21 days of automatic local backups, and syncs across devices over any WebDAV server (Nextcloud, Jianguoyun, NAS, etc.).
+- **Import from Microsoft To Do.** Sign in with your Microsoft account in Settings to preview and bring over your existing lists.
+- **AI tools via MCP & CLI.** Connect Claude, Cursor, or Codex with `npx -y macrohard-todo-mcp` to read and batch-update tasks, with confirmation before deleting tasks or creating lists.
 
 ## Preview
 
 ![MacroHard Todo Desktop Walkthrough](docs/screenshots/desktop-demo-en.gif)
 
-<details>
-<summary>Desktop screenshots, AI setup and migration</summary>
+### Calendar and weekly scheduling
 
-**My Day with Original Vector Wallpaper & Task Detail (Light Mode)**
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/calendar-week-en.png" alt="My Day with side-by-side weekly calendar" />
+      <br /><sub>Drag tasks from My Day onto the weekly timeline</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/calendar-en.png" alt="Monthly calendar view" />
+      <br /><sub>Monthly calendar with list colors, events, and holidays</sub>
+    </td>
+  </tr>
+</table>
+
+### Desktop widgets
+
+<table>
+  <tr>
+    <td align="center" width="40%">
+      <img src="docs/screenshots/widget-en.png" alt="Desktop list widget" height="300" />
+      <br /><sub>List widget</sub>
+    </td>
+    <td align="center" width="60%">
+      <img src="docs/screenshots/widget-month-en.png" alt="Desktop month widget" height="300" />
+      <br /><sub>Month widget with daily agenda</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>More desktop screenshots, AI setup, and migration</summary>
+
+**My Day & Task Detail (Light Mode)**
 
 ![Desktop My Day and Task Detail](docs/screenshots/desktop-myday-light-en.png)
 
-**14 Original Vector Wallpapers & 14 Gradient Themes**
+**14 Built-in Wallpapers & 14 Color Themes**
 
 ![Desktop Themes and Vector Wallpapers](docs/screenshots/desktop-themes-en.png)
 
-> Try switching all 14 wallpapers live across desktop and mobile on the [**Interactive Wallpaper Preview**](https://lei-ctyh.github.io/MacroHardTodo/#wallpapers).
+> Try all 14 wallpapers live on the [**Wallpaper Preview**](https://lei-ctyh.github.io/MacroHardTodo/#wallpapers).
 
-**Planned Grouped View (Dark Mode)**
+**Planned View (Dark Mode)**
 
 ![Desktop Planned Dark Mode](docs/screenshots/desktop-planned-dark-en.png)
 
-**In-App AI Agent Integration Guide (MCP & CLI)**
+**AI Agent Setup (MCP & CLI)**
 
 ![Desktop AI Agent Integration Guide](docs/screenshots/desktop-agent-bridge-en.png)
 
-**Migration Wizard from Microsoft To Do**
+**Import from Microsoft To Do**
 
 ![Microsoft To Do Migration Walkthrough](docs/screenshots/desktop-migration-en.gif)
 
@@ -75,7 +107,7 @@ MacroHard Todo brings My Day, Planned and grouped lists to Windows, macOS, Linux
 </details>
 
 <details>
-<summary>Compare wallpapers on desktop and mobile</summary>
+<summary>Wallpapers on desktop vs mobile</summary>
 
 | Theme | Desktop (Landscape SVG) | Mobile (Portrait WebP) |
 | :---: | :---: | :---: |
@@ -88,56 +120,70 @@ MacroHard Todo brings My Day, Planned and grouped lists to Windows, macOS, Linux
 
 ## Installation
 
-Choose the file for your device from the [latest release](https://github.com/lei-ctyh/MacroHardTodo/releases/latest). See the [changelog](CHANGELOG.md) for recent changes.
+Download the build for your device from the [latest release](https://github.com/lei-ctyh/MacroHardTodo/releases/latest). See [CHANGELOG.md](CHANGELOG.md) for recent changes.
 
-| Platform | Recommended Installer | Alternative / Notes |
+| Platform | Recommended | Alternative / Notes |
 | --- | --- | --- |
-| **Windows (x64)** | `*_x64-setup.exe` (NSIS installer, no admin required) | `*_windows_x64_portable.zip` (portable archive) |
+| **Windows (x64)** | `*_x64-setup.exe` (NSIS installer) | `*_windows_x64_portable.zip` (portable archive) |
 | **macOS (Apple Silicon)** | `*_aarch64.dmg` | — |
 | **macOS (Intel)** | `*_x64.dmg` | — |
-| **Linux (x64)** | `*.AppImage` (universal, with `.zsync` delta updates) | `*.deb` (Debian / Ubuntu) |
-| **Android** | `*_android-arm64-v8a.apk` (most modern phones) | Also provides `armeabi-v7a`, `x86`, `x86_64` split APKs (enable *Install unknown apps*) |
-| **iOS (16.4+)** | `*_ios_unsigned.ipa` (unsigned IPA) | Sideload with free Apple ID via Sideloadly / AltStore (7-day re-sign)
+| **Linux (x64)** | `*.AppImage` (with `.zsync` delta updates) | `*.deb` (Debian / Ubuntu) |
+| **Android** | `*_android-arm64-v8a.apk` (most phones) | Also provides `armeabi-v7a`, `x86`, `x86_64` APKs |
+| **iOS (16.4+)** | `*_ios_unsigned.ipa` | Sideload with a free Apple ID via Sideloadly or AltStore |
 
-Windows and macOS may warn about unsigned builds. Check the source and compare the download’s SHA-256 digest with `SHA256SUMS.txt` in the release before opening it.
+Windows and macOS may warn about unsigned builds. Compare your download’s SHA-256 digest with `SHA256SUMS.txt` on the release page (in-app updates verify it automatically).
 
-On iPhone, follow the [iOS installation and renewal guide](docs/ios-sideload.md).
+For iPhone, see the [iOS sideload guide](docs/ios-sideload.md).
 
 ## Quick start
 
-1. **Create a task.** Open My Day, enter a task and open its details to add a reminder or steps.
-2. **Bring your lists over.** If you use Microsoft To Do, [set up a Microsoft Entra client ID](docs/migration.md), then preview and select the lists to import.
-3. **Connect another device.** Enable [WebDAV sync](docs/webdav.md) in Settings. Use the same server and folder on each device.
-4. **Connect an AI assistant.** Once sync is working, follow the [AI quick start](docs/ai-setup.md). The bridge reads and writes your remote WebDAV data.
+1. **Create a task.** Open My Day and type a task. Open its details to add steps, reminders, tags, or Markdown notes.
+2. **Import from Microsoft To Do.** Go to **Settings → Sync & Data → Import from Microsoft To Do**, sign in with Microsoft in your browser, and pick the lists to import. See the [migration guide](docs/migration.md) for details.
+3. **Sync across devices.** Enable [WebDAV sync](docs/webdav.md) in Settings and point each device to the same server and directory.
+4. **Connect an AI client.** Once WebDAV sync is enabled, copy the config from **Settings → Sync & Data → AI Agent Integration**, or add this to your MCP config:
 
-Only the first step is needed for local use.
+```json
+{
+  "mcpServers": {
+    "macrohard-todo": {
+      "command": "npx",
+      "args": ["-y", "macrohard-todo-mcp"],
+      "env": {
+        "TODO_WEBDAV_URL": "https://your-webdav.example/dav/macrohard-todo",
+        "TODO_WEBDAV_USER": "your-username",
+        "TODO_WEBDAV_PASS": "your-app-password"
+      }
+    }
+  }
+}
+```
 
 ## Guides
 
-Browse [all documentation](docs/README.md) or jump to a specific task.
+See [all docs](docs/README.md), or jump straight to:
 
-| I want to… | Guide |
+| Topic | Guide |
 | --- | --- |
-| Work faster on desktop | [Keyboard shortcuts](docs/shortcuts.md) |
-| Find my files | [Local storage](docs/storage.md) |
-| Move lists or sync devices | [Import from Microsoft To Do](docs/migration.md) · [WebDAV](docs/webdav.md) |
-| Configure an AI client | [AI setup](docs/ai-setup.md) · [MCP and CLI reference](docs/mcp-setup.md) |
+| Desktop shortcuts | [Keyboard shortcuts](docs/shortcuts.md) |
+| Local files & backups | [Local storage](docs/storage.md) |
+| Migration & sync | [Import from Microsoft To Do](docs/migration.md) · [WebDAV](docs/webdav.md) |
+| AI clients | [AI quick start](docs/ai-setup.md) · [MCP & CLI reference](docs/mcp-setup.md) |
 
 ## Development
 
-The desktop app uses Tauri v2, React and Rust. The Expo / React Native app and the Node.js agent bridge share the desktop app’s TypeScript core.
+Desktop uses Tauri v2, React, and Rust. Mobile uses Expo / React Native. The AI bridge uses Node.js. All three share `packages/core`.
 
-See the [development guide](docs/development.md) for prerequisites, local startup, builds and tests. Include a regression test with a bug fix.
+See [docs/development.md](docs/development.md) for setup, running locally, building, and testing. Please include a test when fixing a bug.
 
 ## Community
 
-- [Report a bug or suggest a feature](https://github.com/lei-ctyh/MacroHardTodo/issues). For bugs, include the app version, operating system and steps to reproduce.
+- [GitHub Issues](https://github.com/lei-ctyh/MacroHardTodo/issues) — include your app version, OS, and steps to reproduce when reporting bugs.
 - [**LINUX DO**](https://linux.do/) — Where possible begins. A sincere, friendly, and vibrant developer community.
 
 ## License
 
 MacroHard Todo is an independent project unaffiliated with Microsoft.
 
-- Source code is licensed under the [MIT License](LICENSE).
-- UI icons by [Lucide](https://lucide.dev/) (ISC License).
-- App logo and 14 built-in preset wallpapers are original vector SVG artwork created for MacroHard Todo.
+- Code: [MIT License](LICENSE)
+- Icons: [Lucide](https://lucide.dev/) (ISC License)
+- Logo and 14 built-in wallpapers: original SVG artwork created for MacroHard Todo
