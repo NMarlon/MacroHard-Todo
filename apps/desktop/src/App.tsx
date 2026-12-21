@@ -835,7 +835,7 @@ export default function App() {
     const timer = setTimeout(() => {
       const st = useStore.getState();
       if (!shouldAutoCheckUpdate(st.db.settings)) return;
-      void checkForDesktopUpdate()
+      void checkForDesktopUpdate(Boolean(st.db.settings.includePrereleaseUpdates))
         .then((res) => {
           if (!alive) return;
           const latestState = useStore.getState();

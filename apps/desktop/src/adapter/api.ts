@@ -111,7 +111,8 @@ export const api = {
     invoke<{ os: "windows" | "macos" | "linux"; arch: "x64" | "arm64"; installKind: "installer" | "portable" | "dmg" | "appimage" | "deb" }>(
       "get_runtime_platform",
     ),
-  checkLatestRelease: () => invoke<unknown>("check_latest_release"),
+  checkLatestRelease: (includePrerelease = false) =>
+    invoke<unknown>("check_latest_release", { includePrerelease }),
   downloadUpdateAsset: (req: {
     downloadUrl: string;
     fileName: string;

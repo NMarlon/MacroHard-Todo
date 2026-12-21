@@ -11,6 +11,7 @@ import {
   parseGitHubRelease,
   parseSemver,
   parseSha256Sums,
+  selectLatestRelease,
   selectReleaseAsset,
   shouldAutoCheckUpdate,
   type ReleaseAsset,
@@ -263,12 +264,30 @@ describe("updater core", () => {
       settings: {
         ...db.settings,
         autoCheckUpdates: false,
+        includePrereleaseUpdates: true,
         lastUpdateCheckAt: now,
         skippedUpdateVersion: " 0.3.0 ",
       },
     });
     expect(dbCustom.settings.autoCheckUpdates).toBe(false);
+    expect(dbCustom.settings.includePrereleaseUpdates).toBe(true);
     expect(dbCustom.settings.lastUpdateCheckAt).toBe(now);
     expect(dbCustom.settings.skippedUpdateVersion).toBe("0.3.0");
+  });
+
+  it("selects highest stable or prerelease version while ignoring drafts", () => {
+    const releases = [
+      { tag_name: "v0.5.0-beta.2", draft: true, prerelease: true, assets: [] },
+      { tag_name: "v0.4.2-beta.1", draft: false, prerelease: true, assets: [] },
+      { tag_name: "v0.4.2-beta.2", draft: false, prerelease: true, assets: [] },
+      { tag_name: "v0.4.1", draft: false, prerelease: false, assets: [] },
+      { tag_name: "v0.4.0", draft: false, prerelease: false, assets: [] },
+    ];
+
+    expect(selectLatestRelease(releases, false)?.version).toBe("0.4.1");
+    expect(selectLatestRelease(releases, true)?.version).toBe("0.4.2-beta.2");
+    expect(selectLatestRelease(releases[0], true)).toBeNull();
+    expect(selectLatestRelease(releases[2], false)).toBeNull();
+    expect(selectLatestRelease(releases[2], true)?.prerelease).toBe(true);
   });
 });

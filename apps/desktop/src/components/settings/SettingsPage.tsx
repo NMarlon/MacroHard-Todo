@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -267,6 +267,28 @@ export function SettingsPage() {
     null,
   );
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
+  const [prereleaseUnlocked, setPrereleaseUnlocked] = useState(false);
+  const versionTapRef = useRef<{ count: number; lastAt: number }>({
+    count: 0,
+    lastAt: 0,
+  });
+
+  const handleVersionTap = () => {
+    const now = Date.now();
+    const state = versionTapRef.current;
+    state.count = now - state.lastAt <= 2000 ? state.count + 1 : 1;
+    state.lastAt = now;
+    if (state.count >= 5) {
+      state.count = 0;
+      if (!prereleaseUnlocked) {
+        setPrereleaseUnlocked(true);
+        setUpdateStatus({
+          kind: "ok",
+          text: t("settings.prereleaseUnlocked"),
+        });
+      }
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -477,7 +499,9 @@ export function SettingsPage() {
     setUpdateChecking(true);
     setUpdateStatus(null);
     try {
-      const res = await checkForDesktopUpdate();
+      const res = await checkForDesktopUpdate(
+        Boolean(settings.includePrereleaseUpdates),
+      );
       updateSettings({ lastUpdateCheckAt: Date.now() });
       if (res.hasUpdate) {
         setUpdateInfo(res);
@@ -1458,7 +1482,11 @@ export function SettingsPage() {
                   </div>
                   <div className="settings-about-heading">
                     <div className="settings-about-name">MacroHard Todo</div>
-                    <div className="settings-about-sub">
+                    <div
+                      className="settings-about-sub"
+                      onClick={handleVersionTap}
+                      style={{ userSelect: "none" }}
+                    >
                       {t("settings.aboutVersion", { version: APP_VERSION })}
                     </div>
                   </div>
@@ -1502,6 +1530,15 @@ export function SettingsPage() {
                   checked={settings.autoCheckUpdates}
                   onChange={(v) => updateSettings({ autoCheckUpdates: v })}
                 />
+                {prereleaseUnlocked || settings.includePrereleaseUpdates ? (
+                  <SettingToggleRow
+                    label={t("settings.includePrereleaseUpdates")}
+                    checked={Boolean(settings.includePrereleaseUpdates)}
+                    onChange={(v) =>
+                      updateSettings({ includePrereleaseUpdates: v })
+                    }
+                  />
+                ) : null}
               </SettingGroup>
 
               <SettingGroup title={t("settings.group.links")}>

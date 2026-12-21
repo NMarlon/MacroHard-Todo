@@ -542,6 +542,8 @@ export const en: MessageDictionary = {
   "settings.aboutVersion": "Version v{version} · MIT",
   "settings.checkUpdate": "Check updates",
   "settings.autoCheckUpdates": "Check for updates on startup",
+  "settings.includePrereleaseUpdates": "Receive beta updates (Pre-release)",
+  "settings.prereleaseUnlocked": "Beta update channel unlocked",
   "updater.checking": "Checking for updates…",
   "updater.upToDate": "You're up to date (v{version})",
   "updater.availableTitle": "Update available: v{version}",

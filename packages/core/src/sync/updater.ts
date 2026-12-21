@@ -3,6 +3,7 @@ import type { Settings } from "../domain/model";
 export const GITHUB_REPO_OWNER = "lei-ctyh";
 export const GITHUB_REPO_NAME = "MacroHardTodo";
 export const GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases/latest`;
+export const GITHUB_RELEASES_LIST_API = `https://api.github.com/repos/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases?per_page=10`;
 export const GITHUB_RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases`;
 export const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
@@ -117,6 +118,7 @@ export function isUpdateAvailable(
 export function parseGitHubRelease(raw: unknown): ReleaseInfo | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
+  if (obj.draft === true) return null;
   const tagName = typeof obj.tag_name === "string" ? obj.tag_name.trim() : "";
   if (!tagName) return null;
   const version = normalizeVersion(tagName);
@@ -158,6 +160,27 @@ export function parseGitHubRelease(raw: unknown): ReleaseInfo | null {
     prerelease: Boolean(obj.prerelease),
     assets,
   };
+}
+
+/**
+ * 从 GitHub `/releases/latest`（单对象）或 `/releases?per_page=10`（数组）中选出最高可用版本。
+ * 默认忽略草稿；`includePrerelease=false` 时忽略预发布版。
+ */
+export function selectLatestRelease(
+  raw: unknown,
+  includePrerelease = false,
+): ReleaseInfo | null {
+  const candidates = Array.isArray(raw) ? raw : [raw];
+  let best: ReleaseInfo | null = null;
+  for (const item of candidates) {
+    const parsed = parseGitHubRelease(item);
+    if (!parsed) continue;
+    if (!includePrerelease && parsed.prerelease) continue;
+    if (!best || compareSemver(parsed.version, best.version) > 0) {
+      best = parsed;
+    }
+  }
+  return best;
 }
 
 export function selectReleaseAsset(

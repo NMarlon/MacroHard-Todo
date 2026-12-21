@@ -236,6 +236,10 @@ export function normalizeDb(raw: Partial<DB>): DB {
       typeof raw.settings?.autoCheckUpdates === "boolean"
         ? raw.settings.autoCheckUpdates
         : DEFAULT_SETTINGS.autoCheckUpdates,
+    includePrereleaseUpdates:
+      typeof raw.settings?.includePrereleaseUpdates === "boolean"
+        ? raw.settings.includePrereleaseUpdates
+        : undefined,
     lastUpdateCheckAt:
       typeof raw.settings?.lastUpdateCheckAt === "number" &&
       Number.isFinite(raw.settings.lastUpdateCheckAt)

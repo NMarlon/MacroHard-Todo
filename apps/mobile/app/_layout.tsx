@@ -72,7 +72,7 @@ export default function RootLayout() {
     const timer = setTimeout(() => {
       const st = useMobileStore.getState();
       if (!shouldAutoCheckUpdate(st.db.settings)) return;
-      void checkForMobileUpdate()
+      void checkForMobileUpdate(Boolean(st.db.settings.includePrereleaseUpdates))
         .then((res) => {
           if (!alive) return;
           const latestState = useMobileStore.getState();

@@ -540,6 +540,8 @@ export const zhCN = {
   "settings.aboutVersion": "版本 v{version} · MIT",
   "settings.checkUpdate": "检查更新",
   "settings.autoCheckUpdates": "启动时自动检查更新",
+  "settings.includePrereleaseUpdates": "接收测试版更新 (Pre-release)",
+  "settings.prereleaseUnlocked": "已解锁测试版更新通道",
   "updater.checking": "正在检查更新…",
   "updater.upToDate": "已是最新版本 (v{version})",
   "updater.availableTitle": "发现新版本 v{version}",

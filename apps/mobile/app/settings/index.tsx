@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -154,6 +154,30 @@ export default function SettingsScreen() {
     kind: "ok" | "err" | "available";
     text: string;
   } | null>(null);
+  const [prereleaseUnlocked, setPrereleaseUnlocked] = useState(
+    Boolean(settings.includePrereleaseUpdates),
+  );
+  const versionTapRef = useRef<{ count: number; lastAt: number }>({
+    count: 0,
+    lastAt: 0,
+  });
+
+  const handleVersionTap = () => {
+    const now = Date.now();
+    const state = versionTapRef.current;
+    state.count = now - state.lastAt <= 2000 ? state.count + 1 : 1;
+    state.lastAt = now;
+    if (state.count >= 5) {
+      state.count = 0;
+      if (!prereleaseUnlocked) {
+        setPrereleaseUnlocked(true);
+        setUpdateStatus({
+          kind: "ok",
+          text: t("settings.prereleaseUnlocked"),
+        });
+      }
+    }
+  };
 
   const settingsLog = useMemo(() => createLogger("mobile.settings"), []);
 
@@ -254,7 +278,9 @@ export default function SettingsScreen() {
     setCheckingUpdate(true);
     setUpdateStatus(null);
     try {
-      const res = await checkForMobileUpdate();
+      const res = await checkForMobileUpdate(
+        Boolean(settings.includePrereleaseUpdates),
+      );
       updateSettings({ lastUpdateCheckAt: Date.now() });
       if (res.hasUpdate) {
         setUpdateStatus({
@@ -792,9 +818,11 @@ export default function SettingsScreen() {
               <Text style={[styles.aboutName, { color: palette.text }]}>
                 MacroHard Todo
               </Text>
-              <Text style={[styles.aboutSub, { color: palette.textSecondary }]}>
-                {t("settings.aboutVersion", { version: APP_VERSION })}
-              </Text>
+              <Pressable onPress={handleVersionTap} hitSlop={6}>
+                <Text style={[styles.aboutSub, { color: palette.textSecondary }]}>
+                  {t("settings.aboutVersion", { version: APP_VERSION })}
+                </Text>
+              </Pressable>
             </View>
             <Pressable
               style={[
@@ -835,11 +863,22 @@ export default function SettingsScreen() {
           <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border, marginBottom: 8 }}>
             <SwitchRow
               inset
-              last
+              last={!(prereleaseUnlocked || settings.includePrereleaseUpdates)}
               label={t("settings.autoCheckUpdates")}
               value={settings.autoCheckUpdates}
               onValueChange={(v) => updateSettings({ autoCheckUpdates: v })}
             />
+            {prereleaseUnlocked || settings.includePrereleaseUpdates ? (
+              <SwitchRow
+                inset
+                last
+                label={t("settings.includePrereleaseUpdates")}
+                value={Boolean(settings.includePrereleaseUpdates)}
+                onValueChange={(v) =>
+                  updateSettings({ includePrereleaseUpdates: v })
+                }
+              />
+            ) : null}
           </View>
 
           <View style={styles.aboutGrid}>

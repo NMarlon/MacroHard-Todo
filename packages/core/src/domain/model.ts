@@ -936,6 +936,8 @@ export interface Settings {
   desktopWidgets?: DesktopWidgetInstance[];
   /** 启动时自动检查应用更新（默认 true，每 24 小时最多一次，仅本地保存） */
   autoCheckUpdates: boolean;
+  /** 是否接收测试版更新（Pre-release，默认 false，隐藏于连点版本号 5 次后解锁，仅本地保存） */
+  includePrereleaseUpdates?: boolean;
   /** 上次检查更新的时间戳（epoch ms，仅本地保存） */
   lastUpdateCheckAt?: number;
   /** 用户选择跳过的版本号（如 `0.3.0`，仅本地保存） */

@@ -9,6 +9,8 @@ use tauri::{AppHandle, Emitter};
 
 const LATEST_RELEASE_URL: &str =
     "https://api.github.com/repos/lei-ctyh/MacroHardTodo/releases/latest";
+const RELEASES_LIST_URL: &str =
+    "https://api.github.com/repos/lei-ctyh/MacroHardTodo/releases?per_page=10";
 
 const ALLOWED_DOWNLOAD_HOSTS: &[&str] = &[
     "github.com",
@@ -203,10 +205,17 @@ pub fn get_runtime_platform() -> RuntimePlatformInfo {
 }
 
 #[tauri::command]
-pub async fn check_latest_release() -> Result<serde_json::Value, String> {
+pub async fn check_latest_release(
+    include_prerelease: Option<bool>,
+) -> Result<serde_json::Value, String> {
     let client = build_http_client(15)?;
+    let url = if include_prerelease.unwrap_or(false) {
+        RELEASES_LIST_URL
+    } else {
+        LATEST_RELEASE_URL
+    };
     let resp = client
-        .get(LATEST_RELEASE_URL)
+        .get(url)
         .header("Accept", "application/vnd.github+json")
         .send()
         .await

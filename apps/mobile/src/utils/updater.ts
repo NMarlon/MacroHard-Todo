@@ -2,9 +2,10 @@ import { Alert, Linking, Platform } from "react-native";
 import Constants from "expo-constants";
 import {
   GITHUB_LATEST_RELEASE_API,
+  GITHUB_RELEASES_LIST_API,
   extractReleaseNotes,
   isUpdateAvailable,
-  parseGitHubRelease,
+  selectLatestRelease,
   selectReleaseAsset,
   type MessageKey,
   type ReleaseAsset,
@@ -21,11 +22,16 @@ export interface MobileUpdateCheckResult {
   recommendedAsset: ReleaseAsset | null;
 }
 
-export async function checkForMobileUpdate(): Promise<MobileUpdateCheckResult> {
+export async function checkForMobileUpdate(
+  includePrerelease = false,
+): Promise<MobileUpdateCheckResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12_000);
   try {
-    const resp = await fetch(GITHUB_LATEST_RELEASE_API, {
+    const url = includePrerelease
+      ? GITHUB_RELEASES_LIST_API
+      : GITHUB_LATEST_RELEASE_API;
+    const resp = await fetch(url, {
       signal: controller.signal,
       headers: {
         Accept: "application/vnd.github+json",
@@ -36,7 +42,7 @@ export async function checkForMobileUpdate(): Promise<MobileUpdateCheckResult> {
       throw new Error(`HTTP ${resp.status}`);
     }
     const raw = await resp.json();
-    const release = parseGitHubRelease(raw);
+    const release = selectLatestRelease(raw, includePrerelease);
     if (!release) {
       throw new Error("Invalid release payload");
     }

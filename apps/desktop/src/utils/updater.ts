@@ -1,7 +1,8 @@
 import {
   GITHUB_LATEST_RELEASE_API,
+  GITHUB_RELEASES_LIST_API,
   isUpdateAvailable,
-  parseGitHubRelease,
+  selectLatestRelease,
   selectReleaseAsset,
   type ReleaseAsset,
   type ReleaseInfo,
@@ -27,7 +28,9 @@ const FALLBACK_PLATFORM: RuntimePlatform = {
   installKind: "installer",
 };
 
-export async function checkForDesktopUpdate(): Promise<DesktopUpdateCheckResult> {
+export async function checkForDesktopUpdate(
+  includePrerelease = false,
+): Promise<DesktopUpdateCheckResult> {
   let platform: RuntimePlatform = FALLBACK_PLATFORM;
   try {
     platform = await api.getRuntimePlatform();
@@ -37,12 +40,15 @@ export async function checkForDesktopUpdate(): Promise<DesktopUpdateCheckResult>
 
   let raw: unknown;
   try {
-    raw = await api.checkLatestRelease();
+    raw = await api.checkLatestRelease(includePrerelease);
   } catch (err) {
     // 仅在非 Tauri 浏览器预览下回退到 fetch；Tauri 环境下保留真实网络/接口错误
     const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
     if (inTauri) throw err;
-    const resp = await fetch(GITHUB_LATEST_RELEASE_API, {
+    const url = includePrerelease
+      ? GITHUB_RELEASES_LIST_API
+      : GITHUB_LATEST_RELEASE_API;
+    const resp = await fetch(url, {
       headers: { Accept: "application/vnd.github+json" },
     });
     if (!resp.ok) {
@@ -51,7 +57,7 @@ export async function checkForDesktopUpdate(): Promise<DesktopUpdateCheckResult>
     raw = await resp.json();
   }
 
-  const release = parseGitHubRelease(raw);
+  const release = selectLatestRelease(raw, includePrerelease);
   if (!release) {
     throw new Error("Invalid GitHub release payload");
   }
