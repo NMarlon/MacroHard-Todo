@@ -151,9 +151,7 @@ pub fn set_window_bounds_atomic(
     y: i32,
     width: i32,
     height: i32,
-    snap_guard: &'static std::sync::atomic::AtomicBool,
 ) -> Result<(), String> {
-    use std::sync::atomic::Ordering;
     const SWP_NOZORDER: u32 = 0x0004;
     const SWP_NOACTIVATE: u32 = 0x0010;
     const SWP_NOOWNERZORDER: u32 = 0x0200;
@@ -161,7 +159,6 @@ pub fn set_window_bounds_atomic(
     window
         .run_on_main_thread(move || {
             if let Ok(hwnd) = win.hwnd() {
-                snap_guard.store(true, Ordering::Relaxed);
                 unsafe {
                     SetWindowPos(
                         hwnd.0 as isize,
@@ -173,7 +170,6 @@ pub fn set_window_bounds_atomic(
                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
                     );
                 }
-                snap_guard.store(false, Ordering::Relaxed);
             }
         })
         .map_err(|e| e.to_string())

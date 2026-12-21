@@ -15,8 +15,6 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 
 static IS_ZH: AtomicBool = AtomicBool::new(false);
 static LAST_BADGE_COUNT: AtomicU32 = AtomicU32::new(0);
-/// 拖动吸附时 `set_position` 会再次触发 Moved 事件，用该标记防重入。
-static WIDGET_SNAP_GUARD: AtomicBool = AtomicBool::new(false);
 /// 当前平台是否成功为小组件窗口启用了原生毛玻璃（失败时前端回退到半透明底色）。
 static WIDGET_GLASS_ACTIVE: AtomicBool = AtomicBool::new(false);
 
@@ -724,18 +722,14 @@ fn set_widget_window_bounds(
             (fy * safe_scale).round() as i32,
             (w * safe_scale).round() as i32,
             (h * safe_scale).round() as i32,
-            &WIDGET_SNAP_GUARD,
         )
     }
     #[cfg(not(windows))]
     {
-        WIDGET_SNAP_GUARD.store(true, Ordering::Relaxed);
-        let result = window
+        window
             .set_position(tauri::LogicalPosition::new(fx, fy))
             .and_then(|_| window.set_size(LogicalSize::new(w, h)))
-            .map_err(|e| e.to_string());
-        WIDGET_SNAP_GUARD.store(false, Ordering::Relaxed);
-        result
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -1378,29 +1372,6 @@ pub fn run() {
                         {
                             let lp = position.to_logical::<f64>(scale);
                             let ls = size.to_logical::<f64>(scale);
-                            if !WIDGET_SNAP_GUARD.swap(true, Ordering::Relaxed) {
-                                if let Ok(Some(monitor)) = window.current_monitor() {
-                                    let areas = monitor_work_areas(&[monitor]);
-                                    if let Some(area) = areas.first() {
-                                        let (nx, ny) = snap_widget_position(
-                                            lp.x,
-                                            lp.y,
-                                            ls.width,
-                                            ls.height,
-                                            area,
-                                            12.0,
-                                        );
-                                        if (nx - lp.x).abs() > 0.5
-                                            || (ny - lp.y).abs() > 0.5
-                                        {
-                                            let _ = window.set_position(
-                                                tauri::LogicalPosition::new(nx, ny),
-                                            );
-                                        }
-                                    }
-                                }
-                                WIDGET_SNAP_GUARD.store(false, Ordering::Relaxed);
-                            }
                             let _ = window.app_handle().emit_to(
                                 "main",
                                 "widget:bounds",
