@@ -1,4 +1,6 @@
 import { createElement } from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -7,6 +9,7 @@ import {
   computeDraggedWidgetBounds,
   computeResizedWidgetBounds,
   shouldStartWidgetDrag,
+  useWidgetHeaderDrag,
 } from "../src/components/widget/WidgetWindowControls";
 
 describe("desktop widget window controls", () => {
@@ -88,5 +91,44 @@ describe("desktop widget window controls", () => {
       width: 320,
       height: 400,
     });
+  });
+
+  it("supports undefined instance before widget state arrives and keeps hooks above early return", () => {
+    function HeaderProbe({
+      instance,
+    }: {
+      instance?: { locked: boolean; clickThrough: boolean } | null;
+    }) {
+      const onPointerDown = useWidgetHeaderDrag(instance);
+      return createElement("header", {
+        "data-ready": typeof onPointerDown === "function" ? "yes" : "no",
+      });
+    }
+
+    expect(renderToStaticMarkup(createElement(HeaderProbe, { instance: null }))).toContain(
+      'data-ready="yes"',
+    );
+    expect(renderToStaticMarkup(createElement(HeaderProbe, {}))).toContain(
+      'data-ready="yes"',
+    );
+    expect(
+      renderToStaticMarkup(
+        createElement(HeaderProbe, {
+          instance: { locked: false, clickThrough: false },
+        }),
+      ),
+    ).toContain('data-ready="yes"');
+
+    const widgetSource = readFileSync(
+      resolve(import.meta.dirname, "../src/components/widget/DesktopWidget.tsx"),
+      "utf8",
+    );
+    const fnStart = widgetSource.indexOf("export function DesktopWidget()");
+    expect(fnStart).toBeGreaterThan(-1);
+    const body = widgetSource.slice(fnStart);
+    const earlyReturnIdx = body.indexOf("if (!instance)");
+    expect(earlyReturnIdx).toBeGreaterThan(-1);
+    const afterEarlyReturn = body.slice(earlyReturnIdx);
+    expect(afterEarlyReturn).not.toMatch(/\buse[A-Z]\w*\s*\(/);
   });
 });

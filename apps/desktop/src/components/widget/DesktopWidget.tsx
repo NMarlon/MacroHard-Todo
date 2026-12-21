@@ -1228,6 +1228,7 @@ export function DesktopWidget() {
 
   const compact = isWidgetTimelineCompact(type, width);
   const instanceId = instance?.id ?? null;
+  const onHeaderPointerDown = useWidgetHeaderDrag(instance);
 
   const updatePrefs = (patch: Partial<DesktopWidgetInstance>) => {
     if (!instanceId) return;
@@ -1397,8 +1398,6 @@ export function DesktopWidget() {
     : listViewKey === "smart:completed"
       ? t("widget.emptyCompleted", undefined, locale)
       : t("widget.emptyAgenda", undefined, locale);
-
-  const onHeaderPointerDown = useWidgetHeaderDrag(instance);
 
   const dialogTitle = (() => {
     if (!detail) return "";

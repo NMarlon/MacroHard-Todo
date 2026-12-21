@@ -114,10 +114,11 @@ export function computeDraggedWidgetBounds(
  * 使用 PointerEvent 捕获 + 原子 `setWidgetWindowBounds` 实现全标题栏稳定拖动，松手后边缘吸附。
  */
 export function useWidgetHeaderDrag(
-  instance: Pick<DesktopWidgetInstance, "locked" | "clickThrough">,
+  instance: Pick<DesktopWidgetInstance, "locked" | "clickThrough"> | null | undefined,
 ) {
   const activeCleanupRef = useRef<(() => void) | null>(null);
-  const { locked, clickThrough } = instance;
+  const locked = instance?.locked ?? true;
+  const clickThrough = instance?.clickThrough ?? false;
 
   useEffect(() => {
     return () => {
