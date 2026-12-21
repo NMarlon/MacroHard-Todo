@@ -29,7 +29,7 @@ import {
 const mobileUpdaterLog = createLogger("mobile.updater");
 
 export default function RootLayout() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const palette = usePalette();
   const ready = useMobileStore((s) => s.ready);
   const webdavUrl = useMobileStore((s) => s.db.settings.webdavUrl);
@@ -83,6 +83,7 @@ export default function RootLayout() {
           ) {
             showMobileUpdateAlert(res, {
               t,
+              locale,
               onSkip: (version) =>
                 useMobileStore
                   .getState()

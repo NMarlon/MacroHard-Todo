@@ -1,4 +1,5 @@
 import type { Settings } from "../domain/model";
+import type { Locale } from "../i18n/types";
 
 export const GITHUB_REPO_OWNER = "lei-ctyh";
 export const GITHUB_REPO_NAME = "MacroHardTodo";
@@ -262,13 +263,28 @@ export function parseSha256Sums(content: string): Map<string, string> {
   return map;
 }
 
-/** 从 GitHub Release body 提取「本次更新」段落（剔除冗长的安装包说明与安全提示） */
-export function extractReleaseNotes(body: string): string {
+const ZH_CHANGELOG_HEADINGS: Record<string, string> = {
+  added: "新增",
+  changed: "优化",
+  fixed: "修复",
+  removed: "移除",
+  deprecated: "废弃",
+  security: "安全",
+};
+
+/** 从 GitHub Release body 提取「本次更新」段落（剔除冗长的安装包说明与安全提示），中文环境本地化常见分节标题 */
+export function extractReleaseNotes(body: string, locale?: Locale): string {
   const trimmed = body.trim();
   if (!trimmed) return "";
   const stopIdx = trimmed.search(/\n##\s*(安装包说明|Downloads|Install)/i);
   const sliced = stopIdx >= 0 ? trimmed.slice(0, stopIdx).trim() : trimmed;
-  return sliced.replace(/^##\s*本次更新\s*\r?\n+/, "").trim();
+  const cleaned = sliced.replace(/^##\s*本次更新\s*\r?\n+/, "").trim();
+  if (locale !== "zh-CN") return cleaned;
+  return cleaned.replace(
+    /^(#{1,3})\s+(Added|Changed|Fixed|Removed|Deprecated|Security)\s*$/gim,
+    (_match, hashes: string, heading: string) =>
+      `${hashes} ${ZH_CHANGELOG_HEADINGS[heading.toLowerCase()] ?? heading}`,
+  );
 }
 
 export function shouldAutoCheckUpdate(

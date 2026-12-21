@@ -25,7 +25,7 @@ interface UpdateDialogProps {
 }
 
 export function UpdateDialog({ info, onClose }: UpdateDialogProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const updateSettings = useStore((s) => s.updateSettings);
 
   const [status, setStatus] = useState<
@@ -56,12 +56,11 @@ export function UpdateDialog({ info, onClose }: UpdateDialogProps) {
     return () => unlisten?.();
   }, []);
 
-  const notes = extractReleaseNotes(info.release.body);
+  const notes = extractReleaseNotes(info.release.body, locale);
   const asset = info.recommendedAsset;
+  const assetSize = asset && asset.size > 0 ? formatAssetSize(asset.size) : "";
   const isWinInstaller =
     info.platform.os === "windows" && info.platform.installKind === "installer";
-  const isPortable =
-    info.platform.os === "windows" && info.platform.installKind === "portable";
 
   const percent =
     progress.total > 0
@@ -108,6 +107,9 @@ export function UpdateDialog({ info, onClose }: UpdateDialogProps) {
   };
 
   const busy = status === "downloading" || status === "verifying";
+  const primaryLabel = isWinInstaller
+    ? t("updater.downloadAndInstall")
+    : t("updater.downloadPackage");
 
   return (
     <Modal
@@ -132,7 +134,7 @@ export function UpdateDialog({ info, onClose }: UpdateDialogProps) {
             disabled={busy}
             onClick={openReleasePage}
           >
-            <OpenIcon size={13} />
+            <OpenIcon size={14} />
             <span>{t("updater.openRelease")}</span>
           </button>
           {asset ? (
@@ -142,11 +144,9 @@ export function UpdateDialog({ info, onClose }: UpdateDialogProps) {
               disabled={busy}
               onClick={() => void handleDownload()}
             >
-              <DownloadIcon size={13} />
+              <DownloadIcon size={14} />
               <span>
-                {isWinInstaller
-                  ? t("updater.downloadAndInstall")
-                  : t("updater.downloadPackage")}
+                {assetSize ? `${primaryLabel} (${assetSize})` : primaryLabel}
               </span>
             </button>
           ) : null}
@@ -154,35 +154,13 @@ export function UpdateDialog({ info, onClose }: UpdateDialogProps) {
       }
     >
       <div className="update-dialog-body">
-        <div className="update-version-pill">
-          {t("updater.currentToLatest", {
-            current: info.currentVersion,
-            latest: info.release.version,
-          })}
-        </div>
-
         <div className="update-notes-box">
-          <div className="update-notes-title">{t("updater.releaseNotes")}</div>
           {notes ? (
             <MarkdownReadonly value={notes} />
           ) : (
             <div className="update-notes-empty">{t("updater.noNotes")}</div>
           )}
         </div>
-
-        {asset ? (
-          <div className="update-asset-meta">
-            <span>
-              {t("updater.recommendedPackage", { name: asset.name })}
-              {asset.size > 0 ? ` (${formatAssetSize(asset.size)})` : ""}
-            </span>
-            {isPortable ? (
-              <div className="update-portable-note">
-                {t("updater.portableHint")}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
 
         {busy ? (
           <div className="update-progress-wrap">

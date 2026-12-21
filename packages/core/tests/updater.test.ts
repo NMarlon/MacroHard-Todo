@@ -118,6 +118,10 @@ describe("updater core", () => {
     expect(extractReleaseNotes(parsed!.body)).toBe("- 新增桌面小组件");
     expect(extractReleaseNotes("")).toBe("");
     expect(extractReleaseNotes("- Plain note")).toBe("- Plain note");
+    expect(
+      extractReleaseNotes("### Added\n- A\n\n### Changed\n- B\n\n### Fixed\n- C", "zh-CN"),
+    ).toBe("### 新增\n- A\n\n### 优化\n- B\n\n### 修复\n- C");
+    expect(extractReleaseNotes("### Changed\n- B", "en")).toBe("### Changed\n- B");
 
     const fallbackUrl = parseGitHubRelease({
       tag_name: "v0.3.1",

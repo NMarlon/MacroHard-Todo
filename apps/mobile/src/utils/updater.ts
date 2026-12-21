@@ -7,6 +7,7 @@ import {
   isUpdateAvailable,
   selectLatestRelease,
   selectReleaseAsset,
+  type Locale,
   type MessageKey,
   type ReleaseAsset,
   type ReleaseInfo,
@@ -66,20 +67,17 @@ export function showMobileUpdateAlert(
   info: MobileUpdateCheckResult,
   opts: {
     t: (key: MessageKey, params?: Record<string, string | number>) => string;
+    locale?: Locale;
     onSkip: (version: string) => void;
   },
 ) {
-  const { t, onSkip } = opts;
-  const rawNotes = extractReleaseNotes(info.release.body);
-  const summary = rawNotes
+  const { t, locale, onSkip } = opts;
+  const rawNotes = extractReleaseNotes(info.release.body, locale);
+  const message = rawNotes
     ? rawNotes.length > 420
       ? `${rawNotes.slice(0, 420)}…`
       : rawNotes
     : t("updater.noNotes");
-  const message = `${t("updater.currentToLatest", {
-    current: info.currentVersion,
-    latest: info.release.version,
-  })}\n\n${summary}`;
 
   const isAndroidApk =
     Platform.OS === "android" && Boolean(info.recommendedAsset?.downloadUrl);

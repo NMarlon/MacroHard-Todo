@@ -5882,11 +5882,16 @@ button.detail-row:hover {
 
 .md-list {
   margin: 4px 0;
-  padding-left: 18px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.md-list.ordered {
+  list-style: decimal;
 }
 
 .md-list-item {
-  margin: 2px 0;
+  margin: 4px 0;
 }
 
 .md-task-item {
@@ -7680,38 +7685,50 @@ html[data-window="widget"] #root {
 .update-dialog-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.update-version-pill {
-  display: inline-flex;
-  align-self: flex-start;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 600;
-  background: var(--accent-soft);
-  color: var(--accent);
+  gap: 14px;
 }
 
 .update-notes-box {
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 12px;
-  max-height: 240px;
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  max-height: 320px;
   overflow-y: auto;
   background: var(--bg-detail);
 }
 
-.update-notes-title {
-  font-size: 12px;
+.update-notes-box .md-notes-preview {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.65;
+}
+
+.update-notes-box .md-h {
+  font-size: 14px;
   font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 6px;
+  margin: 12px 0 6px;
+  color: var(--text);
+}
+
+.update-notes-box .md-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.update-notes-box .md-list-item {
+  margin: 6px 0;
+}
+
+.update-notes-box .md-list-item:last-child {
+  margin-bottom: 0;
+}
+
+.update-notes-box .md-inline-code {
+  font-size: 13px;
 }
 
 .update-notes-empty {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-tertiary);
 }
 
@@ -7721,18 +7738,6 @@ html[data-window="widget"] #root {
   min-height: 0;
 }
 
-.update-asset-meta {
-  font-size: 12px;
-  color: var(--text-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.update-portable-note {
-  color: var(--text-tertiary);
-}
-
 .update-progress-wrap {
   display: flex;
   flex-direction: column;
@@ -7740,7 +7745,7 @@ html[data-window="widget"] #root {
 }
 
 .update-progress-label {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 

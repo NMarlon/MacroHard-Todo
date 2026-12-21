@@ -289,6 +289,7 @@ export default function SettingsScreen() {
         });
         showMobileUpdateAlert(res, {
           t,
+          locale,
           onSkip: (version) =>
             updateSettings({ skippedUpdateVersion: version }),
         });
