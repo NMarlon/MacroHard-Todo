@@ -695,14 +695,14 @@ fn set_widget_window_bounds(
         return Err("invalid widget position".to_string());
     }
     let (w, h) = sanitize_widget_size(Some(width), Some(height));
-    let scale = window.scale_factor().map_err(|e| e.to_string())?;
-    let safe_scale = if scale.is_finite() && scale > 0.0 {
-        scale
-    } else {
-        1.0
-    };
     #[cfg(windows)]
     {
+        let scale = window.scale_factor().map_err(|e| e.to_string())?;
+        let safe_scale = if scale.is_finite() && scale > 0.0 {
+            scale
+        } else {
+            1.0
+        };
         widget_frame::set_window_bounds_atomic(
             &window,
             (x * safe_scale).round() as i32,
@@ -716,7 +716,7 @@ fn set_widget_window_bounds(
     {
         WIDGET_SNAP_GUARD.store(true, Ordering::Relaxed);
         let result = window
-            .set_position(LogicalPosition::new(x, y))
+            .set_position(tauri::LogicalPosition::new(x, y))
             .and_then(|_| window.set_size(LogicalSize::new(w, h)))
             .map_err(|e| e.to_string());
         WIDGET_SNAP_GUARD.store(false, Ordering::Relaxed);

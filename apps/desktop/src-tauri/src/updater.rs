@@ -359,14 +359,17 @@ pub async fn download_update_asset(
         &format!("Update asset ready: {safe_name} (verified={verified})"),
     );
 
-    let mut launched = false;
     #[cfg(target_os = "windows")]
-    if req.launch_installer && safe_name.to_ascii_lowercase().ends_with(".exe") {
+    let launched = if req.launch_installer && safe_name.to_ascii_lowercase().ends_with(".exe") {
         std::process::Command::new(&dest_path)
             .spawn()
             .map_err(|e| format!("{}: {e}", msg("启动安装向导失败", "Failed to launch installer")))?;
-        launched = true;
-    }
+        true
+    } else {
+        false
+    };
+    #[cfg(not(target_os = "windows"))]
+    let launched = false;
 
     if !launched {
         reveal_path(&dest_path)?;
