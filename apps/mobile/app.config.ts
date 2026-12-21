@@ -3,13 +3,13 @@ import type { ExpoConfig } from "expo/config";
 const config: ExpoConfig = {
   name: "MacroHard Todo",
   slug: "macrohard-todo",
-  version: "0.4.0",
+  version: "0.4.1",
   orientation: "portrait",
   scheme: "macrohardtodo",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   ios: {
-    buildNumber: "4",
+    buildNumber: "5",
     bundleIdentifier: "com.macrohardtodo.app",
     supportsTablet: true,
     // Omit App Group entitlements until an iOS widget extension exists with a paid
@@ -21,7 +21,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: "com.macrohardtodo.app",
-    versionCode: 4,
+    versionCode: 5,
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
       backgroundColor: "#ffffff",
