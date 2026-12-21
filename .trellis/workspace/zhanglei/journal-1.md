@@ -1160,3 +1160,38 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Status
 
 [OK] **Completed**
+
+
+## Session 39: v0.4.0~v0.4.2 发版收尾：同步/混排/微软一键导入/小组件拖拽重构/更新弹窗精修与 Beta 通道
+<!-- trellis-session: v=2 fp=6f0a8f2b6133487e -->
+
+**Date**: 2026-12-21
+**Task**: v0.4.0~v0.4.2 发版收尾：同步/混排/微软一键导入/小组件拖拽重构/更新弹窗精修与 Beta 通道
+**Branch**: `master`
+
+### Summary
+
+发布 v0.4.0~v0.4.2：落地 WebDAV 条件轮询与弱 ETag 兼容、MCP/CLI 批量写入、侧栏分组与清单混排、微软 To Do 内置公共 Client ID 一键导入、Win10 小组件 PointerEvent 拖拽与仅松手边缘吸附、更新弹窗精简重构、双端 5 连点隐藏测试版更新通道，以及 release.yml npm 预发布 beta 标签防护与组件规范沉淀。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e6518f2` | fix(sync,desktop,mobile): scope uploaded attachment cache by remote and retry missing avatars |
+| `b4c91a3` | feat(core,desktop,mobile): support mixed sidebar folder/list ordering (#33) and auto-sync on change (#28) |
+| `1ecffb0` | feat(sync): add conditional WebDAV polling and batch writes for MCP and CLI |
+| `271a42f` | fix(sync,agent-bridge): stabilize merge fingerprint, report package version, and add release checks |
+| `ac1e870` | chore(release): v0.4.0 |
+| `f55fe5c` | fix(sync,desktop,mobile): handle weak ETags, stabilize widget drag, and polish sidebar UX |
+| `3d85264` | feat(migration): bundle built-in Microsoft Graph public client ID |
+| `d656456` | chore(release): v0.4.1 |
+| `07180c9` | feat(updater): add hidden 5-tap pre-release update channel |
+| `4d11f97` | fix(widget): call useWidgetHeaderDrag before early return to prevent crash |
+| `7c45efe` | fix(widget): snap to screen edges only on drag release |
+| `f383641` | fix(ui): remove redundant small print and polish update dialog typography |
+| `4cb2c2d` | chore(release): v0.4.2 |
+| `42aeadf` | chore(ci,spec): tag npm pre-releases as beta and record v0.4.x UI/widget specs |
+
+### Status
+
+[OK] **Completed**
