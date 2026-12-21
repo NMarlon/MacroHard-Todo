@@ -377,6 +377,8 @@ jobs:
           PKG_VER=$(node -p "require('./apps/agent-bridge/package.json').version")
           if npm view "macrohard-todo-mcp@${PKG_VER}" version >/dev/null 2>&1; then
             echo "macrohard-todo-mcp@${PKG_VER} is already published; skipping."
+          elif [[ "${PKG_VER}" == *-* ]]; then
+            npm --workspace macrohard-todo-mcp publish --provenance --access public --tag beta
           else
             npm --workspace macrohard-todo-mcp publish --provenance --access public
           fi
