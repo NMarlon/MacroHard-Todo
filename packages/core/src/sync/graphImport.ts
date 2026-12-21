@@ -11,6 +11,17 @@ import {
   type TaskList,
 } from "../domain/model";
 
+/**
+ * 内置的 MacroHard Todo 官方微软公共客户端应用 ID（仅申请只读 Tasks.Read 权限，无密钥）。
+ * 用户可直接一键设备码登录导入，也可在高级设置中覆盖为自定义 Entra ID 应用。
+ */
+export const DEFAULT_GRAPH_CLIENT_ID = "e82ba4a7-a229-4815-ad58-dc9a0abac911";
+
+export function resolveGraphClientId(customClientId?: string | null): string {
+  const trimmed = customClientId?.trim();
+  return trimmed ? trimmed : DEFAULT_GRAPH_CLIENT_ID;
+}
+
 /* ---------- 微软 Graph 原始数据结构（只声明用到的字段） ---------- */
 
 export interface GraphDateTime {

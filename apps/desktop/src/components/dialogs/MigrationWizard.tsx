@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type GraphDeviceInfo, type GraphListRawLite } from "../../adapter/api";
 import {
+  DEFAULT_GRAPH_CLIENT_ID,
   applyGraphImport,
+  resolveGraphClientId,
   type GraphListRaw,
   type GraphTaskRaw,
   type ImportStats,
@@ -57,9 +59,18 @@ export function MigrationWizard() {
   const replaceDb = useStore((s) => s.replaceDb);
 
   const [step, setStep] = useState<Step>("config");
-  const [clientId, setClientId] = useState(db.settings.graphClientId ?? "");
+  const initialCustomId =
+    db.settings.graphClientId &&
+    db.settings.graphClientId.trim() !== DEFAULT_GRAPH_CLIENT_ID
+      ? db.settings.graphClientId.trim()
+      : "";
+  const [clientId, setClientId] = useState(initialCustomId);
+  const [customOpen, setCustomOpen] = useState(Boolean(initialCustomId));
   const [guideOpen, setGuideOpen] = useState(false);
   const [device, setDevice] = useState<GraphDeviceInfo | null>(null);
+  const [activeClientId, setActiveClientId] = useState(() =>
+    resolveGraphClientId(initialCustomId),
+  );
   const [token, setToken] = useState<string | null>(null);
   const [lists, setLists] = useState<GraphListRawLite[]>([]);
   const [tasksByList, setTasksByList] = useState<Record<string, GraphTaskRaw[]>>(
@@ -88,13 +99,16 @@ export function MigrationWizard() {
   const start = async () => {
     setError(null);
     setAuthNotice(null);
-    if (!clientId.trim()) {
-      setError(t("migration.enterClientId"));
-      return;
-    }
+    const trimmedCustom = clientId.trim();
+    const effectiveId = resolveGraphClientId(trimmedCustom);
     try {
-      updateSettings({ graphClientId: clientId.trim() });
-      const info = await api.graphDeviceStart(clientId.trim());
+      const savedCustom =
+        trimmedCustom && trimmedCustom !== DEFAULT_GRAPH_CLIENT_ID
+          ? trimmedCustom
+          : undefined;
+      updateSettings({ graphClientId: savedCustom });
+      setActiveClientId(effectiveId);
+      const info = await api.graphDeviceStart(effectiveId);
       setDevice(info);
       setStep("auth");
       try {
@@ -128,7 +142,7 @@ export function MigrationWizard() {
 
     const poll = async () => {
       try {
-        const res = await api.graphPollToken(clientId.trim(), device.deviceCode);
+        const res = await api.graphPollToken(activeClientId, device.deviceCode);
         if (disposed) return;
         consecutiveFailures = 0;
         setAuthNotice(null);
@@ -165,7 +179,7 @@ export function MigrationWizard() {
       disposed = true;
       clearTimeout(timer);
     };
-  }, [step, device, clientId, t]);
+  }, [step, device, activeClientId, t]);
 
   // 拉取全部列表与任务
   useEffect(() => {
@@ -351,49 +365,73 @@ export function MigrationWizard() {
 
       {step === "config" ? (
         <>
-          <div className="form-row">
-            <label htmlFor="graph-client-id">{t("migration.clientId")}</label>
-            <input
-              id="graph-client-id"
-              type="text"
-              value={clientId}
-              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-              onChange={(e) => setClientId(e.target.value)}
-            />
-          </div>
+          <p className="muted" style={{ margin: "4px 0 12px", fontSize: 13 }}>
+            {t("migration.readyHint")}
+          </p>
 
           <div className="wizard-guide">
             <div className="wizard-guide-head">
               <button
                 type="button"
                 className="wizard-guide-toggle"
-                aria-expanded={guideOpen}
-                onClick={() => setGuideOpen((open) => !open)}
+                aria-expanded={customOpen}
+                onClick={() => setCustomOpen((open) => !open)}
               >
-                {guideOpen ? (
+                {customOpen ? (
                   <ChevronDownIcon size={15} />
                 ) : (
                   <ChevronRightIcon size={15} />
                 )}
-                <span>{t("migration.howToGetClientId")}</span>
+                <span>{t("migration.customClientToggle")}</span>
               </button>
-              <button
-                type="button"
-                className="wizard-link-btn"
-                onClick={() => void openUrl(ENTRA_PORTAL_URL).catch(() => {})}
-              >
-                <span>{t("migration.openAzurePortal")}</span>
-                <OpenIcon size={12} />
-              </button>
+              {customOpen ? (
+                <button
+                  type="button"
+                  className="wizard-link-btn"
+                  onClick={() => void openUrl(ENTRA_PORTAL_URL).catch(() => {})}
+                >
+                  <span>{t("migration.openAzurePortal")}</span>
+                  <OpenIcon size={12} />
+                </button>
+              ) : null}
             </div>
-            {guideOpen ? (
-              <ol className="wizard-guide-list">
-                <li>{t("migration.guide1")}</li>
-                <li>{t("migration.guide2")}</li>
-                <li>{t("migration.guide3")}</li>
-                <li>{t("migration.guide4")}</li>
-                <li>{t("migration.guide5")}</li>
-              </ol>
+            {customOpen ? (
+              <div style={{ paddingTop: 10 }}>
+                <div className="form-row">
+                  <label htmlFor="graph-client-id">{t("migration.clientId")}</label>
+                  <input
+                    id="graph-client-id"
+                    type="text"
+                    value={clientId}
+                    placeholder={t("migration.customClientPlaceholder")}
+                    onChange={(e) => setClientId(e.target.value)}
+                  />
+                </div>
+                <div className="wizard-guide-head" style={{ marginTop: 8 }}>
+                  <button
+                    type="button"
+                    className="wizard-guide-toggle"
+                    aria-expanded={guideOpen}
+                    onClick={() => setGuideOpen((open) => !open)}
+                  >
+                    {guideOpen ? (
+                      <ChevronDownIcon size={15} />
+                    ) : (
+                      <ChevronRightIcon size={15} />
+                    )}
+                    <span>{t("migration.howToGetClientId")}</span>
+                  </button>
+                </div>
+                {guideOpen ? (
+                  <ol className="wizard-guide-list">
+                    <li>{t("migration.guide1")}</li>
+                    <li>{t("migration.guide2")}</li>
+                    <li>{t("migration.guide3")}</li>
+                    <li>{t("migration.guide4")}</li>
+                    <li>{t("migration.guide5")}</li>
+                  </ol>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_GRAPH_CLIENT_ID,
   DEFAULT_LIST_ID,
   applyGraphImport,
   createDB,
@@ -7,6 +8,7 @@ import {
   htmlToText,
   mapGraphList,
   mapGraphTask,
+  resolveGraphClientId,
   setActiveLocale,
   t,
   type GraphListRaw,
@@ -186,6 +188,23 @@ describe("applyGraphImport", () => {
     );
     expect(second.db.tasks.find((task) => task.sourceId === "gt_4")?.title).toBe(
       "Brand new task",
+    );
+  });
+});
+
+describe("resolveGraphClientId", () => {
+  it("falls back to the built-in public client ID when custom input is empty", () => {
+    expect(resolveGraphClientId()).toBe(DEFAULT_GRAPH_CLIENT_ID);
+    expect(resolveGraphClientId(null)).toBe(DEFAULT_GRAPH_CLIENT_ID);
+    expect(resolveGraphClientId("   ")).toBe(DEFAULT_GRAPH_CLIENT_ID);
+    expect(DEFAULT_GRAPH_CLIENT_ID).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
+  });
+
+  it("trims and prefers a custom client ID when provided", () => {
+    expect(resolveGraphClientId("  11111111-2222-3333-4444-555555555555  ")).toBe(
+      "11111111-2222-3333-4444-555555555555",
     );
   });
 });
