@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkMobileReact } from "../scripts/check-mobile-react.mjs";
 import {
   checkVersionConsistency,
   extractChangelogSection,
@@ -12,6 +13,14 @@ import {
 const rootDir = resolve(__dirname, "..");
 
 describe("release consistency & changelog tooling", () => {
+  it("detects mixed desktop and mobile React runtimes in a release source map", () => {
+    const mobile = "apps/mobile/node_modules/react/cjs/react.production.js";
+    expect(checkMobileReact([mobile, "react/cjs/react-jsx-runtime.production.js"])).toBe(mobile);
+    expect(() => checkMobileReact([mobile, "node_modules\\react\\cjs\\react.production.min.js"]))
+      .toThrow("found 2");
+    expect(() => checkMobileReact([])).toThrow("found 0");
+  });
+
   it("verifies all workspace manifests, Cargo.lock, and CHANGELOG.md stay in lockstep", () => {
     const result = checkVersionConsistency(rootDir);
     expect(result.errors).toEqual([]);

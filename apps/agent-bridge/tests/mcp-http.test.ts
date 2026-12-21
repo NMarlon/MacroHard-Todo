@@ -1,9 +1,11 @@
 import type { AddressInfo } from "node:net";
+import { version } from "../package.json";
 import type { DB, SyncTransport } from "@macrohard-todo/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BridgeError, CONFIG_MISSING_MESSAGE } from "../src/errors";
 import {
   isAuthorized,
+  runMcpServer,
   startHttpServer,
   type RunningHttpServer,
 } from "../src/mcp";
@@ -14,7 +16,7 @@ const TOKEN = "test-secret-token";
 const PROTOCOL_VERSION = "2024-11-05";
 
 interface RpcResult {
-  serverInfo?: { name?: string };
+  serverInfo?: { name?: string; version?: string };
   tools?: Array<{ name: string; inputSchema?: Record<string, unknown> }>;
   content?: Array<{ type: string; text: string }>;
   isError?: boolean;
@@ -134,6 +136,12 @@ describe("HTTP transport", () => {
     expect(response.status).toBe(401);
   });
 
+  it("prints the package version without starting a server", async () => {
+    let output = "";
+    expect(await runMcpServer(["--version"], { stdout: text => { output += text; } })).toBe(0);
+    expect(output.trim()).toBe(version);
+  });
+
   it("creates a stateful session on initialize", async () => {
     expect(sessionId).not.toBe("");
     const response = await post(initialize, `Bearer ${TOKEN}`);
@@ -141,6 +149,7 @@ describe("HTTP transport", () => {
     expect(response.headers.get("mcp-session-id")).toBeTruthy();
     const messages = await readMessages(response);
     expect(messages[0]?.result?.serverInfo?.name).toBe("todo-mcp");
+    expect(messages[0]?.result?.serverInfo?.version).toBe(version);
   });
 
   it("requires a session id for non-initialize requests", async () => {

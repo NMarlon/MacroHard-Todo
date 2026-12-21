@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { HELP_TEXT, runCli } from "../src/cli";
 import { BridgeError, CONFIG_MISSING_MESSAGE } from "../src/errors";
 import { seedDb, WORK_LIST_ID } from "./helpers";
+import { version } from "../package.json";
 
 const ENV: Record<string, string> = {
   TODO_WEBDAV_URL: "https://dav.example.com/todos",
@@ -856,6 +857,14 @@ describe("error mapping", () => {
 });
 
 describe("help and output shape", () => {
+  it("prints the package version without configuration or WebDAV", async () => {
+    const server = serverWithTasks();
+    const result = await run(["--version"], server, {});
+    expect(result.code).toBe(0);
+    expect(result.stdout.trim()).toBe(version);
+    expect(server.gets + server.puts).toBe(0);
+  });
+
   it("prints help with examples and exits 0 without a network call", async () => {
     const server = serverWithTasks();
 

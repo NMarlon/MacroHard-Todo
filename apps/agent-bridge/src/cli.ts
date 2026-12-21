@@ -20,6 +20,7 @@ import {
   type TaskList,
 } from "@macrohard-todo/core";
 import { mutateRemote, readRemote } from "./agent";
+import { version } from "../package.json";
 import { applyBatch, batchSchema } from "./batch";
 import type { ParsedCli, CliFlags } from "./cli-args";
 import {
@@ -124,6 +125,7 @@ Global options:
   --dry-run          Preview the change without uploading
   --agent <name>     Attribution written to updatedBy (overrides TODO_AGENT_ID)
   -h, --help         Show this help
+  todo --version     Print the installed package version
 
 Environment (required):
   TODO_WEBDAV_URL         Folder or data.json URL
@@ -1116,6 +1118,10 @@ function reportError(
  */
 export async function runCli(argv: string[], deps: CliDeps = {}): Promise<number> {
   const stdout: OutputSink = deps.stdout ?? ((text) => process.stdout.write(text));
+  if (argv.length === 1 && argv[0] === "--version") {
+    emit(stdout, version);
+    return 0;
+  }
   const stderr: OutputSink = deps.stderr ?? ((text) => process.stderr.write(text));
   const wantsJson = argv.includes("--json");
 

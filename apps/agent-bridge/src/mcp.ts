@@ -13,6 +13,7 @@
  * text, and no network call is attempted.
  */
 import { randomUUID, timingSafeEqual } from "node:crypto";
+import { version } from "../package.json";
 import {
   createServer,
   type IncomingMessage,
@@ -29,13 +30,13 @@ import { createToolSpecs, type McpDeps } from "./mcp-tools";
 
 export type { McpDeps } from "./mcp-tools";
 
-const SERVER_INFO = { name: "todo-mcp", version: "0.1.0" } as const;
+const SERVER_INFO = { name: "todo-mcp", version } as const;
 const DEFAULT_HTTP_PORT = 8787;
 const MAX_BODY_BYTES = 1_000_000;
 
 export const HELP_TEXT = `todo-mcp — MCP server for MacroHard Todo over WebDAV.
 
-Usage: todo-mcp [--http] [--help]
+Usage: todo-mcp [--http] [--help] [--version]
 
 Modes:
   (default)   Speak MCP over stdio (Claude Code and other local clients).
@@ -449,6 +450,10 @@ export async function runMcpServer(
   const stdout = deps.stdout ?? ((text) => process.stdout.write(text));
   const stderr = deps.stderr ?? ((text) => process.stderr.write(text));
 
+  if (argv.length === 1 && argv[0] === "--version") {
+    emit(stdout, version);
+    return 0;
+  }
   const unknown = argv.filter((arg) => !ALLOWED_ARGS.has(arg));
   if (unknown.length > 0) {
     emit(stderr, `Unknown option "${unknown[0]}". Run todo-mcp --help for usage.`);

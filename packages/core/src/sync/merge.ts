@@ -155,10 +155,12 @@ export function fingerprint(db: DB): string {
     groups: [...(db.groups ?? [])].sort((a, b) => a.id.localeCompare(b.id)),
     tasks: [...db.tasks]
       .sort((a, b) => a.id.localeCompare(b.id))
-      .map((t) => ({
-        ...t,
-        steps: [...t.steps].sort((x, y) => x.id.localeCompare(y.id)),
-        attachments: [...(t.attachments ?? [])].sort((x, y) => x.id.localeCompare(y.id)),
+      // JSON omits undefined attachments. Add both collections in a fixed
+      // position so round-tripped tasks cannot trigger alternating PUTs.
+      .map(({ steps, attachments, ...task }) => ({
+        ...task,
+        steps: [...steps].sort((x, y) => x.id.localeCompare(y.id)),
+        attachments: [...(attachments ?? [])].sort((x, y) => x.id.localeCompare(y.id)),
       })),
     shared: db.shared,
   });
