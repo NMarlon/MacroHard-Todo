@@ -1,0 +1,130 @@
+# MacroHard Todo — local setup extras
+
+This directory adds a small, self-contained local setup layer on top of the
+upstream MacroHard Todo desktop/mobile apps (upstream project:
+<https://github.com/lei-ctyh/MacroHardTodo>, MIT license). **No upstream
+application source file was edited.** Everything here is new material under
+`local/` plus the P-16 notebook `docs/GESTOR.md`.
+
+## What is included
+
+| Path | Purpose |
+| --- | --- |
+| `local/webdav_server.py` | Minimal WebDAV server in Python 3.11 stdlib only; compatible with the app sync protocol (`PROPFIND`, `MKCOL`, `GET`, `HEAD`, `PUT`, `DELETE`, Basic auth, strong ETag, `If-Match`, `If-None-Match`). |
+| `local/tests/test_webdav_server.py` | `unittest` suite (19 tests) covering auth, methods, ETag/412/304, traversal, UTF-8, binary attachments and a two-device sync simulation. |
+| `local/tests/e2e_installed_service.py` | Stdlib E2E check against a live WebDAV service using a `webdav.env` file; 28 checks, cleans up its test directory. |
+| `local/windows/portable/build_portable.ps1` | Builds a portable bundle from the official `v0.4.2` Windows portable zip after verifying its SHA-256 against `SHA256SUMS.txt` and pinned hashes. |
+| `local/windows/installer/MacroHardTodoSetup.cs` | C# 5 / .NET Framework 4.x WinForms per-user installer (GUI + `/silent`) that embeds the app exe and `webdav_server.py`. |
+| `local/windows/installer/build_installer.ps1` | Downloads/verifies the official portable zip and compiles the installer with `csc.exe` (no Inno Setup/NSIS/dotnet SDK needed). |
+| `local/windows/configurar-celular.ps1` | Ensures `tailscale serve` HTTPS on port 8445 and prints the WebDAV URL, user and `webdav.env` path (never the password). |
+| `local/docs/FEATURE-1-ABRIR-E-RODAR.md` | Exact record of Feature 1 files, hashes, build/install steps and measured results. |
+| `local/docs/FEATURE-2-CELULAR.md` | Phone access guide using the official Android APK and Tailscale HTTPS. |
+| `local/docs/FEATURE-3-SERVIDOR-PAGO.md` | Plan only for a future HostGator shared-hosting WebDAV endpoint (nothing deployed). |
+| `local/docs/GUIA-RAPIDO-PT-BR.md` | One-page PT-BR quick guide for the machine owner. |
+| `docs/GESTOR.md` | P-16 manager notebook in PT-BR. |
+
+## Quick start
+
+### Portable build
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File local\windows\portable\build_portable.ps1
+```
+
+Output: `dist/portable/MacroHard-Todo-Portable-0.4.2/` and
+`dist/portable/MacroHard-Todo-Portable-0.4.2.zip`. Unzip anywhere and run
+`Iniciar MacroHard Todo.cmd`; it starts `webdav_server.py` hidden with `pythonw`
+when Python is available (first run creates `webdav.env` and `sync-data/`) and
+opens `macrohard-todo.exe`.
+
+The official `macrohard-todo.exe` is extracted byte-for-byte from the verified
+official zip (15,579,648 bytes, SHA-256
+`9542e74c52a6b9d22ad12cb693371b6d2b22cadf764ee22122e8a98645b2b09b`).
+
+### Local installer build and silent install
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File local\windows\installer\build_installer.ps1
+dist\installer\MacroHard-Todo-Setup.exe /silent
+```
+
+Installs per user into `%LOCALAPPDATA%\Programs\MacroHard-Todo-Local`, creates
+Desktop and Start Menu shortcuts, a Startup sync shortcut, `webdav.env`,
+`sync-data\mht\MacroHardTodo\attachments`, helper `.cmd` files, and
+`install.log`. The env file stores the generated 28-character password; it is
+never logged or printed.
+
+## WebDAV server
+
+```powershell
+python local\webdav_server.py --env webdav.env --auto-init
+```
+
+- Binds `127.0.0.1:8787` by default (never `0.0.0.0`).
+- Reads `MHT_WEBDAV_USER`, `MHT_WEBDAV_PASS`, `MHT_WEBDAV_PORT`,
+  `MHT_WEBDAV_ROOT` from the env file; CLI overrides: `--root`, `--port`,
+  `--user`, `--pass`, `--host`.
+- `--auto-init` creates `webdav.env` (user `marlon`, random 28-char password),
+  `<root>\mht\MacroHardTodo\attachments` and a short `ACESSO-CELULAR.txt`
+  without the password.
+- Strong ETag is `"<sha256 hex>"`; PUT body cap is 64 MB; paths are UTF-8 and
+  traversal attempts are rejected.
+- HTTP Basic is required on every request; logs contain method/path/status only.
+- `Server: MacroHardTodoLocalWebDAV/1.0`. Works without a console under
+  `pythonw.exe`; if `MHT_WEBDAV_LOG` is set, logs go to that file.
+
+## Phone access (summary)
+
+Use the official Android release APK (asset
+`MacroHard-Todo_0.4.2_android-arm64-v8a.apk` from the `v0.4.2` GitHub release),
+install Tailscale on PC and phone, publish the local server only inside the
+tailnet with:
+
+```powershell
+tailscale serve --bg --https=8445 http://127.0.0.1:8787
+```
+
+Then configure **Settings → WebDAV Sync** on desktop and phone with URL
+`https://SEU-PC.SEUTAILNET.ts.net:8445/mht`, the user from `webdav.env` and the
+password from `MHT_WEBDAV_PASS`, press **Test connection**, then **Save & Sync**.
+Full steps and limits are in `local/docs/FEATURE-2-CELULAR.md`.
+
+## Paid server plan (not deployed)
+
+`local/docs/FEATURE-3-SERVIDOR-PAGO.md` describes a proposed PHP + MySQL WebDAV
+endpoint for an existing HostGator shared plan. **No file was uploaded, no
+database was created and nothing was configured on HostGator.** Any migration
+requires a new explicit approval.
+
+## Proven in the 2026-12-22 run vs. not tested
+
+Proven on this machine:
+
+- `python local/tests/test_webdav_server.py -v`: **19/19 tests passed**.
+- `e2e_installed_service.py`: **28/28 checks passed** against a temporary
+  instance on a local test port and **28/28** through a temporary Tailscale
+  Serve HTTPS port (removed afterwards), using the installed env credentials.
+- Official v0.4.2 zip SHA-256 verified against `SHA256SUMS.txt` and the pinned
+  hash; portable zip and installer built (hashes in Feature 1 doc).
+- Silent install exited 0; installed exe and portable exe both opened with
+  main window title `MacroHard Todo` and closed cleanly.
+
+Not tested / blocked:
+
+- On the DEV machine, `127.0.0.1:8787` was already occupied by an unrelated
+  long-running process (`PainelHermes`, PID 23088), so the installed service
+  could not bind 8787 and the required live E2E at `localhost:8787` and at the
+  existing Tailscale `8445 -> 8787` mapping could not be run against our
+  server. The existing Tailscale mapping was left untouched. See
+  `docs/GESTOR.md` (PT-BR).
+- Physical Android phone UI, APK installation through the app screens, and
+  clicking sync in the app UI were not tested.
+- HostGator plan was not executed; Microsoft To Do tasks were not migrated.
+
+## License and upstream submission
+
+Upstream MacroHard Todo is MIT-licensed; these additions are provided for the
+same project under its MIT terms. Suggested submission to upstream: copy
+`local/` (optionally omit `docs/GESTOR.md`) into a branch of
+`lei-ctyh/MacroHardTodo` and open a PR or send the files to the maintainers.
+No release, npm package or upstream push was made in this order.
