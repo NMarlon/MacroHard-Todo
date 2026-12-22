@@ -204,10 +204,11 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
 - **PC desligado:** o endpoint roda na HostGator; os testes foram HTTPS direto
   no servidor, sem depender do PC, do `webdav_server.py`, da porta 8789 ou do
   Tailscale. O servidor local continua como fallback.
-- **Limitação:** a HostGator/Cloudflare remove o cabeçalho `ETag` em
-  `201 Created`; `GET` 200, `304` e `204` mantêm, e o `PROPFIND` traz
-  `getetag` no XML. O app usa o validador do GET; o primeiro upload de um
-  arquivo novo vai sem `If-Match`.
+- **Limitação:** o Cloudflare remove o cabeçalho `ETag` da resposta
+  `201 Created` (a origem Apache/HostGator envia; medido direto no IP);
+  `GET` 200, `304` e `204` mantêm, e o `PROPFIND` traz `getetag` no XML.
+  O app usa o validador do GET; o primeiro upload de um arquivo novo vai
+  sem `If-Match`.
 - **Passo a passo do NMarlon (PC e celular):** Settings → WebDAV Sync → URL
   `https://techfinder.dev.br/macrohard-dav/mht` → usuário `marlon` → senha do
   arquivo `p16-hostgator-secrets.txt` → **Test connection** → **Save & Sync**.

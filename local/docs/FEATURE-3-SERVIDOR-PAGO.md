@@ -296,11 +296,12 @@ an HTTPS request to HostGator; none involves `webdav_server.py`,
 
 ### Known limitations
 
-- The host or its proxy strips the `ETag` response header on `201 Created`
-  (PUT of a new file). `GET` (200), `304` and `204` keep it, and `PROPFIND`
-  carries `getetag` in the XML. The sync client falls back to the GET
-  validator, so sync still works; the first upload of a new file goes without
-  `If-Match`.
+- Cloudflare (the domain's proxy) strips the `ETag` response header on
+  `201 Created` (PUT of a new file); the Apache/HostGator origin sends it
+  (measured directly against the origin IP). `GET` (200), `304` and `204`
+  keep it, and `PROPFIND` carries `getetag` in the XML. The sync client falls
+  back to the GET validator, so sync still works; the first upload of a new
+  file goes without `If-Match`.
 - PHP/host limits on shared hosting can cap large PUTs below 64 MB; `dav.php`
   still enforces 64 MB and returns 413 above it.
 - The app UI (desktop and phone) was not clicked in this order; only the HTTP
