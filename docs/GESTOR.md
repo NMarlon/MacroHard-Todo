@@ -1,6 +1,6 @@
 # GESTOR — P-16 MacroHard Todo
 
-**Estado:** 2026-12-22 · ordem IF-20261222-003 executada; instalação e testes entregues, com bloqueio externo da porta 8787 na máquina
+**Estado:** 2026-12-22 · ordem IF-20261222-004 executada; porta WebDAV local corrigida para 8789 e prova viva aprovada nas URLs obrigatórias
 **Perfil:** `macrohard-p16`
 
 ## Projeto
@@ -33,15 +33,15 @@ HostGator é registro/plano e nada migra para lá sem aprovação nova do Marlon
   `%LOCALAPPDATA%\Programs\MacroHard-Todo-Local\macrohard-todo.exe`. Dados do
   app em `%APPDATA%\com.macrohardtodo.app\todo-data.json`.
 - **Servidor manual:** `python local\webdav_server.py --env <webdav.env>
-  [--auto-init]`. Bind padrão `127.0.0.1:8787` (nunca `0.0.0.0`).
+  [--auto-init]`. Bind padrão `127.0.0.1:8789` (nunca `0.0.0.0`).
 - **Testes:** `python local\tests\test_webdav_server.py -v` e
-  `python local\tests\e2e_installed_service.py --env <webdav.env> --url http://127.0.0.1:8787/mht-teste`
+  `python local\tests\e2e_installed_service.py --env <webdav.env> --url http://127.0.0.1:8789/mht-teste`
   (o e2e recusa o caminho de produção `/mht` e limpa o que cria).
 
 ## Servidor e sincronização
 
 `local/webdav_server.py` usa apenas a biblioteca padrão do Python 3.11. Lê
-`MHT_WEBDAV_USER`, `MHT_WEBDAV_PASS`, `MHT_WEBDAV_PORT` (padrão 8787) e
+`MHT_WEBDAV_USER`, `MHT_WEBDAV_PASS`, `MHT_WEBDAV_PORT` (padrão 8789) e
 `MHT_WEBDAV_ROOT` (padrão `<pasta do env>\sync-data`) de um arquivo `KEY=VALUE`,
 com overrides `--root --port --user --pass --host`. Exige HTTP Basic em todas
 as requisições (`hmac.compare_digest`), nunca registra senha nem
@@ -50,7 +50,12 @@ as requisições (`hmac.compare_digest`), nunca registra senha nem
 `GET/HEAD` (`200/404`, `If-None-Match` → `304`), `PUT` (`201/204`, `If-Match`
 forte → `412`, limite 64 MB → `413`), `DELETE` (`204/404/409`) e ETag forte
 `"<sha256 hex>"`. Rejeita traversal (`..`, `%2e%2e`, barra invertida, NUL) e
-suporta UTF-8.
+suporta UTF-8. Em falha de bind (`OSError`/`EADDRINUSE`), registra linha
+legível em `MHT_WEBDAV_LOG` ou `stderr` e sai com código `3`. O instalador
+preserva `MHT_WEBDAV_USER/PASS/ROOT` em `webdav.env` existente, regrava
+`MHT_WEBDAV_PORT=8789`, inicia o `pythonw` e sonda `http://127.0.0.1:<porta>/mht/`
+por até ~5 s esperando `401`, gravando `server probe: 401` ou
+`AVISO: servidor nao respondeu 401 (porta ocupada?)` no `install.log`.
 
 O servidor instalado usa a raiz
 `%LOCALAPPDATA%\Programs\MacroHard-Todo-Local\sync-data`; a URL
@@ -59,19 +64,23 @@ O servidor instalado usa a raiz
 a senha fica somente na linha `MHT_WEBDAV_PASS` do `webdav.env` da instalação
 (nunca versionar, nunca imprimir).
 
-**Bloqueio medido em 2026-12-22:** a porta `127.0.0.1:8787` já estava
-escutando antes da instalação, ocupada por processo de outro projeto
-(`PainelHermes`, PID 23088, `C:\MarlonScripts\5-Painel-Hermes\scripts\painel.py`),
-que responde `HTTP/1.0 501` a `PROPFIND`. Esse processo não foi tocado. Nosso
-servidor, ao encontrar a porta em uso, sai 0 em silêncio; portanto o serviço
-instalado **não** ficou escutando em 8787 e o e2e não pôde ser validado nas
-URLs obrigatórias `http://127.0.0.1:8787/mht-teste` e
-`https://...:8445/mht-teste` nesta rodada. O mapeamento Tailscale Serve
-`8445 -> 127.0.0.1:8787` existente foi preservado. Para medir o protocolo foram
-feitos testes isolados: servidor temporário com o `webdav.env` instalado na
-porta 8799 (28/28 PASS em `http://127.0.0.1:8799/mht-teste`) e um mapeamento
-Tailscale HTTPS temporário em porta alternativa (28/28 PASS; removido ao
-final, `tailscale serve status` voltou às 5 entradas originais).
+**Correção e prova viva em 2026-12-22 (IF-20261222-004):** a porta padrão foi
+trocada para `127.0.0.1:8789` (livre; o processo de outro projeto que ocupa a
+porta antiga não foi tocado). Após reinstalar com `MacroHard-Todo-Setup.exe
+/silent` (exit 0, senha preservada — hash SHA-256 pré/pós idêntico, sem
+imprimir o valor — e `install.log` com `server probe: 401`), o `pythonw.exe`
+com `webdav_server.py --env ...` ficou escutando em `127.0.0.1:8789`; o
+`tailscale serve status` passou a mostrar `:8445 -> http://127.0.0.1:8789`
+(demais mapeamentos 10000/443/8443/8444 inalterados). `curl.exe PROPFIND
+Depth: 0` retornou `401` + `WWW-Authenticate` + `Server:
+MacroHardTodoLocalWebDAV/1.0` tanto em `http://127.0.0.1:8789/mht/` quanto em
+`https://SEU-PC.SEUTAILNET.ts.net:8445/mht/`. O
+`e2e_installed_service.py` passou **28/28** nas duas URLs (`/mht-teste`);
+`/mht-teste` foi removido e `/mht` de produção manteve somente as pastas
+vazias `MacroHardTodo\attachments`. O app instalado abriu com título
+`MacroHard Todo`, fechou, e o servidor `pythonw` continuou vivo. A sonda do
+instalador e o código de saída `3` do servidor em bind ocupado foram testados
+(`EXIT=3` e linha `bind failed: 127.0.0.1:<porta> already in use (EADDRINUSE)`).
 
 ## Celular
 
@@ -79,7 +88,7 @@ final, `tailscale serve status` voltou às 5 entradas originais).
   `v0.4.2` do GitHub oficial (link e justificativa em
   `local/docs/FEATURE-2-CELULAR.md`).
 - Tailscale no PC e no celular; publicar somente na tailnet com
-  `tailscale serve --bg --https=8445 http://127.0.0.1:8787`.
+  `tailscale serve --bg --https=8445 http://127.0.0.1:8789`.
 - Script auxiliar: `local\windows\configurar-celular.ps1` garante o
   `tailscale serve`, descobre o DNS do tailnet por `tailscale status --json`
   (ou `-TailnetHost`) e imprime URL, usuário e caminho do `webdav.env` — sem
@@ -87,7 +96,7 @@ final, `tailscale serve status` voltou às 5 entradas originais).
 - Configuração no app (PC e celular): **Settings → WebDAV Sync** → URL
   `https://SEU-PC.SEUTAILNET.ts.net:8445/mht`, usuário `marlon` e senha do
   `webdav.env` → **Test connection** → **Save & Sync**.
-- O celular precisa manter o Tailscale ativo; a porta 8787 fica só em
+- O celular precisa manter o Tailscale ativo; a porta 8789 fica só em
   loopback e não deve ser exposta publicamente.
 
 ## Estrutura de `local/`
@@ -127,7 +136,7 @@ final, `tailscale serve status` voltou às 5 entradas originais).
   `3c83e016a8157818224b6fe4386ba727e5eea9c734fd9dfaca1d22618a0ccc90`);
   instalação `/silent` saiu 0 e criou arquivos/atalhos; app instalado e
   portátil abriram com processo e título `MacroHard Todo`; e2e 28/28 nas
-  portas isoladas (ver bloqueio acima).
+  portas isoladas naquela rodada (resolvido na IF-20261222-004 abaixo).
 - **Item D:** `local/windows/configurar-celular.ps1` e
   `local/docs/FEATURE-2-CELULAR.md`; script executado sem imprimir senha.
 - **Item E:** `local/docs/FEATURE-3-SERVIDOR-PAGO.md` (somente plano; nada
@@ -139,6 +148,33 @@ final, `tailscale serve status` voltou às 5 entradas originais).
   ou conta na HostGator, nenhuma migração das tarefas reais do Microsoft To Do,
   nenhum segredo ou hostname real de tailnet nos arquivos commitados.
 
+## Ordem IF-20261222-004 — correção da porta e prova viva
+
+- **Código/build/docs:** porta padrão 8789 em `local/webdav_server.py`
+  (`--auto-init`, `MHT_WEBDAV_PORT`, `ACESSO-CELULAR.txt`), instalador C#,
+  `configurar-celular.ps1`, `build_portable.ps1`, `local/tests/` (ajuste de
+  porta esperada e exemplo de URL) e docs; a porta antiga tem 0 ocorrências em
+  `local` e `docs/GESTOR.md`.
+- **Servidor:** bind ocupado agora registra
+  `bind failed: 127.0.0.1:<porta> already in use (EADDRINUSE)` no
+  `MHT_WEBDAV_LOG`/stderr e sai com código 3 (medido `EXIT=3`).
+- **Instalador:** preserva `MHT_WEBDAV_USER/PASS/ROOT` e regrava
+  `MHT_WEBDAV_PORT=8789`; sonda pós-start `http://127.0.0.1:<porta>/mht/` por
+  até ~5 s esperando 401; loga `server probe: 401` (ou aviso no log e no
+  status da GUI, sem falhar a instalação).
+- **Testes:** `python local\tests\test_webdav_server.py -v` → **19/19 PASS**.
+- **Artefatos:** zip portátil 5.252.365 bytes, SHA-256
+  `f49093a9f3d0d66cc11b4b145e16710a6733d57470ebdc09e01030db5dbd3796`;
+  instalador 15.629.312 bytes, SHA-256
+  `10a3dd1d6ed47e6e2c1af1f24c3f4bfeb312e2ab39c2ba858efaec2b2f8d2dfc`.
+- **Prova viva:** instalação `/silent` exit 0, senha preservada (hash SHA-256
+  do valor idêntico antes/depois, sem imprimir), `install.log` com `server
+  probe: 401`, `127.0.0.1:8789 LISTENING` em `pythonw.exe` com
+  `webdav_server.py --env ...`, Tailscale `:8445 -> http://127.0.0.1:8789`,
+  `curl` 401 nas URLs local e Tailscale, e2e **28/28** nas duas URLs,
+  `/mht-teste` removido e `/mht` de produção intacto, app instalado abriu
+  (`MainWindowTitle = MacroHard Todo`) e fechou com servidor ainda vivo.
+
 ## Decisões
 
 - Servidor em Python stdlib, loopback only, ETag SHA-256 forte e senha apenas
@@ -149,22 +185,18 @@ final, `tailscale serve status` voltou às 5 entradas originais).
   cache `%TEMP%\macrohard-todo\` com verificação de hash dupla.
 - Documentos para upstream em inglês, sem dados reais da máquina; guias
   operacionais do DEV em PT-BR.
-- Não interromper nem alterar o processo de outro projeto que ocupa a 8787;
-  registrar o bloqueio em vez de improvisar troca de porta/Tailscale.
+- Não interromper nem alterar o processo de outro projeto que ocupa a porta
+  antiga; a porta padrão do P-16 passou a ser 8789, com saída 3 em bind
+  ocupado e sonda pós-start no instalador para detectar conflito.
 
 ## Pendências
 
-1. **Porta 8787 na máquina do DEV:** decidir com o Marlon se o `PainelHermes`
-   (ou outro processo) sai da 8787 ou se o P-16 passa a usar outra porta
-   (`webdav.env`, `tailscale serve` e documentação precisam ser atualizados).
-   Depois, revalidar o e2e real em `http://127.0.0.1:8787/mht-teste` e
-   `https://...:8445/mht-teste`.
-2. **HostGator:** qualquer criação, upload, deploy ou migração exige aprovação
+1. **HostGator:** qualquer criação, upload, deploy ou migração exige aprovação
    nova do Marlon; o documento é apenas plano.
-3. **Migração das tarefas reais do Microsoft To Do:** exige aprovação própria;
+2. **Migração das tarefas reais do Microsoft To Do:** exige aprovação própria;
    nesta ordem só foram usados dados de exemplo.
-4. **Release no GitHub:** não publicado nesta ordem; envio ao upstream é
+3. **Release no GitHub:** não publicado nesta ordem; envio ao upstream é
    sugestão pendente de decisão do Marlon.
-5. **Teste físico no Android:** instalar o APK e clicar Test connection/Save &
+4. **Teste físico no Android:** instalar o APK e clicar Test connection/Save &
    Sync na UI do celular; também não foi clicada a sincronização na UI do app
    desktop.

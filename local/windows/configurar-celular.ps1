@@ -35,7 +35,7 @@ if (-not (Test-Path -LiteralPath $envPath)) {
 $user = Get-EnvValue -Path $envPath -Key "MHT_WEBDAV_USER"
 if ([string]::IsNullOrWhiteSpace($user)) { $user = "marlon" }
 $port = Get-EnvValue -Path $envPath -Key "MHT_WEBDAV_PORT"
-if ([string]::IsNullOrWhiteSpace($port)) { $port = "8787" }
+if ([string]::IsNullOrWhiteSpace($port)) { $port = "8789" }
 
 $tsExe = $null
 $cmd = Get-Command tailscale -ErrorAction SilentlyContinue

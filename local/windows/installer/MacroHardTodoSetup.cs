@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -132,7 +133,14 @@ namespace MacroHardTodoSetup
                     MessageBoxIcon.Error);
                 return;
             }
-            lblStatus.Text = "Instala\u00e7\u00e3o conclu\u00edda.";
+            if (!String.IsNullOrEmpty(Installer.LastWarning))
+            {
+                lblStatus.Text = Installer.LastWarning;
+            }
+            else
+            {
+                lblStatus.Text = "Instala\u00e7\u00e3o conclu\u00edda.";
+            }
             lblStatus.Refresh();
             if (openAfter)
             {
@@ -152,6 +160,8 @@ namespace MacroHardTodoSetup
         private static readonly object LogLock = new object();
         private const string ExeResourceName = "MHT_EXE";
         private const string DavResourceName = "MHT_DAV";
+
+        public static string LastWarning { get; set; }
 
         public static string InstallDir
         {
@@ -174,6 +184,7 @@ namespace MacroHardTodoSetup
             try
             {
                 Directory.CreateDirectory(InstallDir);
+                LastWarning = null;
                 Log("=== MacroHard Todo local installer start ===");
                 Report(progress, "Localizando Python...");
                 string pythonw = FindPythonw();
@@ -200,6 +211,15 @@ namespace MacroHardTodoSetup
                 string syncData = Path.Combine(InstallDir, "sync-data");
                 Directory.CreateDirectory(Path.Combine(syncData, "mht", "MacroHardTodo", "attachments"));
                 Log("created sync-data\\mht\\MacroHardTodo\\attachments");
+
+                string portText = ReadEnvValue(envPath, "MHT_WEBDAV_PORT");
+                int webdavPort;
+                if (String.IsNullOrEmpty(portText) ||
+                    !Int32.TryParse(portText, out webdavPort) ||
+                    webdavPort < 1 || webdavPort > 65535)
+                {
+                    webdavPort = 8789;
+                }
 
                 string user = ReadEnvValue(envPath, "MHT_WEBDAV_USER");
                 if (String.IsNullOrEmpty(user))
@@ -271,7 +291,20 @@ namespace MacroHardTodoSetup
                 Report(progress, "Iniciando servidor de sincronizacao...");
                 if (pythonw != null)
                 {
-                    StartServer(pythonw, serverPath, envPath);
+                    if (StartServer(pythonw, serverPath, envPath))
+                    {
+                        if (ProbeServer("127.0.0.1", webdavPort))
+                        {
+                            Log("server probe: 401");
+                        }
+                        else
+                        {
+                            string warning = "AVISO: servidor nao respondeu 401 (porta ocupada?)";
+                            LastWarning = warning;
+                            Log(warning);
+                            Report(progress, warning);
+                        }
+                    }
                 }
                 else
                 {
@@ -495,9 +528,41 @@ namespace MacroHardTodoSetup
 
         private static void EnsureEnvFile(string envPath)
         {
+            const string defaultPort = "8789";
             if (File.Exists(envPath))
             {
-                Log("webdav.env already exists; preserving it");
+                List<string> lines = new List<string>(File.ReadAllLines(envPath, Encoding.UTF8));
+                bool foundPort = false;
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    string trimmed = lines[i].Trim();
+                    if (trimmed.Length == 0 || trimmed.StartsWith("#"))
+                    {
+                        continue;
+                    }
+                    int idx = trimmed.IndexOf('=');
+                    if (idx <= 0)
+                    {
+                        continue;
+                    }
+                    string name = trimmed.Substring(0, idx).Trim();
+                    if (String.Equals(name, "MHT_WEBDAV_PORT", StringComparison.Ordinal))
+                    {
+                        lines[i] = "MHT_WEBDAV_PORT=" + defaultPort;
+                        foundPort = true;
+                    }
+                }
+                if (!foundPort)
+                {
+                    lines.Add("MHT_WEBDAV_PORT=" + defaultPort);
+                }
+                StringBuilder updated = new StringBuilder();
+                foreach (string line in lines)
+                {
+                    updated.Append(line + "\r\n");
+                }
+                WriteTextNoBom(envPath, updated.ToString());
+                Log("webdav.env already exists; preserved credentials and set port " + defaultPort);
                 return;
             }
             string password = GeneratePassword();
@@ -506,7 +571,7 @@ namespace MacroHardTodoSetup
             builder.Append("# MacroHard Todo local WebDAV settings\r\n");
             builder.Append("MHT_WEBDAV_USER=marlon\r\n");
             builder.Append("MHT_WEBDAV_PASS=" + password + "\r\n");
-            builder.Append("MHT_WEBDAV_PORT=8787\r\n");
+            builder.Append("MHT_WEBDAV_PORT=" + defaultPort + "\r\n");
             builder.Append("MHT_WEBDAV_ROOT=" + root + "\r\n");
             WriteTextNoBom(envPath, builder.ToString());
             Log("created webdav.env (password not logged)");
@@ -627,10 +692,10 @@ namespace MacroHardTodoSetup
                 : "https://" + tailnetHost + ":8445/mht/";
             StringBuilder builder = new StringBuilder();
             builder.Append("MacroHard Todo - Acesso pelo celular\r\n\r\n");
-            builder.Append("1. No PC, o servidor WebDAV local roda em 127.0.0.1:8787 (somente local).\r\n");
+            builder.Append("1. No PC, o servidor WebDAV local roda em 127.0.0.1:8789 (somente local).\r\n");
             builder.Append("2. Instale o Tailscale no PC e no celular e entre na mesma tailnet.\r\n");
             builder.Append("3. No PC, publique o servidor (uma vez):\r\n");
-            builder.Append("   tailscale serve --bg --https=8445 http://127.0.0.1:8787\r\n");
+            builder.Append("   tailscale serve --bg --https=8445 http://127.0.0.1:8789\r\n");
             builder.Append("4. No celular, abra o MacroHard Todo > Configuracoes > WebDAV Sync:\r\n");
             builder.Append("   URL: " + url + "\r\n");
             builder.Append("   Usuario: " + user + "\r\n");
@@ -655,14 +720,14 @@ namespace MacroHardTodoSetup
             builder.Append("- ACESSO-CELULAR.txt: passo a passo do celular\r\n\r\n");
             builder.Append("Uso:\r\n");
             builder.Append("1. Use o atalho MacroHard Todo na Area de Trabalho.\r\n");
-            builder.Append("2. O servidor local escuta somente em 127.0.0.1:8787.\r\n");
+            builder.Append("2. O servidor local escuta somente em 127.0.0.1:8789.\r\n");
             builder.Append("3. Usuario WebDAV: " + user + ". Senha: linha MHT_WEBDAV_PASS do webdav.env.\r\n");
             builder.Append("4. Dados do app: %APPDATA%\\com.macrohardtodo.app\\todo-data.json\r\n");
             builder.Append("5. Para o celular, siga ACESSO-CELULAR.txt.\r\n");
             return builder.ToString();
         }
 
-        private static void StartServer(string pythonw, string serverPath, string envPath)
+        private static bool StartServer(string pythonw, string serverPath, string envPath)
         {
             try
             {
@@ -675,11 +740,60 @@ namespace MacroHardTodoSetup
                 psi.WindowStyle = ProcessWindowStyle.Hidden;
                 Process.Start(psi);
                 Log("started sync server with pythonw");
+                return true;
             }
             catch (Exception ex)
             {
                 Log("WARNING: could not start sync server: " + ex.GetType().Name + ": " + ex.Message);
+                return false;
             }
+        }
+
+        private static bool ProbeServer(string host, int port)
+        {
+            string url = "http://" + host + ":" + port + "/mht/";
+            for (int attempt = 0; attempt < 25; attempt++)
+            {
+                try
+                {
+                    HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
+                    request.Method = "GET";
+                    request.Timeout = 1000;
+                    request.ReadWriteTimeout = 1000;
+                    request.AllowAutoRedirect = false;
+                    request.Proxy = null;
+                    using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+                    {
+                        if ((int)response.StatusCode == 401)
+                        {
+                            return true;
+                        }
+                    }
+                }
+                catch (WebException ex)
+                {
+                    HttpWebResponse response = ex.Response as HttpWebResponse;
+                    if (response != null)
+                    {
+                        try
+                        {
+                            if ((int)response.StatusCode == 401)
+                            {
+                                return true;
+                            }
+                        }
+                        finally
+                        {
+                            response.Close();
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                }
+                System.Threading.Thread.Sleep(200);
+            }
+            return false;
         }
 
         private static void CreateShortcut(string lnkPath, string targetPath, string arguments, string workingDir, string description)

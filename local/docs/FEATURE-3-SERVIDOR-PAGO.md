@@ -9,7 +9,7 @@ there is **no new cost**.
 
 ## 1. Context and goal
 
-Current state: the PC runs `local/webdav_server.py` on `127.0.0.1:8787` and the
+Current state: the PC runs `local/webdav_server.py` on `127.0.0.1:8789` and the
 official MacroHard Todo desktop/phone apps sync through Tailscale Serve HTTPS
 (`https://<pc>.<tailnet>.ts.net:8445/mht`). The PC must stay on for sync.
 

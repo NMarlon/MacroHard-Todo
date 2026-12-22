@@ -60,7 +60,7 @@ never logged or printed.
 python local\webdav_server.py --env webdav.env --auto-init
 ```
 
-- Binds `127.0.0.1:8787` by default (never `0.0.0.0`).
+- Binds `127.0.0.1:8789` by default (never `0.0.0.0`).
 - Reads `MHT_WEBDAV_USER`, `MHT_WEBDAV_PASS`, `MHT_WEBDAV_PORT`,
   `MHT_WEBDAV_ROOT` from the env file; CLI overrides: `--root`, `--port`,
   `--user`, `--pass`, `--host`.
@@ -81,7 +81,7 @@ install Tailscale on PC and phone, publish the local server only inside the
 tailnet with:
 
 ```powershell
-tailscale serve --bg --https=8445 http://127.0.0.1:8787
+tailscale serve --bg --https=8445 http://127.0.0.1:8789
 ```
 
 Then configure **Settings → WebDAV Sync** on desktop and phone with URL
@@ -101,25 +101,30 @@ requires a new explicit approval.
 Proven on this machine:
 
 - `python local/tests/test_webdav_server.py -v`: **19/19 tests passed**.
-- `e2e_installed_service.py`: **28/28 checks passed** against a temporary
-  instance on a local test port and **28/28** through a temporary Tailscale
-  Serve HTTPS port (removed afterwards), using the installed env credentials.
+- `e2e_installed_service.py` against the live installed service on the default
+  port: **28/28 checks passed** at `http://127.0.0.1:8789/mht-teste` and
+  **28/28** through the Tailscale Serve HTTPS mapping
+  `:8445 -> http://127.0.0.1:8789`, using the installed env credentials.
+- `PROPFIND` without credentials returns `401` with
+  `WWW-Authenticate: Basic realm="MacroHard Todo"` and
+  `Server: MacroHardTodoLocalWebDAV/1.0` on both URLs.
 - Official v0.4.2 zip SHA-256 verified against `SHA256SUMS.txt` and the pinned
   hash; portable zip and installer built (hashes in Feature 1 doc).
-- Silent install exited 0; installed exe and portable exe both opened with
-  main window title `MacroHard Todo` and closed cleanly.
+- Silent install exited 0; reinstall preserved the password (hash unchanged)
+  and rewrote the port to `8789`; `install.log` recorded `server probe: 401`.
+  Installed exe opened with main window title `MacroHard Todo` and closed
+  cleanly while the `pythonw` server stayed alive on `127.0.0.1:8789`.
+- An occupied port now logs `bind failed: ... already in use (EADDRINUSE)` and
+  exits with code 3 (verified `EXIT=3`).
 
 Not tested / blocked:
 
-- On the DEV machine, `127.0.0.1:8787` was already occupied by an unrelated
-  long-running process (`PainelHermes`, PID 23088), so the installed service
-  could not bind 8787 and the required live E2E at `localhost:8787` and at the
-  existing Tailscale `8445 -> 8787` mapping could not be run against our
-  server. The existing Tailscale mapping was left untouched. See
-  `docs/GESTOR.md` (PT-BR).
 - Physical Android phone UI, APK installation through the app screens, and
   clicking sync in the app UI were not tested.
 - HostGator plan was not executed; Microsoft To Do tasks were not migrated.
+- The earlier conflict on the old default port was resolved by moving the
+  default to `8789`; the unrelated process that holds the old port was not
+  touched. See `docs/GESTOR.md` (PT-BR).
 
 ## License and upstream submission
 

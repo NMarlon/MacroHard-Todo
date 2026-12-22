@@ -107,7 +107,7 @@ def auto_init_env(env_path):
         "# MacroHard Todo local WebDAV settings\n"
         "MHT_WEBDAV_USER=marlon\n"
         "MHT_WEBDAV_PASS=%s\n"
-        "MHT_WEBDAV_PORT=8787\n"
+        "MHT_WEBDAV_PORT=8789\n"
         "MHT_WEBDAV_ROOT=%s\n" % (password, root)
     )
     try:
@@ -123,11 +123,11 @@ def auto_init_env(env_path):
     access_text = (
         "MacroHard Todo - Acesso pelo celular\r\n"
         "\r\n"
-        "1. Este computador inicia o servidor WebDAV local na porta 8787,\r\n"
+        "1. Este computador inicia o servidor WebDAV local na porta 8789,\r\n"
         "   escutando somente em 127.0.0.1.\r\n"
         "2. Instale o Tailscale no PC e no celular e entre na mesma tailnet.\r\n"
         "3. No PC, publique o servidor com:\r\n"
-        "   tailscale serve --bg --https=8445 http://127.0.0.1:8787\r\n"
+        "   tailscale serve --bg --https=8445 http://127.0.0.1:8789\r\n"
         "4. No celular, abra o MacroHard Todo > Configuracoes > WebDAV Sync.\r\n"
         "   URL: https://SEU-PC.SEUTAILNET.ts.net:8445/mht\r\n"
         "   Usuario: marlon\r\n"
@@ -683,7 +683,7 @@ def main(argv=None):
     if not username or not password:
         logger.log("missing credentials")
         return 1
-    port_raw = args.port if args.port is not None else env_values.get("MHT_WEBDAV_PORT", "8787")
+    port_raw = args.port if args.port is not None else env_values.get("MHT_WEBDAV_PORT", "8789")
     try:
         port = int(str(port_raw).strip())
     except (TypeError, ValueError):
@@ -715,9 +715,10 @@ def main(argv=None):
     except OSError as exc:
         in_use = getattr(exc, "errno", None) in (errno.EADDRINUSE, 10048) or getattr(exc, "winerror", None) == 10048
         if in_use:
-            return 0
-        logger.log("bind failed: %s" % type(exc).__name__)
-        return 1
+            logger.log("bind failed: %s:%d already in use (EADDRINUSE)" % (host, port))
+        else:
+            logger.log("bind failed on %s:%d: %s" % (host, port, type(exc).__name__))
+        return 3
     logger.log("listening on %s:%d" % (host, port))
     try:
         server.serve_forever(poll_interval=0.5)

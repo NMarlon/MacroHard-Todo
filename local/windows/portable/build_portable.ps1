@@ -157,7 +157,7 @@ Como usar:
 1. Extraia esta pasta para o local desejado.
 2. De dois cliques em "Iniciar MacroHard Todo.cmd".
    - Se pythonw estiver no PATH, o servidor WebDAV local e iniciado na porta
-     8787 (somente 127.0.0.1) e, na primeira execucao, cria o arquivo
+     8789 (somente 127.0.0.1) e, na primeira execucao, cria o arquivo
      webdav.env e a pasta sync-data ao lado deste arquivo.
    - Em seguida o macrohard-todo.exe e aberto.
    - Sem pythonw no PATH, apenas o app e aberto.

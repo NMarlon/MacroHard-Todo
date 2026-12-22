@@ -101,7 +101,7 @@ class Client:
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--env", required=True, help="Path to webdav.env")
-    parser.add_argument("--url", required=True, help="Base URL, e.g. http://127.0.0.1:8787/mht-teste")
+    parser.add_argument("--url", required=True, help="Base URL, e.g. http://127.0.0.1:8789/mht-teste")
     args = parser.parse_args(argv)
 
     env_path = os.path.abspath(args.env)

@@ -14,7 +14,7 @@
 
 - Pasta instalada: `%LOCALAPPDATA%\Programs\MacroHard-Todo-Local\`.
 - Configuração do servidor: `webdav.env` (usuário padrão `marlon`, porta
-  `8787`, raiz `sync-data`).
+  `8789`, raiz `sync-data`).
 - **Senha:** linha `MHT_WEBDAV_PASS` dentro de `webdav.env`. Não imprima,
   copie para chats ou compartilhe esse arquivo.
 - Dados sincronizados ficam em `sync-data\mht\MacroHardTodo\` (o arquivo
@@ -26,7 +26,7 @@
 
 1. Instale o Tailscale no PC e no celular e entre na mesma tailnet.
 2. No PC, publique o servidor local com:
-   `tailscale serve --bg --https=8445 http://127.0.0.1:8787`
+   `tailscale serve --bg --https=8445 http://127.0.0.1:8789`
    (o script `local\windows\configurar-celular.ps1` faz isso e mostra os
    dados abaixo).
 3. No celular, instale o APK oficial do MacroHard Todo (release v0.4.2,
@@ -45,15 +45,19 @@ Passo a passo completo e limitações: `local/docs/FEATURE-2-CELULAR.md`
 
 ## Se algo não funcionar
 
-- **Porta 8787 ocupada:** o servidor local sai sem erro quando a porta já está
-  em uso. Confira com `netstat -ano | findstr :8787`. Se outro programa estiver
-  na 8787, feche-o ou troque `MHT_WEBDAV_PORT` no `webdav.env` e o
-  `tailscale serve` para a nova porta.
+- **Porta 8789 ocupada:** o servidor local registra uma linha legível
+  (`bind failed: 127.0.0.1:8789 already in use (EADDRINUSE)`) em
+  `MHT_WEBDAV_LOG` ou no `stderr` e sai com código 3. O instalador sonda
+  `http://127.0.0.1:<porta>/mht/` por até ~5 s esperando 401 e grava
+  `server probe: 401` ou `AVISO: servidor nao respondeu 401 (porta ocupada?)`
+  no `install.log`. Confira com `netstat -ano | findstr :8789`. Se outro
+  programa estiver na 8789, feche-o ou troque `MHT_WEBDAV_PORT` no
+  `webdav.env` e o `tailscale serve` para a nova porta.
 - **Python ausente:** o instalador procura `pythonw` no PATH ou em
   `%LOCALAPPDATA%\Programs\Python\Python311\pythonw.exe`; sem ele o app abre,
   mas o servidor não inicia sozinho.
 - **Celular não conecta:** confirme Tailscale ativo no celular, o mesmo
-  tailnet e `tailscale serve status` no PC mostrando 8445 → 127.0.0.1:8787.
+  tailnet e `tailscale serve status` no PC mostrando 8445 → 127.0.0.1:8789.
 - **Senha errada:** copie exatamente o valor de `MHT_WEBDAV_PASS` do
   `webdav.env` no PC para o campo Senha (não use a senha do Tailscale).
 
@@ -61,7 +65,7 @@ Passo a passo completo e limitações: `local/docs/FEATURE-2-CELULAR.md`
 
 ```powershell
 python local\tests\test_webdav_server.py -v
-python local\tests\e2e_installed_service.py --env "$env:LOCALAPPDATA\Programs\MacroHard-Todo-Local\webdav.env" --url http://127.0.0.1:8787/mht-teste
+python local\tests\e2e_installed_service.py --env "$env:LOCALAPPDATA\Programs\MacroHard-Todo-Local\webdav.env" --url http://127.0.0.1:8789/mht-teste
 ```
 
 O e2e recusa rodar no caminho de produção `/mht` e apaga tudo o que cria em

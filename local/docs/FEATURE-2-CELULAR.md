@@ -9,7 +9,7 @@ password is written in this repository.
 
 | Path | What it does |
 | --- | --- |
-| `local/webdav_server.py` | Local WebDAV server, `127.0.0.1:8787` by default, HTTP Basic auth, strong ETag, `If-Match`/`If-None-Match`, attachments. |
+| `local/webdav_server.py` | Local WebDAV server, `127.0.0.1:8789` by default, HTTP Basic auth, strong ETag, `If-Match`/`If-None-Match`, attachments. |
 | `local/windows/configurar-celular.ps1` | Finds `%LOCALAPPDATA%\Programs\MacroHard-Todo-Local\webdav.env` (or `-EnvFile`), ensures `tailscale serve --bg --https=8445 http://127.0.0.1:<port>`, reads the tailnet DNS name from `tailscale status --json` (or `-TailnetHost`), and prints the URL, user and env file path. It never prints the password. |
 | Installer-generated `ACESSO-CELULAR.txt` | Local PT-BR step-by-step created in the install folder; it points to `webdav.env` for the password. It is not committed to the repository. |
 
@@ -58,7 +58,7 @@ install only the one matching the phone CPU if it is not arm64. Enable
 4. On the PC publish the local WebDAV server through Tailscale Serve:
 
 ```powershell
-tailscale serve --bg --https=8445 http://127.0.0.1:8787
+tailscale serve --bg --https=8445 http://127.0.0.1:8789
 ```
 
 Check the mapping with `tailscale serve status`. Tailscale terminates HTTPS
@@ -69,10 +69,10 @@ connections from devices in the tailnet.
 
 - Tailscale Serve gives a trusted HTTPS certificate (no self-signed warnings,
   and mobile/desktop stacks are happier with HTTPS).
-- Traffic stays inside the tailnet, encrypted by WireGuard; port 8787 itself
+- Traffic stays inside the tailnet, encrypted by WireGuard; port 8789 itself
   remains bound to `127.0.0.1` and is never exposed on LAN or the public
   Internet.
-- Do **not** port-forward 8787 or 8445 on the router. There is no reason to
+- Do **not** port-forward 8789 or 8445 on the router. There is no reason to
   expose this server publicly; Basic auth over plain HTTP would also send the
   password in clear text.
 - The app uses Basic auth; Tailscale adds device-level authorization and
@@ -145,23 +145,23 @@ Proven in the 2026-12-22 run:
 
 - `local/tests/test_webdav_server.py -v`: 19/19 tests passed.
 - `local/tests/e2e_installed_service.py` using the installed `webdav.env`
-  credentials: 28/28 checks against a local test port and 28/28 through a
-  temporary Tailscale Serve HTTPS mapping (isolated test port, removed after
-  the test; original Tailscale Serve entries unchanged). The HTTPS run confirmed
-  the complete protocol (401 without auth, MKCOL, PUT, ETag, 304, 412, If-Match
-  retry, binary attachment, cleanup) over Tailscale's TLS endpoint.
+  credentials: 28/28 checks against the live service at
+  `http://127.0.0.1:8789/mht-teste` and 28/28 through the official Tailscale
+  Serve HTTPS mapping at `https://SEU-PC.SEUTAILNET.ts.net:8445/mht-teste`.
+  The HTTPS run confirmed the complete protocol (401 without auth, MKCOL, PUT,
+  ETag, 304, 412, If-Match retry, binary attachment, cleanup) over Tailscale's
+  TLS endpoint; `/mht-teste` was removed and production `/mht` was untouched.
 - `configurar-celular.ps1` ran and printed the URL, user and env path without
-  the password; `tailscale serve status` showed the existing
-  `:8445 -> 127.0.0.1:8787` mapping.
+  the password; `tailscale serve status` showed
+  `:8445 -> 127.0.0.1:8789` with the other mappings (10000/443/8443/8444)
+  unchanged. `curl.exe PROPFIND` returned `401` with `WWW-Authenticate` and
+  `Server: MacroHardTodoLocalWebDAV/1.0` on both URLs.
+- Installed app opened with title `MacroHard Todo`, closed cleanly, and the
+  `pythonw` server kept listening on `127.0.0.1:8789`.
 
 Not tested / blocked:
 
 - Physical Android device: APK download/install, UI screens, **Test connection**
   and **Save & Sync** taps were not exercised.
-- On the DEV machine, `127.0.0.1:8787` is currently held by an unrelated
-  process (`PainelHermes`), so the installed server could not bind 8787 and the
-  final URL `https://SEU-PC.SEUTAILNET.ts.net:8445/mht` could not be validated
-  against this server in this run. Resolve the port or choose another port and
-  update `webdav.env` + Tailscale Serve first.
 - Desktop app UI sync was not clicked (only server protocol and app startup
   were tested).

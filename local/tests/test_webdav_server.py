@@ -329,7 +329,7 @@ class WebDAVServerTests(unittest.TestCase):
         password = values.get("MHT_WEBDAV_PASS", "")
         self.assertEqual(len(password), 28)
         self.assertRegex(password, r"^[A-Za-z0-9]{28}$")
-        self.assertEqual(values.get("MHT_WEBDAV_PORT"), "8787")
+        self.assertEqual(values.get("MHT_WEBDAV_PORT"), "8789")
         root = values.get("MHT_WEBDAV_ROOT")
         self.assertTrue(root.endswith("sync-data"))
         self.assertTrue(os.path.isdir(os.path.join(root, "mht", "MacroHardTodo", "attachments")))
