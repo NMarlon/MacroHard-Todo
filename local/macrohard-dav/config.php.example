@@ -1,0 +1,27 @@
+<?php
+// MacroHard Todo WebDAV endpoint configuration (template).
+//
+// Copy this file to config/config.php on the server and fill in real values.
+// config/config.php is denied by .htaccess and must NEVER be committed.
+// The data directory should live outside the web root when the host allows it
+// (install.php creates it); otherwise use a directory denied by .htaccess.
+
+$docroot = isset($_SERVER['DOCUMENT_ROOT'])
+    ? rtrim(str_replace('\\', '/', $_SERVER['DOCUMENT_ROOT']), '/')
+    : dirname(__DIR__, 2);
+
+return [
+    'db' => [
+        'host' => 'localhost',
+        'port' => 3306,
+        'name' => 'DATABASE_NAME',
+        'user' => 'DATABASE_USER',
+        'pass' => 'DATABASE_PASSWORD',
+    ],
+    // Absolute path for file bytes. Outside the web root is preferred.
+    'data_dir' => dirname($docroot) . '/macrohard-dav-data',
+    // Random token required by install.php (generate with: openssl rand -hex 32).
+    'install_token' => 'CHANGE_ME_RANDOM_TOKEN',
+    'max_upload_bytes' => 64 * 1024 * 1024,
+    'realm' => 'MacroHard Todo',
+];

@@ -1,0 +1,54 @@
+# MacroHard Todo WebDAV endpoint (HostGator / Apache / LiteSpeed).
+# Only this directory is affected; the rest of public_html is untouched.
+
+Options -Indexes
+DirectoryIndex dav.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Keep the Authorization header available to PHP on CGI/FPM setups.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Internal paths are never routed to the front controller.
+    RewriteRule ^(?:config|data)(?:/|$) - [F,L]
+
+    # Route every non-file path (for example /mht/...) to dav.php.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ dav.php [QSA,L]
+</IfModule>
+
+# Second mechanism for Authorization pass-through (works when mod_rewrite
+# header env is not honored). CGIPassAuth On can be added instead if the host
+# runs Apache >= 2.4.13 and strips the header.
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>
+
+# No caching and no compression for WebDAV responses.
+<IfModule mod_headers.c>
+    Header always set Cache-Control "no-cache, no-store, must-revalidate"
+    Header always set Pragma "no-cache"
+</IfModule>
+<IfModule mod_deflate.c>
+    SetEnv no-gzip 1
+</IfModule>
+
+# This host strips ETag from dynamic responses. dav.php also emits the same
+# value in X-Mht-Etag; restore the standard header from it and hide the helper.
+<IfModule mod_headers.c>
+    Header always set ETag "expr=%{resp:X-Mht-Etag}" "expr=%{resp:X-Mht-Etag} != ''"
+    Header always unset X-Mht-Etag
+</IfModule>
+
+# Never serve configuration, schema or docs directly.
+<FilesMatch "\.(env|sql|md|example|lock)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order deny,allow
+        Deny from all
+    </IfModule>
+</FilesMatch>

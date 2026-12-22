@@ -11,6 +11,7 @@ application source file was edited.** Everything here is new material under
 | Path | Purpose |
 | --- | --- |
 | `local/webdav_server.py` | Minimal WebDAV server in Python 3.11 stdlib only; compatible with the app sync protocol (`PROPFIND`, `MKCOL`, `GET`, `HEAD`, `PUT`, `DELETE`, Basic auth, strong ETag, `If-Match`, `If-None-Match`). |
+| `local/macrohard-dav/` | PHP 8 + MySQL WebDAV endpoint for the HostGator shared plan (`dav.php`, `install.php`, `config.php.example`, `schema.sql`, `.htaccess`, `status.php`, `README.md`); file bytes outside the web root, metadata in `mht_*` tables. |
 | `local/tests/test_webdav_server.py` | `unittest` suite (19 tests) covering auth, methods, ETag/412/304, traversal, UTF-8, binary attachments and a two-device sync simulation. |
 | `local/tests/e2e_installed_service.py` | Stdlib E2E check against a live WebDAV service using a `webdav.env` file; 28 checks, cleans up its test directory. |
 | `local/windows/portable/build_portable.ps1` | Builds a portable bundle from the official `v0.4.2` Windows portable zip after verifying its SHA-256 against `SHA256SUMS.txt` and pinned hashes. |
@@ -19,7 +20,7 @@ application source file was edited.** Everything here is new material under
 | `local/windows/configurar-celular.ps1` | Ensures `tailscale serve` HTTPS on port 8445 and prints the WebDAV URL, user and `webdav.env` path (never the password). |
 | `local/docs/FEATURE-1-ABRIR-E-RODAR.md` | Exact record of Feature 1 files, hashes, build/install steps and measured results. |
 | `local/docs/FEATURE-2-CELULAR.md` | Phone access guide using the official Android APK and Tailscale HTTPS. |
-| `local/docs/FEATURE-3-SERVIDOR-PAGO.md` | Plan only for a future HostGator shared-hosting WebDAV endpoint (nothing deployed). |
+| `local/docs/FEATURE-3-SERVIDOR-PAGO.md` | HostGator shared-hosting WebDAV endpoint: design plan plus the 2026-12-22 execution record (deployed and tested). |
 | `local/docs/GUIA-RAPIDO-PT-BR.md` | One-page PT-BR quick guide for the machine owner. |
 | `docs/GESTOR.md` | P-16 manager notebook in PT-BR. |
 
@@ -89,12 +90,15 @@ Then configure **Settings → WebDAV Sync** on desktop and phone with URL
 password from `MHT_WEBDAV_PASS`, press **Test connection**, then **Save & Sync**.
 Full steps and limits are in `local/docs/FEATURE-2-CELULAR.md`.
 
-## Paid server plan (not deployed)
+## Paid server endpoint (deployed and tested)
 
-`local/docs/FEATURE-3-SERVIDOR-PAGO.md` describes a proposed PHP + MySQL WebDAV
-endpoint for an existing HostGator shared plan. **No file was uploaded, no
-database was created and nothing was configured on HostGator.** Any migration
-requires a new explicit approval.
+`local/macrohard-dav/` is a PHP 8 + MySQL WebDAV endpoint deployed on the
+existing HostGator shared plan in order `IF-20261222-008`:
+**`https://techfinder.dev.br/macrohard-dav/mht`** (HTTP Basic user `marlon`;
+the password is only in the owner's local `webdav.env`/secrets file). File
+bytes live outside the web root, metadata in `mht_*` tables. The local Python
+server remains the fallback; migrating real task data requires a new explicit
+approval. Full record: `local/docs/FEATURE-3-SERVIDOR-PAGO.md` section 8.
 
 ## Proven in the 2026-12-22 run vs. not tested
 
@@ -116,12 +120,19 @@ Proven on this machine:
   cleanly while the `pythonw` server stayed alive on `127.0.0.1:8789`.
 - An occupied port now logs `bind failed: ... already in use (EADDRINUSE)` and
   exits with code 3 (verified `EXIT=3`).
+- HostGator endpoint (`https://techfinder.dev.br/macrohard-dav/mht`):
+  installer self-test **13/13**, project e2e **28/28** on `/mht-teste`,
+  anonymous requests `401`, authenticated `PROPFIND` `207`, If-Match
+  `412`/`204`, `304`, binary attachment round-trip, and the main site still
+  `200` with `PROPFIND` outside the endpoint `405`.
 
 Not tested / blocked:
 
 - Physical Android phone UI, APK installation through the app screens, and
   clicking sync in the app UI were not tested.
-- HostGator plan was not executed; Microsoft To Do tasks were not migrated.
+- The app UI was not clicked against the HostGator endpoint (desktop or
+  phone); only the HTTP protocol was tested. Microsoft To Do tasks were not
+  migrated. The host strips `ETag` on `201 Created` (GET/304/204 keep it).
 - The earlier conflict on the old default port was resolved by moving the
   default to `8789`; the unrelated process that holds the old port was not
   touched. See `docs/GESTOR.md` (PT-BR).

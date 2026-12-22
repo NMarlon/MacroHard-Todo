@@ -1,0 +1,6 @@
+# Local runtime files that must never be committed.
+config/config.php
+config/paths.php
+config/installed.lock
+data/
+*.env

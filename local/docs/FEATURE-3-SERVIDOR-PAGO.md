@@ -1,11 +1,12 @@
-# Feature 3 — Plan: WebDAV endpoint on a paid HostGator shared plan
+# Feature 3 — WebDAV endpoint on a paid HostGator shared plan
 
-**Status: PLAN ONLY.** Nothing in this document was created, uploaded,
-installed, configured, or deployed during order `IF-20261222-003`. No file was
-sent to HostGator, no database was created, no DNS/TLS setting was changed, and
-no task data was migrated. Any execution requires a new explicit approval from
-the owner. The target is an already-contracted HostGator shared hosting plan;
-there is **no new cost**.
+**Status: IMPLEMENTED AND TESTED (IMPLEMENTADO E TESTADO)** in order
+`IF-20261222-008` (2026-12-22), after the plan in `IF-20261222-003`. The
+endpoint is live at `https://techfinder.dev.br/macrohard-dav/mht` (user
+`marlon`; password only in the owner's local `webdav.env`/secrets file, never
+in this repository). See section 8 for the execution record and measurements.
+The original plan below is kept as history. The local Python server
+(`127.0.0.1:8789` / Tailscale) remains the fallback.
 
 ## 1. Context and goal
 
@@ -227,15 +228,80 @@ Nothing in this migration section was run in order `IF-20261222-003`.
   is required for the outlined design. Any HostGator plan change or support
   upsell would be a separate owner decision.
 
-## 7. Go/no-go checklist before any deployment
+## 7. Go/no-go checklist
 
-- [ ] Owner explicitly approves execution and a domain/subdomain.
-- [ ] `PROPFIND`, `MKCOL`, `GET`, `HEAD`, `PUT`, `DELETE` all reach `dav.php`
+- [x] Owner explicitly approves execution and a domain/subdomain.
+- [x] `PROPFIND`, `MKCOL`, `GET`, `HEAD`, `PUT`, `DELETE` all reach `dav.php`
       over HTTPS (no ModSecurity block) and Authorization reaches PHP.
 - [ ] 64 MB PUT limit behaves (413 at cap), UTF-8 names and binary attachment
-      round-trip pass.
-- [ ] ETag/304 and If-Match/412 conflict flow pass with the real app sync
-      client, on both desktop and phone.
-- [ ] Real credentials are only in `config.php` outside web root and
-      `webdav.env` locally; no secret in git/logs/docs.
-- [ ] `install.php` removed/locked; backup and rollback tested.
+      round-trip pass. (Binary round-trip passed; the 64 MB cap was not
+      exercised.)
+- [x] ETag/304 and If-Match/412 conflict flow pass over HTTP. (The real app
+      sync client was not clicked on desktop or phone yet.)
+- [x] Real credentials are only in the server `config.php` (denied by
+      `.htaccess`) and the owner's local `webdav.env`; no secret in
+      git/logs/docs.
+- [x] `install.php` removed/locked. (Backup and rollback were not tested.)
+
+## 8. Execution record (IF-20261222-008, 2026-12-22)
+
+**Deployed package:** `local/macrohard-dav/` in this repository: `dav.php`
+(front controller), `install.php` (one-time installer), `config.php.example`,
+`schema.sql`, `.htaccess`, `status.php` and `README.md`. No `backup.php` was
+deployed in this order.
+
+**Final endpoint:** `https://techfinder.dev.br/macrohard-dav/mht` (HTTP Basic
+user `marlon`; password only in the owner's local `webdav.env`/secrets file,
+never in this repository). It speaks the same subset as
+`local/webdav_server.py`.
+
+### What was installed on HostGator
+
+- Endpoint directory: `public_html/macrohard-dav/` only. Nothing else in
+  `public_html` was created, edited or deleted (FTP listing diff: only the new
+  `macrohard-dav` entry; 23 entries before, 24 after).
+- File bytes: `/home4/marlo470/macrohard-dav-data/` (outside the web root,
+  writable by PHP; `/macrohard-dav-data/` over HTTP returns 404).
+- Configuration: `public_html/macrohard-dav/config/config.php`, denied by
+  `.htaccess` (`Require all denied`) because the FTP account is jailed to
+  `public_html`. `GET /macrohard-dav/config/config.php` returns 403.
+- MySQL: `mht_users`, `mht_files`, `mht_state` (InnoDB, utf8mb4) in the
+  existing Tech Finder database through `TF_DB_*`; no Tech Finder table was
+  altered. `TF_FF_DB_*` was not needed.
+
+### Measured results (2026-12-22, America/Fortaleza)
+
+- `install.php` HTTP self-test: **13/13 PASS** (401 without credentials, 401
+  realm, MKCOL 201, PUT 201, GET 200 with body match, GET ETag = body SHA-256,
+  If-None-Match 304, wrong If-Match 412, correct If-Match 204, DELETE 204).
+  `install.php` was deleted afterwards; `status.php` reports `installed: true`,
+  `db_connected: true`, `tables_present: true`, `data_dir_writable: true`.
+- `python local/tests/e2e_installed_service.py --env <webdav.env> --url
+  https://techfinder.dev.br/macrohard-dav/mht-teste`: **PASS 28/28**.
+- Manual cycle on `/macrohard-dav/mht-teste/`: anonymous PROPFIND/GET/PUT
+  `401`; authenticated PROPFIND `207`; MKCOL `201`; PUT `201`; GET `200` with
+  ETag equal to the body SHA-256; If-None-Match `304`; wrong If-Match `412`;
+  correct If-Match `204`; binary attachment round-trip byte-identical;
+  DELETE `204`; final PROPFIND `404`. `OPTIONS` returned `204` with `Allow`
+  and `DAV: 1`; `HEAD` returned `200` with the right `Content-Length` and no
+  body.
+- Main site intact: `GET https://techfinder.dev.br/` `200`; PROPFIND on `/`,
+  `/index.html` and `/api/` `405` (outside the endpoint).
+
+### PC-off proof
+
+The endpoint runs on the HostGator server, not on the PC. Every test above was
+an HTTPS request to HostGator; none involves `webdav_server.py`,
+`127.0.0.1:8789` or Tailscale. The local server stays configured as fallback.
+
+### Known limitations
+
+- The host or its proxy strips the `ETag` response header on `201 Created`
+  (PUT of a new file). `GET` (200), `304` and `204` keep it, and `PROPFIND`
+  carries `getetag` in the XML. The sync client falls back to the GET
+  validator, so sync still works; the first upload of a new file goes without
+  `If-Match`.
+- PHP/host limits on shared hosting can cap large PUTs below 64 MB; `dav.php`
+  still enforces 64 MB and returns 413 above it.
+- The app UI (desktop and phone) was not clicked in this order; only the HTTP
+  protocol was tested end to end.

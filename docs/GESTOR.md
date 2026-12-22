@@ -1,6 +1,6 @@
 # GESTOR — P-16 MacroHard Todo
 
-**Estado:** 2026-12-22 · ordem IF-20261222-004 executada; porta WebDAV local corrigida para 8789 e prova viva aprovada nas URLs obrigatórias
+**Estado:** 2026-12-22 · ordens IF-20261222-004 e IF-20261222-008 executadas; WebDAV local em 8789 e endpoint WebDAV público na HostGator (`https://techfinder.dev.br/macrohard-dav/mht`) testado de ponta a ponta
 **Perfil:** `macrohard-p16`
 
 ## Projeto
@@ -12,8 +12,9 @@ desktop, Expo/React Native no celular, CLI/MCP, sincronização WebDAV em
 instalação na máquina do Marlon (ligada 24 h como servidor local), o acesso
 pelo celular via Tailscale e a documentação das features para enviar aos
 autores oficiais. O repositório de trabalho é o `NMarlon/MacroHard-Todo`
-(`origin`, branch `master`); `upstream` e `fork` não recebem push. O plano da
-HostGator é registro/plano e nada migra para lá sem aprovação nova do Marlon.
+(`origin`, branch `master`); `upstream` e `fork` não recebem push. O endpoint
+WebDAV na HostGator foi implantado e testado na ordem IF-20261222-008; a
+migração dos dados reais continua dependendo de aprovação nova do Marlon.
 
 ## Como rodar
 
@@ -103,7 +104,10 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
 
 - `local/README.md` — visão geral, mapa, quick start, proven × não testado,
   licença MIT e sugestão de envio ao upstream.
-- `local/webdav_server.py` — servidor WebDAV stdlib.
+- `local/webdav_server.py` — servidor WebDAV stdlib (fallback local).
+- `local/macrohard-dav/` — endpoint WebDAV PHP 8 + MySQL para a HostGator
+  (`dav.php`, `install.php`, `config.php.example`, `schema.sql`, `.htaccess`,
+  `status.php`, `README.md`), com config/dados fora do web root.
 - `local/tests/test_webdav_server.py` — 19 testes unitários.
 - `local/tests/e2e_installed_service.py` — 28 verificações E2E contra serviço
   real via `webdav.env`.
@@ -175,6 +179,41 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
   `/mht-teste` removido e `/mht` de produção intacto, app instalado abriu
   (`MainWindowTitle = MacroHard Todo`) e fechou com servidor ainda vivo.
 
+## Ordem IF-20261222-008 — WebDAV na HostGator (servidor pago)
+
+- **Endpoint final:** `https://techfinder.dev.br/macrohard-dav/mht` (HTTP
+  Basic, usuário `marlon`). A senha fica somente em
+  `C:\Users\Marlon\AppData\Local\hermes\cache\scratch\p16-hostgator-secrets.txt`
+  (chave `MHT_WEBDAV_PASS`) e no `webdav.env` equivalente, fora do repo; nunca
+  foi impressa.
+- **Pacote:** `local/macrohard-dav/` com `dav.php`, `install.php`,
+  `config.php.example`, `schema.sql`, `.htaccess`, `status.php` e `README.md`.
+- **Servidor:** só `public_html/macrohard-dav/` foi criado; nada mais em
+  `public_html` mudou (23 → 24 entradas, só `macrohard-dav` nova). Config em
+  `macrohard-dav/config/` negada por `.htaccess`; bytes em
+  `/home4/marlo470/macrohard-dav-data/` (fora do web root; HTTP 404).
+- **Banco:** tabelas `mht_users`, `mht_files`, `mht_state` no banco MySQL já
+  existente do Tech Finder (`TF_DB_*`), prefixo `mht_`, sem alterar tabelas do
+  site.
+- **Medido:** self-test do `install.php` **13/13 PASS**;
+  `e2e_installed_service.py` **28/28 PASS** contra `.../mht-teste`; PROPFIND
+  anônimo `401` e autenticado `207`; ciclo MKCOL/PUT/GET (ETag = SHA-256 do
+  corpo)/`304`/If-Match `412` e `204`/DELETE; anexo binário idêntico; site
+  principal `200` e PROPFIND fora do endpoint `405`. `install.php` foi apagado
+  depois.
+- **PC desligado:** o endpoint roda na HostGator; os testes foram HTTPS direto
+  no servidor, sem depender do PC, do `webdav_server.py`, da porta 8789 ou do
+  Tailscale. O servidor local continua como fallback.
+- **Limitação:** a HostGator/Cloudflare remove o cabeçalho `ETag` em
+  `201 Created`; `GET` 200, `304` e `204` mantêm, e o `PROPFIND` traz
+  `getetag` no XML. O app usa o validador do GET; o primeiro upload de um
+  arquivo novo vai sem `If-Match`.
+- **Passo a passo do NMarlon (PC e celular):** Settings → WebDAV Sync → URL
+  `https://techfinder.dev.br/macrohard-dav/mht` → usuário `marlon` → senha do
+  arquivo `p16-hostgator-secrets.txt` → **Test connection** → **Save & Sync**.
+  A URL local (`https://SEU-PC.SEUTAILNET.ts.net:8445/mht`) pode ficar salva
+  como alternativa.
+
 ## Decisões
 
 - Servidor em Python stdlib, loopback only, ETag SHA-256 forte e senha apenas
@@ -191,12 +230,13 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
 
 ## Pendências
 
-1. **HostGator:** qualquer criação, upload, deploy ou migração exige aprovação
-   nova do Marlon; o documento é apenas plano.
+1. **HostGator:** o endpoint WebDAV foi implantado e testado
+   (IF-20261222-008). Migrar os dados reais para ele, testar backup/rollback e
+   qualquer mudança de plano continuam exigindo aprovação nova do Marlon.
 2. **Migração das tarefas reais do Microsoft To Do:** exige aprovação própria;
    nesta ordem só foram usados dados de exemplo.
 3. **Release no GitHub:** não publicado nesta ordem; envio ao upstream é
    sugestão pendente de decisão do Marlon.
 4. **Teste físico no Android:** instalar o APK e clicar Test connection/Save &
-   Sync na UI do celular; também não foi clicada a sincronização na UI do app
-   desktop.
+   Sync na UI do celular (URL local ou HostGator); também não foi clicada a
+   sincronização na UI do app desktop.
