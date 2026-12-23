@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { emitTo, listen } from "@tauri-apps/api/event";
+import { captureRegisteredShortcut } from "./components/settings/shortcutRecording";
 import {
   isPermissionGranted,
   requestPermission,
@@ -218,7 +219,8 @@ export default function App() {
   // 全局快捷键 -> 聚焦快速添加
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    listen("global-quick-add", () => {
+    listen<string | null>("global-quick-add", ({ payload }) => {
+      if (captureRegisteredShortcut(payload)) return;
       useStore.getState().focusQuickAdd();
     })
       .then((fn) => {
@@ -682,8 +684,8 @@ export default function App() {
           ),
         );
         unlisteners.push(
-          await listen(TRAY_EVENT_TOGGLE_WIDGET, () => {
-            if (!active) return;
+          await listen<string | null>(TRAY_EVENT_TOGGLE_WIDGET, ({ payload }) => {
+            if (!active || captureRegisteredShortcut(payload)) return;
             const st = useStore.getState();
             let instances = normalizeDesktopWidgetInstances(
               st.db.settings.desktopWidgets,

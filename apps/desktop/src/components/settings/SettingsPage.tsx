@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type GlobalShortcuts } from "../../adapter/api";
+import { readShortcut, recordedShortcutEvent, shortcutDecision } from "./shortcutRecording";
 import { useI18n } from "../../hooks/useI18n";
 import {
   activeLists,
@@ -84,7 +86,6 @@ import { applyWidgetEdit, selectedWidgetSources, type WidgetEdit } from "./widge
 
 const widgetLog = createLogger("desktop.widgetSettings");
 const shortcutLog = createLogger("desktop.shortcuts");
-const shortcutOptions = Array.from({ length: 12 }, (_, i) => `Ctrl+Shift+F${i + 1}`);
 
 type DataDirStatus =
   | { state: "loading" }
@@ -881,24 +882,13 @@ export function SettingsPage() {
                     htmlFor={`shortcut-${action}`}
                     label={t(action === "quick" ? "settings.shortcutQuick" : "settings.shortcutWidget")}
                   >
-                    <select
+                    <ShortcutRecorder
                       id={`shortcut-${action}`}
-                      className="settings-select"
                       disabled={!shortcuts || savingShortcut}
                       value={shortcuts?.[action] ?? ""}
-                      onChange={(e) => void changeShortcut(action, e.target.value)}
-                    >
-                      <option value="">{t("settings.shortcutOff")}</option>
-                      {shortcutOptions.map((key) => (
-                        <option
-                          key={key}
-                          value={key}
-                          disabled={key === shortcuts?.[action === "quick" ? "widget" : "quick"]}
-                        >
-                          {key}
-                        </option>
-                      ))}
-                    </select>
+                      other={shortcuts?.[action === "quick" ? "widget" : "quick"] ?? ""}
+                      onChange={(key) => void changeShortcut(action, key)}
+                    />
                   </SettingRow>
                 ))}
                 {shortcutError && <p role="alert">{t("settings.shortcutError")}</p>}
@@ -1833,6 +1823,112 @@ export function SettingsPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+function ShortcutRecorder({ id, value, other, disabled, onChange }: {
+  id: string;
+  value: string;
+  other: string;
+  disabled: boolean;
+  onChange: (key: string) => void;
+}) {
+  const { t } = useI18n();
+  const [recording, setRecording] = useState(false);
+  const [warning, setWarning] = useState("");
+  const [error, setError] = useState<"invalid" | "duplicate" | null>(null);
+
+  function accept(key: string) {
+    const decision = shortcutDecision(key, other);
+    if (decision === "duplicate") {
+      setError("duplicate");
+      return;
+    }
+    setRecording(false);
+    setError(null);
+    if (decision === "confirm") setWarning(key);
+    else onChange(key);
+  }
+
+  useEffect(() => {
+    if (!recording) return;
+    const capture = (event: Event) => {
+      event.preventDefault();
+      accept((event as CustomEvent<string>).detail);
+    };
+    const cancel = () => setRecording(false);
+    window.addEventListener(recordedShortcutEvent, capture);
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.removeEventListener(recordedShortcutEvent, capture);
+      window.removeEventListener("blur", cancel);
+    };
+  }, [recording, other, onChange]);
+
+  return (
+    <>
+      <div className="shortcut-recorder">
+        <button
+          id={id}
+          type="button"
+          className={`btn small${recording ? " primary" : ""}`}
+          disabled={disabled}
+          aria-pressed={recording}
+          title={t("settings.shortcutRecord")}
+          onClick={(e) => {
+            e.currentTarget.focus();
+            setError(null);
+            setRecording(true);
+          }}
+          onBlur={() => setRecording(false)}
+          onKeyDown={(e) => {
+            if (!recording || e.code === "Tab") return;
+            e.preventDefault();
+            e.stopPropagation();
+            const result = readShortcut(e.nativeEvent);
+            if (result === "wait") return;
+            if (result === "cancel") setRecording(false);
+            else if (result === "invalid") setError("invalid");
+            else accept(result);
+          }}
+        >
+          {recording ? t("settings.shortcutListening") : value || t("settings.shortcutRecord")}
+        </button>
+        {value && (
+          <button type="button" className="btn small" disabled={disabled} onClick={() => onChange("")}>
+            {t("common.clear")}
+          </button>
+        )}
+        {recording && error && (
+          <span className="settings-row-desc error" role="alert">
+            {t(error === "duplicate" ? "settings.shortcutDuplicate" : "settings.shortcutInvalid")}
+          </span>
+        )}
+      </div>
+      {warning && createPortal(
+        <Modal
+          narrow
+          title={warning}
+          onClose={() => setWarning("")}
+          footer={
+            <>
+              <button type="button" autoFocus className="btn" onClick={() => setWarning("")}>
+                {t("common.cancel")}
+              </button>
+              <button type="button" className="btn primary" onClick={() => {
+                setWarning("");
+                onChange(warning);
+              }}>
+                {t("settings.shortcutUse")}
+              </button>
+            </>
+          }
+        >
+          {t("settings.shortcutAltGr")}
+        </Modal>,
+        document.body,
+      )}
+    </>
   );
 }
 

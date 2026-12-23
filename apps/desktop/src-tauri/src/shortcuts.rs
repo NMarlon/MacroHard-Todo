@@ -1,9 +1,9 @@
 use crate::{log_startup_issue, show_main, storage};
 use std::{fs, io::ErrorKind, sync::Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-// Device-local preferences. Never reserve Ctrl+Alt (AltGr) combinations.
+// Device-local preferences. Global shortcuts are opt-in.
 #[derive(Clone, Default, serde::Deserialize, serde::Serialize)]
 pub struct Bindings {
     quick: String,
@@ -31,27 +31,31 @@ fn status(app: &AppHandle, bindings: &Bindings) -> ShortcutStatus {
 }
 
 fn parse(key: &str) -> Result<Shortcut, String> {
-    let suffix = key.strip_prefix("Ctrl+Shift+F").unwrap_or_default();
-    if !(1..=12).any(|n| suffix == n.to_string()) {
+    let shortcut = key.parse::<Shortcut>().map_err(|e| e.to_string())?;
+    if shortcut.key == Code::Escape
+        || !shortcut.mods.intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER)
+    {
         return Err("Invalid shortcut".into());
     }
-    key.parse::<Shortcut>().map_err(|e| e.to_string())
+    Ok(shortcut)
 }
 
 fn register(app: &AppHandle, key: &str, quick: bool) -> Result<(), String> {
     if key.is_empty() {
         return Ok(());
     }
+    let shortcut = parse(key)?;
+    let binding = key.to_owned();
     app.global_shortcut()
-        .on_shortcut(parse(key)?, move |app, _, event| {
+        .on_shortcut(shortcut, move |app, _, event| {
             if event.state != ShortcutState::Pressed {
                 return;
             }
             if quick {
                 show_main(app);
-                let _ = app.emit("global-quick-add", ());
+                let _ = app.emit("global-quick-add", &binding);
             } else {
-                let _ = app.emit_to("main", "toggle-desktop-widget", ());
+                let _ = app.emit_to("main", "toggle-desktop-widget", &binding);
             }
         })
         .map_err(|e| e.to_string())
@@ -105,10 +109,12 @@ pub fn set_shortcut(
         &mut next.widget
     };
     let old = std::mem::replace(slot, key.clone());
-    if key == old {
+    if key == old && (key.is_empty() || active(&app, &old)) {
         return Ok(status(&app, &next));
     }
-    if !key.is_empty() && next.quick == next.widget {
+    if !next.quick.is_empty() && !next.widget.is_empty()
+        && parse(&next.quick)? == parse(&next.widget)?
+    {
         return Err("Duplicate shortcut".into());
     }
     let path = storage::data_dir(&app)?.join("shortcuts.json");
@@ -194,11 +200,14 @@ mod tests {
     }
 
     #[test]
-    fn shortcuts_are_opt_in_and_exclude_altgr() {
+    fn shortcuts_are_opt_in_and_require_a_non_shift_modifier() {
         let defaults = Bindings::default();
         assert!(defaults.quick.is_empty() && defaults.widget.is_empty());
-        for key in ["Ctrl+Alt+W", "Ctrl+Alt+T", "Ctrl+Shift+F13", "W"] {
+        for key in ["Ctrl", "Ctrl+Shift", "Shift+W", "W", "Alt+Escape", "Ctrl+A+B"] {
             assert!(parse(key).is_err());
+        }
+        for key in ["Ctrl+Shift+A", "Ctrl+Alt+W", "Super+K", "Alt+7", "Ctrl+Space"] {
+            assert!(parse(key).is_ok());
         }
         for n in 1..=12 {
             assert!(parse(&format!("Ctrl+Shift+F{n}")).is_ok());
