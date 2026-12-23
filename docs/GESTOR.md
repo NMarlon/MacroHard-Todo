@@ -1,6 +1,6 @@
 # GESTOR — P-16 MacroHard Todo
 
-**Estado:** 2026-12-23 · mudança de rumo da IF-20261223-003 (HostGator oficializado): 12 tarefas criadas e lidas de volta pelo CLI `todo` no HostGator; WebDAV local ainda vivo e app deste PC apontado para ele (pendência do DEV)
+**Estado:** 2026-12-23 · pareamento Microsoft To Do → MacroHard HostGator (IF-20261223-004): inventário dos dois lados, 0 faltantes após retitular 5 tarefas com emoji a mais, 6 divergências e 133 notas não sincronizadas reportadas; WebDAV local e autostart seguem pendências do DEV
 **Perfil:** `macrohard-p16`
 
 ## Projeto
@@ -335,7 +335,39 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
   `error sending request` para a URL configurada); enquanto houver dois
   servidores, o app pode escrever no local e o celular ler do local.
 
-## Decisões
+## Ordem IF-20261223-004 (pareamento Microsoft To Do -> MacroHard, 2026-12-23)
+
+- **Fonte Microsoft:** conta `marlonrviana@gmail.com` (com "r"), token DPAPI do Agendador To Do
+  (P-08). Inventario completo: **38 listas, 369 abertas, 133 concluidas** (Graph `/me/todo/lists`
+  paginado, `truncated=False`; `/me/outlook/taskFolders|taskGroups` = 400 nesta conta). O
+  "~65 listas" da ordem nao se confirma: nenhuma leitura completa deu mais de 38, e o
+  `todo-data.json` do app (40 listas) e 38 do Graph + `任务` + `📆 Planejamento Semanal`
+  (criadas pelo CLI). `$select` e recusado pelo Graph nesta conta (400); paginou-se sem ele.
+- **Fonte MacroHard:** WebDAV HostGator `https://techfinder.dev.br/macrohard-dav/mht`, CLI
+  oficial `todo` 0.4.2. Antes: **39 listas, 376 tarefas**. Depois: **39 listas, 376 tarefas**.
+- **Criterio de identidade:** lista por nome normalizado (NFC, casefold, espacos) + titulo
+  normalizado, com fallback do titulo sem prefixo emoji; concluidas conferidas antes de criar.
+- **Faltantes:** 0. O criterio estrito acusou 5 na `Distrito 48B POR6`, todas ja existentes no
+  MacroHard com emoji a mais (criadas na IF-20261223-003). Retituladas 5 (CLI `todo update
+  --title`, titulo original guardado em nota): `Defina comeco e fim da pratica`, `Corrija
+  durante a pratica`, `Pratica SOMENTE do respectivo necessario na hora`, `em nome de Jesus
+  Crsito...`, `INFORMAR:`. Releitura: 369/369 abertas do Microsoft presentes, 0 duplicadas.
+- **Divergencias (nao resolvidas):** 6 tarefas abertas no MacroHard que estao concluidas no
+  Microsoft (`Nao mais que um brinco`, `Oracao e nos em grupo`, `Oracao com tu, teu tua!!`,
+  `Facebook esta proibido...`, `Tempo de companheiro...`, `Avisar sobre o P-Day...`); 1 titulo
+  aberto E concluido na mesma lista do Microsoft (`Tentar arranjar espaco pra Templo`); listas
+  sem correspondente: Microsoft `Tarefas` (0 tarefas) / MacroHard `任务` e `📆 Planejamento
+  Semanal` (sem equivalente no Microsoft; `(AGENDAR)` mantida separada).
+- **Campos:** vencimento, importancia, notas e recorrencia existem no MacroHard (dueDate 4,
+  reminderAt 7, recurrence 2, notes 58 medidos). Nao pareado por falta de fonte: 133 tarefas do
+  Microsoft com notas e sem a mesma nota no MacroHard (186 com notas no total). Nada foi
+  criado, entao nao houve perda por criacao.
+- **Delegacao:** nenhuma nesta ordem. O unico trabalho delegavel (scripts de inventario e
+  reconciliacao) foi escrito e rodado pelo Gestor por duas causas medidas: `execute_code`
+  bloqueado nesta sessao (plataforma api_server sem aprovacao) e o OpenCode bloqueado nesta
+  maquina por EPERM ao spawnar processo externo (mesma causa da IF-20261223-003).
+
+## Decisoes
 
 - Servidor em Python stdlib, loopback only, ETag SHA-256 forte e senha apenas
   em `webdav.env`; log sem credenciais e compatível com `pythonw`.
