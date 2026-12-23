@@ -1,6 +1,6 @@
 # GESTOR — P-16 MacroHard Todo
 
-**Estado:** 2026-12-23 · pareamento Microsoft To Do → MacroHard HostGator (IF-20261223-004): inventário dos dois lados, 0 faltantes após retitular 5 tarefas com emoji a mais, 6 divergências e 133 notas não sincronizadas reportadas; WebDAV local e autostart seguem pendências do DEV
+**Estado:** 2026-12-23 · pareamento Microsoft To Do → MacroHard HostGator: a IF-20261223-004 foi **parcial** (leitura de 38 de 65 listas); a IF-20261223-005 enumerou por `/me/todo/lists/delta` (65 listas, 678 abertas, 319 concluídas), criou as listas e tarefas que faltavam no HostGator e provou faltantes = 0 e duplicadas criadas = 0; WebDAV local e autostart seguem pendências do DEV
 **Perfil:** `macrohard-p16`
 
 ## Projeto
@@ -335,12 +335,17 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
   `error sending request` para a URL configurada); enquanto houver dois
   servidores, o app pode escrever no local e o celular ler do local.
 
-## Ordem IF-20261223-004 (pareamento Microsoft To Do -> MacroHard, 2026-12-23)
+## Ordem IF-20261223-004 (pareamento Microsoft To Do -> MacroHard, 2026-12-23) — PARCIAL, corrigida pela IF-20261223-005
 
+- **CORRECAO (IF-20261223-005):** esta ordem pareou a partir de leitura PARCIAL. O paragrafo abaixo
+  afirmava pareamento completo com 38 listas; o endpoint simples `/me/todo/lists` devolve so 38 das
+  65 listas. Pela leitura completa (`/me/todo/lists/delta`, 65 listas, 678 abertas, 319 concluidas)
+  havia 28 listas sem par no MacroHard com 309 tarefas abertas fora do pareamento. Ver a secao
+  "Ordem IF-20261223-005" abaixo. O aprendizado esta em 2-Gestor/DOCS/03-ERROS-E-APRENDIZADOS.md (E-072).
 - **Fonte Microsoft:** conta `marlonrviana@gmail.com` (com "r"), token DPAPI do Agendador To Do
-  (P-08). Inventario completo: **38 listas, 369 abertas, 133 concluidas** (Graph `/me/todo/lists`
-  paginado, `truncated=False`; `/me/outlook/taskFolders|taskGroups` = 400 nesta conta). O
-  "~65 listas" da ordem nao se confirma: nenhuma leitura completa deu mais de 38, e o
+  (P-08). Inventario desta ordem: **38 listas, 369 abertas, 133 concluidas** (Graph `/me/todo/lists`
+  paginado, `truncated=False`; `/me/outlook/taskFolders|taskGroups` = 400 nesta conta). Este numero
+  NAO e a leitura completa: e o subconjunto do endpoint simples (ver correcao acima). O
   `todo-data.json` do app (40 listas) e 38 do Graph + `任务` + `📆 Planejamento Semanal`
   (criadas pelo CLI). `$select` e recusado pelo Graph nesta conta (400); paginou-se sem ele.
 - **Fonte MacroHard:** WebDAV HostGator `https://techfinder.dev.br/macrohard-dav/mht`, CLI
@@ -366,6 +371,34 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
   reconciliacao) foi escrito e rodado pelo Gestor por duas causas medidas: `execute_code`
   bloqueado nesta sessao (plataforma api_server sem aprovacao) e o OpenCode bloqueado nesta
   maquina por EPERM ao spawnar processo externo (mesma causa da IF-20261223-003).
+
+## Ordem IF-20261223-005 (correcao do pareamento parcial, 2026-12-23)
+
+- **Motivo:** a IF-20261223-004 pareou a partir de 38 listas (leitura parcial do endpoint simples).
+- **Leitura completa:** `/me/todo/lists/delta` paginado = **65 listas** (2 paginas, `truncated=False`);
+  simples = 38. Conta `marlonrviana@gmail.com`. **678 abertas, 319 concluidas.**
+- **MacroHard antes:** 39 listas, 376 abertas, 128 concluidas.
+- **Faltantes reais:** 28 listas do Microsoft sem par no MacroHard, com **309 tarefas abertas**
+  (159 com nota, 1 vencimento, 1 recorrencia, 84 steps em 17 tarefas, 0 importancia alta, 0 lembrete).
+- **Aplicado (CLI oficial `todo`, agente `agent:hermes-p16`):** 28 listas criadas e **309 tarefas**
+  (307 no apply + 2 no retry porque a nota comeca com '-' e o CLI exige `--notes=<valor>`).
+  Titulos literais do Microsoft, sem emoji novo.
+- **MacroHard depois:** **67 listas, 685 abertas, 128 concluidas** (813 tarefas no total).
+- **Prova:** reconciliacao completa = **678/678 abertas do Microsoft presentes, faltantes = 0,
+  listas sem par = 0**; segunda rodada de dry-run = **0 a criar, 309 ja presentes** (idempotente);
+  **duplicadas: 38 tarefas em 8 grupos, todas pre-existentes** (nenhum grupo novo).
+- **Divergencias para o DEV (nao resolvidas):** 4 tarefas abertas no MacroHard e concluidas no
+  Microsoft (`Carne` e `Não Prioridade:` em Compras da Família, `Avisar sobre o P-Day...`,
+  `Tentar arranjar espaco pra Templo`); 186 concluidas do Microsoft nao migradas (a ordem so pediu
+  as abertas); 7 tarefas so no MacroHard (1 em `📆 Planejamento Semanal`, 6 no Distrito 48B);
+  8 grupos de duplicadas pre-existentes.
+- **Campos nao preservados:** 2 recorrencias (`monthly` com dia do mes absoluto e fuso UTC) e 4
+  steps em tarefas com titulo de step ambiguo; o resto foi preservado (notas, vencimento convertido
+  UTC -> America/Sao_Paulo, steps).
+- **Delegacao:** OpenCode executou o script de pareamento (`apply_pairing_full.py`, brief
+  `briefs/2026-12-23-p16-pareamento-completo-fantasmas.md`, `oc-brief.ps1` exit 0, modelo
+  `opencode-go/subq-savant-1.4-free`); o Gestor mediu os dois lados, conferiu o dry-run, aplicou,
+  corrigiu as 2 falhas e releu. `execute_code` segue bloqueado nesta sessao api_server.
 
 ## Decisoes
 
