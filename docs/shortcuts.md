@@ -4,9 +4,10 @@
 
 Open a regular list, press `Ctrl + N`, type a title and press `Enter`. Select the new task to try the task shortcuts. On macOS, you can also use `⌘` in place of `Ctrl` for in-window shortcuts.
 
+Global shortcuts are off by default. In **Settings → General → Global shortcuts (this device only)**, choose separate combinations from `Ctrl + Shift + F1` through `Ctrl + Shift + F12` for Quick Add and toggling desktop widgets. Select **Off** to release a shortcut. Changes take effect immediately and stay on this device.
+
 | Shortcut | Context | Action |
 | --- | --- | --- |
-| `Ctrl + Alt + T` | App running, global shortcut registered | Show the window and focus Quick Add |
 | `Ctrl + N` | In window | Focus Quick Add |
 | `Ctrl + F` / `Ctrl + K` | In window | Open the sidebar and focus search |
 | `Ctrl + B` | Wide window | Toggle sidebar |

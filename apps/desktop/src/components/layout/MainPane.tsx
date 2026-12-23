@@ -1,3 +1,4 @@
+import { taskEmptyState } from "./taskEmptyState";
 import {
   useEffect,
   useMemo,
@@ -1215,10 +1216,17 @@ export function MainPane({
                 plannerVisible && (isMyDay || isTomorrow)
                   ? visible.filter((item) => !isEventTask(item)).length
                   : visible.length;
-              if (!isEventTab && isMyDay && displayedCount === 0 && !query.trim()) {
+              const empty = taskEmptyState(
+                isEventTab,
+                displayedCount,
+                completedTasks.length,
+                isMyDay,
+                query,
+              );
+              if (empty === "welcome") {
                 return <WelcomeCard onAdd={() => focusQuickAdd()} />;
               }
-              if (!isEventTab && displayedCount === 0) {
+              if (empty === "empty") {
                 return (
                   <div className="empty-state">
                     <div className="empty-inner">

@@ -11,7 +11,7 @@ pub struct LoadResult {
     warning: Option<String>,
 }
 
-fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
@@ -78,7 +78,7 @@ pub fn load_db(app: AppHandle) -> Result<LoadResult, String> {
 }
 
 /// 原子写入：先写临时文件，再替换目标文件。
-fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+pub(crate) fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, content)
         .map_err(|e| format!("{}: {e}", msg("写入临时文件失败", "Failed to write temp file")))?;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api } from "../../adapter/api";
+import { api, type GlobalShortcuts } from "../../adapter/api";
 import { useI18n } from "../../hooks/useI18n";
 import {
   activeLists,
@@ -83,6 +83,8 @@ import {
 import { applyWidgetEdit, selectedWidgetSources, type WidgetEdit } from "./widgetSettings";
 
 const widgetLog = createLogger("desktop.widgetSettings");
+const shortcutLog = createLogger("desktop.shortcuts");
+const shortcutOptions = Array.from({ length: 12 }, (_, i) => `Ctrl+Shift+F${i + 1}`);
 
 type DataDirStatus =
   | { state: "loading" }
@@ -249,6 +251,24 @@ export function SettingsPage() {
     state: "loading",
   });
   const [autostart, setAutostart] = useState(false);
+  const [shortcuts, setShortcuts] = useState<GlobalShortcuts | null>(null);
+  const [savingShortcut, setSavingShortcut] = useState(false);
+  const [shortcutError, setShortcutError] = useState(false);
+
+  async function changeShortcut(action: keyof GlobalShortcuts, key: string) {
+    setSavingShortcut(true);
+    setShortcutError(false);
+    try {
+      const result = await api.setShortcut(action, key);
+      setShortcuts(result);
+      setShortcutError(result.unavailable);
+    } catch (err) {
+      shortcutLog.warn("Failed to change global shortcut", { error: String(err) });
+      setShortcutError(true);
+    } finally {
+      setSavingShortcut(false);
+    }
+  }
   const [busy, setBusy] = useState<string | null>(null);
   const [copiedPath, setCopiedPath] = useState(false);
   const [copiedAbout, setCopiedAbout] = useState(false);
@@ -302,6 +322,16 @@ export function SettingsPage() {
       })
       .catch(() => {
         if (alive) setDataDirStatus({ state: "unavailable" });
+      });
+    api.getShortcuts()
+      .then((keys) => {
+        if (!alive) return;
+        setShortcuts(keys);
+        setShortcutError(keys.unavailable);
+      })
+      .catch((err) => {
+        shortcutLog.warn("Failed to read global shortcuts", { error: String(err) });
+        if (alive) setShortcutError(true);
       });
     isEnabled()
       .then((enabled) => {
@@ -843,6 +873,35 @@ export function SettingsPage() {
                   checked={autostart}
                   onChange={(checked) => void toggleAutostart(checked)}
                 />
+              </SettingGroup>
+              <SettingGroup title={t("settings.globalShortcuts")}>
+                {(["quick", "widget"] as const).map((action) => (
+                  <SettingRow
+                    key={action}
+                    htmlFor={`shortcut-${action}`}
+                    label={t(action === "quick" ? "settings.shortcutQuick" : "settings.shortcutWidget")}
+                  >
+                    <select
+                      id={`shortcut-${action}`}
+                      className="settings-select"
+                      disabled={!shortcuts || savingShortcut}
+                      value={shortcuts?.[action] ?? ""}
+                      onChange={(e) => void changeShortcut(action, e.target.value)}
+                    >
+                      <option value="">{t("settings.shortcutOff")}</option>
+                      {shortcutOptions.map((key) => (
+                        <option
+                          key={key}
+                          value={key}
+                          disabled={key === shortcuts?.[action === "quick" ? "widget" : "quick"]}
+                        >
+                          {key}
+                        </option>
+                      ))}
+                    </select>
+                  </SettingRow>
+                ))}
+                {shortcutError && <p role="alert">{t("settings.shortcutError")}</p>}
               </SettingGroup>
             </>
           ) : null}
