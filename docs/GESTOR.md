@@ -1,6 +1,6 @@
 # GESTOR — P-16 MacroHard Todo
 
-**Estado:** 2026-12-22 · ordens IF-20261222-004 e IF-20261222-008 executadas; WebDAV local em 8789 e endpoint WebDAV público na HostGator (`https://techfinder.dev.br/macrohard-dav/mht`) testado de ponta a ponta
+**Estado:** 2026-12-23 · ordens IF-20261222-004, IF-20261222-008 e IF-20261223-003 executadas; WebDAV local em 8789 e endpoint WebDAV público na HostGator (`https://techfinder.dev.br/macrohard-dav/mht`) testado de ponta a ponta; app sincronizando no WebDAV local/Tailscale com `data.json` criado pelo próprio app e tarefas novas lançadas via CLI oficial `todo`
 **Perfil:** `macrohard-p16`
 
 ## Projeto
@@ -215,6 +215,126 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
   A URL local (`https://SEU-PC.SEUTAILNET.ts.net:8445/mht`) pode ficar salva
   como alternativa.
 
+## Ordem IF-20261223-003 — sync pelo app no WebDAV local/Tailscale e tarefas via CLI oficial `todo`
+
+- **Contexto medido antes (Gestor, 2026-12-23 ~01:55):** o app estava
+  configurado com `settings.webdavUrl` = `https://techfinder.dev.br/macrohard-dav/mht`
+  (configuração de 01:45, feita por caminho não registrado), `webdavUser` =
+  `marlon`, `webdavAutoSyncOnChange` = true, `lastSyncAt` = 1798001154713
+  (01:45:54), e falhava desde 01:52 (`error sending request` no `app.log`).
+  Existe `data.json` na HostGator (492 tarefas, `deviceId`
+  `dev_mxyr1bke-rdfv88vj`, `lastSyncAt` 1798001115136 = 01:45:15) — **não
+  tocado** nesta ordem. O servidor local `127.0.0.1:8789` não tinha
+  `mht/MacroHardTodo/data.json` (só `attachments/`).
+- **Feito pelo OpenCode (brief `briefs/2026-12-23-p16-sync-webdav-e-tarefas.md`,
+  ordem `IF-20261223-003`):** fechou o app (PID 21460, `taskkill` gracioso e
+  depois `/F`), backup do `todo-data.json` em
+  `...\hermes\profiles\macrohard-p16\cache\scratch\todo-data-pre-sync-20261223.json`
+  (371.566 B, SHA-256 `2BB623E286C03D721985FC5816FA73413208A712BB688F7D10232BFCC0404045`),
+  trocou **só** `settings.webdavUrl` para
+  `https://marlon-dell-pc.tail6ded59.ts.net:8445/mht` (JSON compacto, UTF-8
+  sem BOM, `lists` 39, `tasks` 492, `deviceId`
+  `dev_846662bc-e625-4206-acee-49e6f50a2db0` inalterado), regravou a
+  credencial do Windows Credential Manager no formato do keyring-rs 2.3.3
+  (target `webdav-password.MacroHardTodo`, user `webdav-password`, blob
+  UTF-16LE sem nulo, type 1, persist 3; leitura de volta `igual: True`) com a
+  senha do `webdav.env` local (nunca impressa), reabriu o app (PID 20268).
+  O primeiro poll falhou porque o servidor local `8789` e o `tailscale serve
+  :8445` **estavam fora do ar** (o `pythonw` do servidor não estava rodando e
+  o mapeamento 8445 tinha sumido); o Gestor reiniciou o servidor
+  (`pythonw.exe webdav_server.py --env webdav.env`, PID 37336) e restaurou
+  `tailscale serve --bg --https=8445 http://127.0.0.1:8789`. Em seguida o
+  próprio app sincronizou: `lastSyncAt` local 1798003073189 (02:17:53),
+  `GET http://127.0.0.1:8789/mht/MacroHardTodo/data.json` → `200` (378.446 B),
+  `PROPFIND Depth: 1` lista `data.json`, `app.log` sem erro depois de
+  02:17:24.
+- **Tarefas (Gestor, CLI oficial `todo` 0.4.2, `TODO_WEBDAV_URL=http://127.0.0.1:8789/mht`,
+  `TODO_AGENT_ID=agent:p16-gestor`):**
+  - **Decisão da lista:** `📆 Planejamento Semanal` **não** é a mesma que
+    `📆 Planejamento Semanal (AGENDAR)` (`list_4e6bf149-2c9d-4e91-8f38-0169f67d696f`,
+    mantida intacta) — o nome exato pedido é diferente. Criada a lista nova
+    `📆 Planejamento Semanal` = `list_c5c20e0e-00a1-45e5-a178-dc510ca53f7b`.
+  - `👞 Engraxar o sapato` → `task_32a254a3-cec6-4d86-a6e3-84a77ea5d051` na lista
+    nova.
+  - Lista `👨‍🏫 Distrito 48B POR6` (`list_3233e4c8-90ce-49d7-83e5-234864bf7344`):
+    conferido antes (19 ativas, nenhuma com os títulos pedidos) e criadas 11
+    tarefas via `todo batch` com os títulos exatos: `⛪ Avisar o distrito sobre
+    o Templo de amanhã cedo (cafeteria 07:00)` (`task_af07185e-…`), `⏰ Tempo
+    de companheiro é pra modelos de Experiência, SOMENTE nisso`
+    (`task_bd94d0ca-…`), `📵 Facebook está proibido, somente Experiencia e
+    família` (`task_6c69b182-…`), `🙏 Oração com tu, teu tua!!`
+    (`task_c7de8574-…`), `🙏 Oração é nós em grupo` (`task_c0e26d5b-…`),
+    `📢 INFORMAR:` (`task_c8a5e0ee-…`), `✝️ em nome de Jesus Crsito, amém,
+    tornar mais sagrado. não usar, à não ser se for oficial`
+    (`task_6e122732-…`), `💍 Não mais que um brinco` (`task_54261211-…`),
+    `🎯 Prática SOMENTE do respectivo necessário na hora` (`task_5fc02d90-…`),
+    `✏️ Corrija durante a prática` (`task_1fddfdc5-…`), `⏱️ Defina começo e
+    fim da prática` (`task_4b776c45-…`).
+  - **Leitura de volta (`todo tasks --list ... --json`):** 1 tarefa na lista
+    nova; 29 na Distrito 48B (18 antigas + 11 novas, 1 por título); o app
+    local puxou no poll seguinte (`lastSyncAt` 1798003343116, 40 listas, 504
+    tarefas).
+- **Não tocados:** HostGator/`techfinder.dev.br`, site Tech Finder, servidor
+  local (`webdav_server.py`, `webdav.env`, `sync-data` exceto o `data.json`
+  criado pelo app), demais tarefas/listas, segredos.
+- **Nota de execução (OpenCode):** com o serviço de fundo do OpenCode o shell
+  falhava (`failed to spawn ...\WindowsApps\...\tools\git-...\usr\bin\bash.exe:
+  Acesso negado (os error 5)` e `rg.exe EPERM`); a sessão que funcionou
+  (`ses_d5eb07805ffeKNYuj8pey1tMg7`, log
+  `logs/oc-20261223-p16-sync-webdav-e-tarefas-3.log`, exit 0) rodou com
+  `oc-brief.ps1 -Standalone` e PATH com o Git for Windows
+  (`C:\Program Files\Git\usr\bin;...\Git\cmd;...`) na frente. As duas
+  tentativas anteriores (`-2.log` e o log inicial) ficaram bloqueadas sem
+  alterar nada.
+- **Execução paralela (medida 2026-12-23 02:29):** outra sessão do GESTOR-P16
+  (perfil `macrohard-p16`, relato
+  `briefs/2026-12-23-p16-hostgator-12-tarefas-relatorio.md`, 02:26) executou a
+  mesma ordem com rumo para o HostGator: criou `📆 Planejamento Semanal` =
+  `list_4b98f475-71cf-4097-8fe4-8e466cc4ca8d` e as 12 tarefas no `data.json`
+  da HostGator (`GET` 02:29: 40 listas, 504 tarefas, `deviceId`
+  `dev_mxyr1bke-rdfv88vj`; a lista `list_c5c20e0e…` deste trabalho não está
+  lá). Os dois remotos têm as 12 tarefas com IDs diferentes (local:
+  `list_c5c20e0e…`/`task_32a254a3…` etc.; HostGator: `list_4b98f475…`/
+  `task_7b6940fd…` etc.). O app deste PC está apontado para o local
+  (Tailscale). Decisão de rumo (local × HostGator; o que fazer com a
+  duplicata) é do DEV via MegaMan; nada foi apagado.
+
+## Ordem IF-20261223-003 (mudança de rumo, 2026-12-23 01:46) — HostGator oficializado e 12 tarefas pelo CLI `todo`
+
+- **Mudança do DEV (repasse do MegaMan):** não usar mais o WebDAV local; oficializar
+  somente `https://techfinder.dev.br/macrohard-dav/mht` (usuário `marlon`). O
+  registro anterior desta ordem (sync no WebDAV local/Tailscale) fica como histórico
+  e NÃO é o vigente. Este PC tinha voltado para a URL Tailscale
+  (`settings.webdavUrl` = `https://marlon-dell-pc.tail6ded59.ts.net:8445/mht`,
+  `lastSyncAt` 1798003343116) e o app sincronizou com o servidor LOCAL em 02:17.
+- **12 tarefas no HostGator (feito e medido pelo Gestor, CLI oficial `todo` 0.4.2
+  com `TODO_WEBDAV_URL=https://techfinder.dev.br/macrohard-dav/mht`,
+  `TODO_WEBDAV_USER=marlon`, senha lida em runtime do
+  `p16-hostgator-secrets.txt`, `TODO_AGENT_ID=hermes-gestor-p16`; o OpenCode está
+  bloqueado nesta máquina por EPERM ao spawnar processo externo e nada foi
+  delegado):**
+  - Lista nova `📆 Planejamento Semanal` = `list_4b98f475-71cf-4097-8fe4-8e466cc4ca8d`
+    (título exato pedido; a `📆 Planejamento Semanal (AGENDAR)` continua intacta
+    com 16 tarefas — divergência registrada como pergunta ao DEV).
+  - 11 tarefas na `👨‍🏫 Distrito 48B POR6` (`list_3233e4c8-…`), 19 → 30.
+  - Contagens: 492 → 504 tarefas; 492/492 preexistentes presentes; no CLI 0
+    alteradas. O CLI regrava o documento inteiro e materializou `kind: "todo"`
+    em 491 preexistentes (único campo que mudou).
+  - `data.json` do HostGator: GET autenticado 200, 370.942 → 382.380 bytes,
+    `deviceId` `dev_mxyr1bke-rdfv88vj` e `settings.webdavUrl` preservados, 504
+    tarefas, 40 listas (39 vivas + 1 deletada).
+- **WebDAV local NÃO está encerrado (pendência, não revertido):** `127.0.0.1:8789`
+  escuta (PID 37336, `pythonw webdav_server.py --env ...\webdav.env`, criado
+  02:16) e `tailscale serve` mantém `:8445 -> 127.0.0.1:8789`. O servidor volta
+  no boot (atalho `MacroHard Todo - Sincronizacao.lnk` no Startup e entrada
+  `MacroHard Todo` em `HKCU\...\Run`). O `sync-data` local só tem
+  `mht\MacroHardTodo\attachments\` vazia, sem `data.json` (nada escrito
+  localmente). Não desliguei o processo, o mapping nem o autostart sem ordem do
+  DEV.
+- **Risco:** o app deste PC não baixa do HostGator (`app.log` com
+  `error sending request` para a URL configurada); enquanto houver dois
+  servidores, o app pode escrever no local e o celular ler do local.
+
 ## Decisões
 
 - Servidor em Python stdlib, loopback only, ETag SHA-256 forte e senha apenas
@@ -239,5 +359,8 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
 3. **Release no GitHub:** não publicado nesta ordem; envio ao upstream é
    sugestão pendente de decisão do Marlon.
 4. **Teste físico no Android:** instalar o APK e clicar Test connection/Save &
-   Sync na UI do celular (URL local ou HostGator); também não foi clicada a
-   sincronização na UI do app desktop.
+   Sync na UI do celular (URL local ou HostGator). No desktop o sync foi
+   exercitado pelo próprio app na IF-20261223-003 (configuração de
+   `settings.webdavUrl`/`webdavUser` + credencial no Windows Credential
+   Manager; sync automático criou o `data.json` local), **sem** clique na UI
+   de Sync.
