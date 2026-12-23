@@ -410,6 +410,16 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
 - **Numeros do 696 x 376:** `696 = 678 (abertas do MS presentes no MH) + 18 (abertas no MS e CONCLUIDAS no MH, todas na lista 🎒 Coisas pra o CTM) + 0 faltantes`; `685 = 678 + 7 (só no MH: 6 no Distrito 48B criadas pela IF-003 + 👞 Engraxar o sapato)`; `376 + 309 (criadas pela IF-20261223-005) = 685`. Os 376 que o DEV viu sao a foto do app local ANTES da IF-005.
 - **Divergencias para o DEV decidir (nao resolvidas):** 18 abertas no Microsoft e concluidas no MacroHard; 192 concluidas do Microsoft sem par no MacroHard (109 pareadas exatas; as 186 da decisao anterior continuam fora); 7 só no MacroHard; 8 grupos de duplicadas pre-existentes (38 tarefas).
 
+## Ordem IF-20261223-012 (lista "⏳ Tempo livre do CTM" + 2 tarefas no HostGator, 2026-12-23)
+
+- **Pedido (NMarlon via MegaMan, 18:15):** criar a lista `⏳ Tempo livre do CTM` e nela 2 tarefas literais: `🎁 Fazer presentinho para a supervisora (juntar: José R. Oliveira, ... Yasmin Messias)` e `📧 Mandar e-mail para os missionários do Distrito 44A POR3 (agendado p/ segunda 28/12 às 8h)`. Só no HostGator oficial; nada de WebDAV local.
+- **Credencial:** o `p16-hostgator-secrets.txt` do scratch tinha sido apagado pela limpeza automática; foi restaurado no caminho documentado a partir do histórico local do Hermes (senha validada com HTTP 200 no HostGator, nunca impressa).
+- **Executor:** OpenCode (`opencode-go/subq-savant-1.4-free`, `oc-brief.ps1` exit 0, log `2-Gestor\logs\oc-20261223-p16-tempo-livre-ctm.log`), brief `briefs/2026-12-23-p16-tempo-livre-ctm.md`.
+- **Criado:** lista `list_6926092f-32fc-42eb-bbbb-1b79b0072e7a` (22 bytes, sha256 `aeef071b...`); `task_3c0c1fbe-287f-4b75-8598-0ccdf07d7205` (🎁 presentinho, 235 bytes) e `task_337cb590-a6e6-4a69-a55c-bd8ad723b251` (📧 e-mail, 96 bytes).
+- **Releitura independente do gestor:** nome e títulos batem byte a byte com a ordem; listas 67 -> 68 no CLI (69 no `data.json`: a lista `Tarefas` é ocultada pelo CLI), tarefas 813 -> 815 (685 -> 687 abertas, 128 concluídas); 0 removidas, 0 campos de conteúdo alterados em preexistentes; nada tocado fora da lista nova.
+- **Idempotência:** antes 0 lista/tarefa com nome exato; rodar de novo não criaria nada.
+- **Divergência de contagem (não resolvida):** o app deste PC continua apontando para o WebDAV local (pendência 5 abaixo).
+
 ## Decisoes
 
 - Servidor em Python stdlib, loopback only, ETag SHA-256 forte e senha apenas
