@@ -1,6 +1,6 @@
 # GESTOR — P-16 MacroHard Todo
 
-**Estado:** 2026-12-23 · ordens IF-20261222-004, IF-20261222-008 e IF-20261223-003 executadas; WebDAV local em 8789 e endpoint WebDAV público na HostGator (`https://techfinder.dev.br/macrohard-dav/mht`) testado de ponta a ponta; app sincronizando no WebDAV local/Tailscale com `data.json` criado pelo próprio app e tarefas novas lançadas via CLI oficial `todo`
+**Estado:** 2026-12-23 · mudança de rumo da IF-20261223-003 (HostGator oficializado): 12 tarefas criadas e lidas de volta pelo CLI `todo` no HostGator; WebDAV local ainda vivo e app deste PC apontado para ele (pendência do DEV)
 **Perfil:** `macrohard-p16`
 
 ## Projeto
@@ -361,6 +361,10 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
 4. **Teste físico no Android:** instalar o APK e clicar Test connection/Save &
    Sync na UI do celular (URL local ou HostGator). No desktop o sync foi
    exercitado pelo próprio app na IF-20261223-003 (configuração de
-   `settings.webdavUrl`/`webdavUser` + credencial no Windows Credential
-   Manager; sync automático criou o `data.json` local), **sem** clique na UI
-   de Sync.
+   `settings.webdavUrl`/`webdavUser` + credencial no Windows Credential Manager;
+   sync automático criou o `data.json` local), **sem** clique na UI de Sync.
+5. **HostGator × WebDAV local (2026-12-23):** o DEV oficializou somente o
+   HostGator, mas o servidor local segue vivo (8789 + Tailscale :8445 +
+   autostart) e o app deste PC aponta para ele; o app não baixa do HostGator
+   (`error sending request`). Desligar o local/apontar o app para o HostGator
+   depende de decisão do DEV.
