@@ -1,6 +1,6 @@
 # GESTOR — P-16 MacroHard Todo
 
-**Estado:** 2026-12-23 · pareamento Microsoft To Do → MacroHard HostGator: a IF-20261223-004 foi **parcial** (leitura de 38 de 65 listas); a IF-20261223-005 enumerou por `/me/todo/lists/delta` (65 listas, 678 abertas, 319 concluídas), criou as listas e tarefas que faltavam no HostGator e provou faltantes = 0 e duplicadas criadas = 0; WebDAV local e autostart seguem pendências do DEV
+**Estado:** 2026-12-23 · pareamento Microsoft To Do → MacroHard HostGator: a IF-20261223-004 foi **parcial** (leitura de 38 de 65 listas); a IF-20261223-005 enumerou por `/me/todo/lists/delta` (65 listas, 678 abertas, 319 concluídas), criou as listas e tarefas que faltavam no HostGator e provou faltantes = 0 e duplicadas criadas = 0; a IF-20261223-006 agrupou 31 listas em 4 grupos no HostGator (Idas e voltas, Tarefas Horários determinados, Projetos, Informativos) e explicou os 696 x 376 (o 376 é a foto do app local antes da IF-005); WebDAV local e autostart seguem pendências do DEV
 **Perfil:** `macrohard-p16`
 
 ## Projeto
@@ -399,6 +399,16 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
   `briefs/2026-12-23-p16-pareamento-completo-fantasmas.md`, `oc-brief.ps1` exit 0, modelo
   `opencode-go/subq-savant-1.4-free`); o Gestor mediu os dois lados, conferiu o dry-run, aplicou,
   corrigiu as 2 falhas e releu. `execute_code` segue bloqueado nesta sessao api_server.
+
+## Ordem IF-20261223-006 (agrupamentos das listas + explicacao 696 x 376, 2026-12-23)
+
+- **Contexto medido antes:** Microsoft (`/me/todo/lists/delta`, completo) 65 listas, **696 abertas**, 301 concluidas; MacroHard HostGator 67 listas, **685 abertas**, 128 concluidas, **0 grupos**; app deste PC (`todo-data.json`) 40 listas, **376 abertas**, 128 concluidas, apontando para o WebDAV local (Tailscale `:8445`).
+- **Grupos no Microsoft: nao existem na API.** O delta so devolve `@odata.etag, displayName, id, isOwner, isShared, wellknownListName`; `/me/outlook/taskGroups` e `/me/outlook/taskFolders` dao 400. A estrutura de grupos veio das capturas de 2026-12-23 + nomes completos das listas.
+- **O MacroHard suporta grupos** (`TaskGroup` + `TaskList.groupId`); o CLI oficial tem `todo groups`, `todo group add`, `todo list add --group`, mas **nao tem** comando para atribuir lista existente a grupo (lacuna medida; so o MCP `todo_create_group`/`todo_list_groups`).
+- **Grupos criados pelo CLI oficial no HostGator (`agent:hermes-p16`):** `Idas e voltas` (`group_16498964-...`), `Tarefas Horários determinados` (`group_dec1904a-...`), `Projetos` (`group_dc194610-...`), `Informativos` (`group_1cf93578-...`).
+- **Atribuicao das listas:** script `apply_groups.py` (delegado ao OpenCode) escreveu o `groupId` no `data.json` do HostGator com GET+ETag e PUT `If-Match`: **31 listas alteradas, 0 erros, 0 retry 412**. Releitura: 685 abertas e 128 concluidas iguais antes/depois (nenhuma tarefa tocada), segunda rodada mudaria 0. 36 listas ficaram sem grupo (as que as capturas nao mostram em grupo).
+- **Numeros do 696 x 376:** `696 = 678 (abertas do MS presentes no MH) + 18 (abertas no MS e CONCLUIDAS no MH, todas na lista 🎒 Coisas pra o CTM) + 0 faltantes`; `685 = 678 + 7 (só no MH: 6 no Distrito 48B criadas pela IF-003 + 👞 Engraxar o sapato)`; `376 + 309 (criadas pela IF-20261223-005) = 685`. Os 376 que o DEV viu sao a foto do app local ANTES da IF-005.
+- **Divergencias para o DEV decidir (nao resolvidas):** 18 abertas no Microsoft e concluidas no MacroHard; 192 concluidas do Microsoft sem par no MacroHard (109 pareadas exatas; as 186 da decisao anterior continuam fora); 7 só no MacroHard; 8 grupos de duplicadas pre-existentes (38 tarefas).
 
 ## Decisoes
 
