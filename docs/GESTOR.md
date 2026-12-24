@@ -1,6 +1,6 @@
 # GESTOR — P-16 MacroHard Todo
 
-**Estado:** 2026-12-23 · pareamento Microsoft To Do → MacroHard HostGator: a IF-20261223-004 foi **parcial** (leitura de 38 de 65 listas); a IF-20261223-005 enumerou por `/me/todo/lists/delta` (65 listas, 678 abertas, 319 concluídas), criou as listas e tarefas que faltavam no HostGator e provou faltantes = 0 e duplicadas criadas = 0; a IF-20261223-006 agrupou 31 listas em 4 grupos no HostGator (Idas e voltas, Tarefas Horários determinados, Projetos, Informativos) e explicou os 696 x 376 (o 376 é a foto do app local antes da IF-005); WebDAV local e autostart seguem pendências do DEV
+**Estado:** 2026-12-24 · app deste PC apontando para o WebDAV oficial HostGator e sincronizando (IF-20261224-005); antes: pareamento Microsoft To Do → MacroHard HostGator — a IF-20261223-004 foi **parcial** (leitura de 38 de 65 listas); a IF-20261223-005 enumerou por `/me/todo/lists/delta` (65 listas, 678 abertas, 319 concluídas), criou as listas e tarefas que faltavam no HostGator e provou faltantes = 0 e duplicadas criadas = 0; a IF-20261223-006 agrupou 31 listas em 4 grupos no HostGator (Idas e voltas, Tarefas Horários determinados, Projetos, Informativos) e explicou o 696 x 376 (o 376 é a foto do app local antes da IF-005); WebDAV local e autostart seguem pendências do DEV. **Atualização 2026-12-24 (IF-20261224-005):** o app deste PC aponta para o WebDAV oficial HostGator e sincroniza (69 listas/816 tarefas/4 grupos no app e no HostGator; `lastSyncAt` 2026-12-24 06:30:23Z; 18 tarefas de `🎒 Coisas pra o CTM` desmarcadas no PC subiram ao HostGator); credencial do app regravada com a senha do HostGator; autostart local (`MacroHard Todo - Sincronizacao.lnk`) removido; a cópia local duplicada de 12 tarefas + 1 lista saiu do DB do app com backup e não foi enviada ao HostGator; as 12 cópias oficiais duplicadas seguem no HostGator aguardando decisão do DEV
 **Perfil:** `macrohard-p16`
 
 ## Projeto
@@ -430,6 +430,17 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
 - **Credencial:** lida em runtime do `p16-hostgator-secrets.txt` (arquivo em CRLF; sem remover o `\r` o login da `AUTH_FAILED`); senha nunca impressa (0 ocorrencias no log do OpenCode).
 - **Idempotencia:** antes da criacao nao havia tarefa com o titulo exato na lista; rodar de novo nao criaria nada.
 
+## Ordem IF-20261224-005 (app do PC no WebDAV oficial HostGator + sync + remover autostart local, 2026-12-24)
+
+- **Pedido (DEV via MegaMan, decisão 2026-12-23 11:53; fila aprovada pos. 24.5):** "App MacroHard do PC apontar para o WebDAV oficial HostGator e resolver sync; remover autostart local". Brief `briefs/2026-12-24-p16-hostgator-app-sync-autostart.md` (sha256 `6889153901f2…`), registrado no despachante antes de qualquer commit.
+- **Contexto medido antes (GESTOR-P16, 03:00–03:35 BRT):** app em `https://marlon-dell-pc.tail6ded59.ts.net:8445/mht` (servidor local morto; `app.log` com 1068+ falhas `error sending request` a cada 60 s desde 21:31 de 23/12), `lastSyncAt` 1798003343116, 40 listas/504 tarefas; HostGator com 69 listas/816 tarefas/4 grupos (sha256/ETag `ef4a0d42…`), `deviceId` `dev_mxyr1bke-rdfv88vj`; 12 tarefas + 1 lista só no local (cópia duplicada da IF-20261223-003) e 18 tarefas da lista `🎒 Coisas pra o CTM` desmarcadas no PC (23:20 local 23/12) que no HostGator estavam concluídas; Startup `MacroHard Todo - Sincronizacao.lnk` (sha256 `13070cc2…`) e `HKCU\Run\MacroHard Todo`.
+- **Executor:** OpenCode (`opencode/deepseek-v4.1-flash-free`, `oc-brief.ps1` exit 0; tentativa 1 `subq-savant-1.4-free` indisponível; log `2-Gestor\logs\oc-20261224-p16-hostgator-app-sync-autostart.log`). Fechou o app (PID 20268; `/F` após ~11 s), backup `todo-data-antes.json` (383.017 B, sha256 `41157750…`), trocou só `settings.webdavUrl` para `https://techfinder.dev.br/macrohard-dav/mht`, retirou do DB local (guardadas em `removidos-duplicados-locais.json`, 6.128 B) as 11 tarefas duplicadas de `👨‍🏫 Distrito 48B POR6`, a `task_32a254a3…` (`👞`) e a lista `list_c5c20e0e…`, regravou a credencial do Windows Credential Manager (target `webdav-password.MacroHardTodo`, user `webdav-password`, blob UTF-16LE 56 B, tipo 1, persist 3; senha do HostGator lida do `p16-hostgator-secrets.txt`, nunca impressa) e reabriu o app (PID 37292, 03:29:18).
+- **Sync (03:30:23 local = 06:30:23Z):** `settings.lastSyncAt` 1798093823408; local 69 listas/816 tarefas/4 grupos; `app.log` sem nenhuma linha nova de falha depois do restart (742 linhas). O PUT do documento inteiro subiu ao HostGator as 18 tarefas desmarcadas de `🎒 Coisas pra o CTM` (completed true→false) e 4 listas com `updatedAt`/`updatedBy` mais novos — mesmos 816 IDs (0 criadas, 0 removidas), sem título duplicado novo, 4 grupos, `deviceId` do documento passou a `dev_846662bc-e625-4206-acee-49e6f50a2db0`; ETag/sha256 `9ce3f78d…` (530.812 B). A falha histórica `error sending request` (23/12 01:52–01:54) **não se reproduziu** no primeiro ciclo com a URL HostGator; causa raiz segue não identificada.
+- **Autostart local removido:** `MacroHard Todo - Sincronizacao.lnk` saiu da pasta Startup (copiado para a evidência; sha256 `13070cc2…`); `HKCU\Run\MacroHard Todo` (app) preservado; sem tarefa agendada; 0 processos `webdav_server.py`; portas 8789/8445 sem LISTEN; `tailscale serve status` sem `:8445`. Arquivos do servidor local (`webdav_server.py`, `webdav.env`, `sync-data\`, `.cmd`) ficaram onde estavam.
+- **Medição independente do gestor (03:42):** GET HTTPS autenticado próprio → HTTP 200, 530.812 B, sha256 = ETag `9ce3f78d631e1529ed720b1d207dead727739e6fa6024cc6a7d5518cad80a9a7`, 69 listas/816 tarefas/4 grupos, 816 IDs idênticos ao snapshot `ef4a0d42…`, 18 flips `true→false` só em `🎒 Coisas pra o CTM`, 0 listas criadas/removidas, 4 listas só com `updatedAt`; `todo-data.json` local difere do documento remoto apenas em `settings.lastSyncAt`; `app.log` termina em 03:27:12 (pré-restart); Startup sem o `.lnk`; `Run\MacroHard Todo` intacto; `cmdkey` com o target `webdav-password.MacroHardTodo`; 0 ocorrências da senha na evidência, no log do OpenCode e no brief.
+- **Evidência (fora de repo):** `C:\Users\Marlon\AppData\Local\hermes\profiles\macrohard-p16\cache\scratch\p16-ev-hostgator-sync-20261224\` (`todo-data-antes.json`, `removidos-duplicados-locais.json`, `hostgator-antes.json`, `hostgator-depois.json`, `check-de-aceite.json`, `app.log-antes/depois.txt`, `startup-lnk.sha256.txt`, `.lnk`); cópias do gestor `...\scratch\p16-hostgator-data-20261224-antes.json` e `...-depois-gestor.json`.
+- **Relato:** `2-Gestor\briefs\2026-12-24-p16-hostgator-app-sync-autostart-relatorio.md`. **Não tocado:** HostGator não recebeu nenhuma escrita fora do PUT do sync do app; as 12 cópias oficiais duplicadas continuam lá (decisão do DEV); `sync-data`/`webdav.env`/`.cmd` locais intactos; sem código alterado.
+
 ## Decisoes
 
 - Servidor em Python stdlib, loopback only, ETag SHA-256 forte e senha apenas
@@ -458,8 +469,13 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
    exercitado pelo próprio app na IF-20261223-003 (configuração de
    `settings.webdavUrl`/`webdavUser` + credencial no Windows Credential Manager;
    sync automático criou o `data.json` local), **sem** clique na UI de Sync.
-5. **HostGator × WebDAV local (2026-12-23):** o DEV oficializou somente o
-   HostGator, mas o servidor local segue vivo (8789 + Tailscale :8445 +
-   autostart) e o app deste PC aponta para ele; o app não baixa do HostGator
-   (`error sending request`). Desligar o local/apontar o app para o HostGator
-   depende de decisão do DEV.
+5. **HostGator × WebDAV local (2026-12-24):** resolvida na IF-20261224-005 — o app
+   deste PC aponta para `https://techfinder.dev.br/macrohard-dav/mht` e sincroniza
+   (69 listas/816 tarefas/4 grupos; `lastSyncAt` 06:30:23Z de 24/12); o autostart
+   local (`MacroHard Todo - Sincronizacao.lnk`) foi removido; `Run\MacroHard Todo`
+   (app) permanece. A cópia duplicada local (12 tarefas + 1 lista) foi retirada do
+   DB do app com backup e NÃO foi enviada ao HostGator; as 12 cópias oficiais
+   duplicadas seguem no HostGator aguardando decisão do DEV (lista `list_4b98f475…`
+   + 11 tarefas no Distrito 48B). A causa raiz da falha histórica `error sending
+   request` (23/12 01:52–01:54) não se reproduziu no primeiro sync de 24/12 e segue
+   não identificada.
