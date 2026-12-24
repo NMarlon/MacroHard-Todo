@@ -52,7 +52,13 @@ export interface GraphPage<T> {
   nextLink: string | null;
 }
 
+export type GlobalShortcuts = Record<"quick" | "widget", string>;
+type ShortcutStatus = GlobalShortcuts & { unavailable: boolean };
+
 export const api = {
+  getShortcuts: () => invoke<ShortcutStatus>("get_shortcuts"),
+  setShortcut: (action: keyof GlobalShortcuts, key: string) =>
+    invoke<ShortcutStatus>("set_shortcut", { quick: action === "quick", key }),
   loadDb: () => invoke<LoadResult>("load_db"),
   saveDb: (db: DB) => invoke<void>("save_db", { db }),
   dataDir: () => invoke<string>("data_dir_path"),

@@ -5,6 +5,22 @@ All notable changes to **MacroHard Todo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3-beta.2] - 2026-12-23
+
+### Changed
+- 桌面端支持直接录制全局快捷键（#37）。在「设置 → 常规 → 全局快捷键」中，点击「录制快捷键」或已有绑定，再按下组合键。按 Esc 取消，点击「清除」禁用。
+- 快速添加和桌面小组件使用相同组合键时会提示冲突。录制 `Ctrl + Alt` 组合键时会提示 AltGr 输入风险，确认后才启用。
+- 保留 Beta 1 中已设置的快捷键。未配置时默认关闭，设置仅在本机生效。
+
+## [0.4.3-beta.1] - 2026-12-23
+
+### Fixed
+- 桌面端完成清单中最后一项任务后，「已完成」分组仍会显示，可展开查看任务。感谢 @brooke-zb 反馈（#36）。
+- 桌面端不再默认占用 `Ctrl + Alt + W` 和 `Ctrl + Alt + T`，避免干扰使用 `AltGr` 的键盘布局。感谢 @NMarlon 反馈（#37）。
+
+### Changed
+- 升级后全局快捷键默认关闭。在「设置 → 常规 → 全局快捷键（仅本机）」中，可为快速添加和显示或隐藏桌面小组件分别选择 `Ctrl + Shift + F1` 至 `Ctrl + Shift + F12` 的组合键。
+
 ## [0.4.2] - 2026-12-21
 
 ### Added

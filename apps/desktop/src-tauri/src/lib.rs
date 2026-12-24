@@ -2,6 +2,7 @@ mod crypto;
 mod graph;
 mod logging;
 mod secret;
+mod shortcuts;
 mod storage;
 mod sync;
 mod updater;
@@ -11,7 +12,6 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 static IS_ZH: AtomicBool = AtomicBool::new(false);
 static LAST_BADGE_COUNT: AtomicU32 = AtomicU32::new(0);
@@ -1299,41 +1299,7 @@ pub fn run() {
                 );
             }
 
-            let shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyT);
-            if let Err(err) = app
-                .global_shortcut()
-                .on_shortcut(shortcut, |app, _shortcut, event| {
-                    if event.state == ShortcutState::Pressed {
-                        show_main(app);
-                        let _ = app.emit("global-quick-add", ());
-                    }
-                })
-            {
-                log_startup_issue(
-                    Some(app.handle()),
-                    &format!(
-                        "Failed to register global shortcut Ctrl+Alt+T (may be occupied by another app): {err}"
-                    ),
-                );
-            }
-
-            let widget_shortcut =
-                Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyW);
-            if let Err(err) = app.global_shortcut().on_shortcut(
-                widget_shortcut,
-                |app, _shortcut, event| {
-                    if event.state == ShortcutState::Pressed {
-                        let _ = app.emit_to("main", "toggle-desktop-widget", ());
-                    }
-                },
-            ) {
-                log_startup_issue(
-                    Some(app.handle()),
-                    &format!(
-                        "Failed to register global shortcut Ctrl+Alt+W (may be occupied by another app): {err}"
-                    ),
-                );
-            }
+            shortcuts::init(app.handle());
 
             #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main") {
@@ -1433,6 +1399,8 @@ pub fn run() {
             set_widget_window_bounds,
             widget_glass_active,
             show_main_window,
+            shortcuts::get_shortcuts,
+            shortcuts::set_shortcut,
             logging::log_write,
             logging::log_file_path,
             storage::load_db,

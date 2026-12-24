@@ -4,9 +4,10 @@
 
 Open a regular list, press `Ctrl + N`, type a title and press `Enter`. Select the new task to try the task shortcuts. On macOS, you can also use `⌘` in place of `Ctrl` for in-window shortcuts.
 
+Global shortcuts are off by default. In **Settings → General → Global shortcuts (this device only)**, click **Record shortcut** or an existing binding and press a combination such as `Ctrl + Shift + A`. Include Ctrl, Alt or the system key (Windows or Command). Press Esc to cancel or click **Clear** to disable a shortcut. Changes take effect immediately on this device. Combinations with Ctrl and Alt require confirmation because they may interfere with AltGr typing.
+
 | Shortcut | Context | Action |
 | --- | --- | --- |
-| `Ctrl + Alt + T` | App running, global shortcut registered | Show the window and focus Quick Add |
 | `Ctrl + N` | In window | Focus Quick Add |
 | `Ctrl + F` / `Ctrl + K` | In window | Open the sidebar and focus search |
 | `Ctrl + B` | Wide window | Toggle sidebar |
