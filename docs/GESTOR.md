@@ -420,6 +420,16 @@ instalador e o código de saída `3` do servidor em bind ocupado foram testados
 - **Idempotência:** antes 0 lista/tarefa com nome exato; rodar de novo não criaria nada.
 - **Divergência de contagem (não resolvida):** o app deste PC continua apontando para o WebDAV local (pendência 5 abaixo).
 
+## Ordem IF-20261223-018 (1 tarefa nova na lista "💹 🧑🏻‍💻 Tech Finder" no HostGator, 2026-12-23)
+
+- **Pedido (NMarlon via MegaMan, 21:59):** adicionar 1 tarefa na lista existente de nome exato `💹 🧑🏻‍💻 Tech Finder` com o titulo exato `🎬 Vídeo de plano de fundo para o site Tech Finder: transições mostrando a IA trabalhando, meu trabalho e os projetos; saturação baixa, algumas cores, efeitos interessantes, transição suave; clipes de 5s, transição a cada 3s`. So no HostGator oficial; nada de WebDAV local. Sem tocar em outra lista/tarefa.
+- **Lista (existente, nao tocada):** `list_10223478-4cda-4383-8447-9fc7d68c5700` — nome byte a byte igual ao pedido (18 caracteres, 32 bytes UTF-8, NFC; sha256 do nome `5ae7f75bdc3823e06161357b1e18837fba5a4d11f152cf86ed82e1bf85ea1d11`). Listas parecidas fora do alvo: `🌱🎨 💹 Hobbies` (`list_321ca2e8-…`) e `💹Ideias para Ganhar Pão` (`list_76962238-…`).
+- **Executor:** OpenCode (`oc-brief.ps1` exit 0; tentativa 1 `opencode-go/subq-savant-1.4-free` indisponivel exit 1; tentativa 2 `opencode/deepseek-v4.1-flash-free` exit 0; log `2-Gestor\logs\oc-20261223-p16-techfinder-video-fundo.log`), brief `briefs/2026-12-23-p16-techfinder-video-fundo.md`.
+- **Criado:** `task_c8076bcf-1ff9-4580-bc15-9813d63953b4` na `list_10223478-…`, aberta (`completed=false`), `updatedBy=hermes-gestor-p16`, titulo identico ao alvo (235 bytes, sha256 `a0f55c4a9790e9560ff16ee2a55585be7ba43eb3f3d3431cad5296e919ec8f54`); 0 duplicadas (1 ocorrencia do titulo na lista e no arquivo).
+- **Releitura independente do gestor:** CLI `todo` 0.4.2 → listas 68 -> 68 (identicas), tarefas da lista 44 -> 45 (abertas 44 -> 45, concluidas 0), globais abertas 687 -> 688, concluidas 128 -> 128, total 815 -> 816; 0 preexistentes removidas/alteradas; GET HTTPS autenticado no `data.json` do HostGator (HTTP 200, 530.576 bytes, `deviceId` `dev_mxyr1bke-rdfv88vj`, schema 1, 69 listas no arquivo = 68 vivas + 1 deletada, 816 tarefas) confirma a lista e a tarefa aberta com o titulo exato.
+- **Credencial:** lida em runtime do `p16-hostgator-secrets.txt` (arquivo em CRLF; sem remover o `\r` o login da `AUTH_FAILED`); senha nunca impressa (0 ocorrencias no log do OpenCode).
+- **Idempotencia:** antes da criacao nao havia tarefa com o titulo exato na lista; rodar de novo nao criaria nada.
+
 ## Decisoes
 
 - Servidor em Python stdlib, loopback only, ETag SHA-256 forte e senha apenas
