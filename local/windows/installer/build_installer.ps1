@@ -21,6 +21,10 @@ $KnownHashes = @{
         "MacroHard-Todo_0.4.2_windows_x64_portable.zip" = "5f1f57828c05b236233fde16c20e0580c762326958016c267d0106825337435d"
         "MacroHard.Todo_0.4.2_x64-setup.exe" = "5b70df41dbc0a941a182d11d0797080b962e55d9297df42de540b3b2c71ec296"
     }
+    "0.4.3" = @{
+        "MacroHard-Todo_0.4.3_windows_x64_portable.zip" = "20789aeba9bef86867e123c946fd77c230f07641c2c8c04945d1d1510eeb8357"
+        "MacroHard.Todo_0.4.3_x64-setup.exe" = "f97a47f093fb37a561996cfb5873ea0c9c64aaf921cf6526f2cef77f7d5e7921"
+    }
 }
 
 function Get-Sha256 {
